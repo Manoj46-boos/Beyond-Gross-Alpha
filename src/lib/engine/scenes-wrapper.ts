@@ -141,15 +141,18 @@ export function heartbeatScene(g: SceneCtx): void {
   const pulse = (t / 1100) % 1;
   ctx.save();
   ctx.globalAlpha = Math.max(0.30, 0.5 * (1 - pulse)) * (hi === 0 || hi < 0 ? 1 : 0.6);
-  ctx.beginPath();
-  ctx.arc(W * 0.30, H * 0.52, 90 + pulse * 160, 0, Math.PI * 2);
-  ctx.strokeStyle = rgba(PALETTE.gold, 0.5);
-  ctx.lineWidth = 3;
-  ctx.stroke();
+  // H2/S9 — the pulse is a designed ring AROUND the token datum (owned)
+  tagGraphic('ring', () => {
+    ctx.beginPath();
+    ctx.arc(W * 0.30, H * 0.52, 90 + pulse * 160, 0, Math.PI * 2);
+    ctx.strokeStyle = rgba(PALETTE.gold, 0.5);
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  });
   ctx.restore();
   ctx.save();
   ctx.globalAlpha = hi === 0 || hi < 0 ? 1 : 0.5;
-  spinToken(ctx, W * 0.30, H * 0.52, 64, t, PALETTE.goldBright, PALETTE.gold, 'ETF', 1500);
+  spinToken(ctx, W * 0.30, H * 0.52, 86, t, PALETTE.goldBright, PALETTE.gold, 'ETF', 1500); // F32 — token large enough to anchor the left third
   ctx.restore();
   // the anchor's label — a quiet gold chip that keeps the zone NAMED even
   // while the $48B card holds the spotlight
@@ -169,7 +172,7 @@ export function heartbeatScene(g: SceneCtx): void {
     // AUDIT T-02 — the provenance label measured ~836px and ran past both the
     // card and the frame edge; fitText keeps it inside the card interior
     // (560px) instead.
-    fitText(ctx, 'US TREASURY COST, PER YEAR (BLOOMBERG EST.)', W * 0.55 + 40, 370, 560, 28, 700, FONT_UI, PALETTE.inkFaint, 18);
+    fitText(ctx, 'US TREASURY COST, PER YEAR (BLOOMBERG EST.)', W * 0.55 + 40, 370, 560, 28, 700, FONT_UI, PALETTE.inkMuted, 18);
     goldFillText(ctx, '$48,000,000,000', W * 0.55 + 40, 470, 68, 800, FONT_DISPLAY);
     setFont(ctx, 28, 600, FONT_UI);
     ctx.fillStyle = PALETTE.inkSoft;
@@ -208,24 +211,23 @@ export function distribBarsScene(g: SceneCtx): void {
   // S-05 — bars shift right of the figure margin (figure spans x≈90..330)
   const x = W * 0.30, w = W * 0.42;
   ctx.save();
-  ctx.globalAlpha = hotZone === 1 || hotZone === 2 ? 0.55 : 1;
+  ctx.globalAlpha = hotZone === 1 || hotZone === 2 ? 0.78 : 1;
   barRow(ctx, { x, y: 345, w, h: 120, label: 'Equity mutual funds', value: 57, maxV: 100, p: clamp01((t - 300) / 900), t, landT: 1250, tone: 'down', valueText: '57%' });
   ctx.restore();
   ctx.save();
-  ctx.globalAlpha = hotZone === 0 || hotZone === 2 ? 0.55 : 1;
+  ctx.globalAlpha = hotZone === 0 || hotZone === 2 ? 0.78 : 1;
   // FIX F3 — barRow returns the ETF row's FILLED TIP: the punchline's contact
   // devices anchor to it instead of painting over the verdict text.
   const tipEtf = barRow(ctx, { x, y: 535, w, h: 120, label: 'Equity ETFs', value: 6, maxV: 100, p: clamp01((t - 1300) / 900), t, landT: 2250, tone: 'up', valueText: '6%' });
   ctx.restore();
-  if (hotZone === 0) dimRect(ctx, x, 535, w, 120);
-  if (hotZone === 1) dimRect(ctx, x, 345, w, 120);
-  if (hotZone === 2) dimRect(ctx, x, 345, w, 310);
+  // U3 — dimRect retired on bar rows (recede via the 0.78 alpha floors above)
+  // (was three dimRect washes over the bar zone)
   if (hotZone === 0) focusPing(ctx, x + w * 0.5, 405, g.sentenceT, 100);
   if (hotZone === 1) focusPing(ctx, x + w * 0.5, 595, g.sentenceT, 100);
   const ma = clamp01((t - 2200) / 500);
   if (ma > 0) {
     ctx.save();
-    ctx.globalAlpha = ma * (hotZone === 0 || hotZone === 1 ? 0.55 : 1);
+    ctx.globalAlpha = ma * (hotZone === 0 || hotZone === 1 ? 0.78 : 1);
     setFont(ctx, 40, 800, FONT_DISPLAY);
     ctx.fillStyle = PALETTE.goldBright;
     ctx.fillText('A structural moat.', x + w + 60, 660);
@@ -242,11 +244,11 @@ export function distribBarsScene(g: SceneCtx): void {
   // FIX F3 — during the punchline sentences the focal moves OFF the "A
   // structural moat." block onto the empty track beside the 6% tip: the
   // pointing arm marks the datum instead of crossing the words.
-  dataSceneFigure(g, 1.8, {
+  dataSceneFigure(g, 2.05, {
     seed: 41,
     mode: 'present',
     impactT: t >= 2250 ? 2250 : t >= 1250 ? 1250 : undefined,
-    focal: (si) => (si <= 1 ? { x: x + w - 70, y: si === 0 ? 460 : 650 } : { x: tipEtf + 150, y: 640 }),
+    focal: (si) => (si <= 1 ? { x: x + w - 70, y: si === 0 ? 460 : 650 } : { x: tipEtf + 40, y: 640 }), // F33/S3 — the contact dot ON the fill tip, not 150px into empty track
   });
 }
 
@@ -277,9 +279,7 @@ export function taxManagedScene(g: SceneCtx): void {
   ctx.restore();
   // the zone a sentence does NOT own recedes; the hot zone gets a fresh gold
   // edge pulse on every sentence boundary (barRow manages its own alpha)
-  if (hotZone === 0) dimRect(ctx, x, 555, w, 150);
-  if (hotZone === 1) dimRect(ctx, x, 345, w, 150);
-  if (hotZone === 2) dimRect(ctx, x, 300, w, 420);
+  // U3 — dimRect retired on bar rows (recede via alpha floors)
   if (hotZone === 0) focusPing(ctx, x + w * 0.5, 420, g.sentenceT, 100);
   if (hotZone === 1) focusPing(ctx, x + w * 0.5, 630, g.sentenceT, 100);
   if (hotZone >= 0) {
@@ -306,7 +306,7 @@ export function taxManagedScene(g: SceneCtx): void {
       ctx.fillText(ln, x + w + 128, 424 + i * 46);
     });
     setFont(ctx, 28, 600, FONT_UI);
-    ctx.fillStyle = PALETTE.inkFaint;
+    ctx.fillStyle = PALETTE.inkMuted;
     wrapText(ctx, 'The edge mostly came from a different index.', 420, 23, 600, FONT_UI).forEach((ln, i) => {
       ctx.fillText(ln, x + w + 128, 556 + i * 32);
     });
@@ -349,7 +349,7 @@ export function pitchDeckScene(g: SceneCtx): void {
     ctx.fillStyle = PALETTE.ink;
     ctx.fillText(it, x + 48, y + 130);
     setFont(ctx, 28, 600, FONT_UI);
-    ctx.fillStyle = PALETTE.inkFaint;
+    ctx.fillStyle = PALETTE.inkMuted;
     ctx.fillText(['screenshot slide 04', 'slide 11 · confidential', 'slide 17 · draft'][i], x + 48, y + 180);
     ctx.restore();
   });
@@ -393,7 +393,7 @@ export function diMosaicScene(g: SceneCtx): void {
   ctx.textAlign = 'center';
   ctx.fillText('ONE ETF', bx + bw / 2, by + bh / 2 - 10);
   setFont(ctx, 28, 500, FONT_UI);
-  ctx.fillStyle = PALETTE.inkFaint;
+  ctx.fillStyle = PALETTE.inkMuted;
   ctx.fillText('dissolved into 80', bx + bw / 2, by + bh / 2 + 34);
   ctx.fillText('direct positions', bx + bw / 2, by + bh / 2 + 68);
   ctx.textAlign = 'left';
@@ -470,7 +470,7 @@ export function diMosaicScene(g: SceneCtx): void {
   }
   // S-05 — the Principal points at the ONE ETF block, then at the harvest
   // mosaic as it shatters (report §6.4), sentence-driven
-  dataSceneFigure(g, 1.8, {
+  dataSceneFigure(g, 2.05, {
     seed: 42,
     focal: (si) => (si === 0 ? { x: W * 0.22 + 120, y: 550 } : { x: W * 0.44 + 200, y: 520 }),
   });
@@ -497,9 +497,7 @@ export function diDecayScene(g: SceneCtx): void {
   ctx.globalAlpha = hotZone === 0 ? 0.55 : hotZone === 2 ? 0.55 : 1;
   barRow(ctx, { x, y: 590, w, h: 120, label: 'Years 6–10', value: 9, maxV: 80, p: clamp01((t - 1300) / 900), t, landT: 2250, tone: 'down', valueText: '9 bps/yr', sub: 'as the portfolio appreciates' });
   ctx.restore();
-  if (hotZone === 0) dimRect(ctx, x, 590, w, 120);
-  if (hotZone === 1) dimRect(ctx, x, 345, w, 120);
-  if (hotZone === 2) dimRect(ctx, x, 345, w, 365);
+  // U3 — dimRect retired on bar rows (recede via alpha floors)
   if (hotZone === 0) focusPing(ctx, x + w * 0.5, 405, g.sentenceT, 100);
   if (hotZone === 1) focusPing(ctx, x + w * 0.5, 650, g.sentenceT, 100);
   // cost line — AUDIT T-06: at y=400 the dashed "your cost" line cut straight
@@ -559,10 +557,10 @@ export function exchangeFundScene(g: SceneCtx): void {
   if (pa > 0) {
     ctx.save();
     ctx.globalAlpha = pa;
-    const poolX = W * 0.435, poolY = 340, poolW = 560, poolH = 250;
+    const poolX = W * 0.465, poolY = 340, poolW = 545, poolH = 250; // F39 — 90px gutter, no merged-cluster read
     glassCard(ctx, poolX, poolY, poolW, poolH, { r: 20, goldEdge: true });
     setFont(ctx, 28, 700, FONT_UI);
-    ctx.fillStyle = PALETTE.inkFaint;
+    ctx.fillStyle = PALETTE.inkMuted;
     ctx.textAlign = 'center';
     ctx.fillText('THE PRIVATE POOL', poolX + poolW / 2, poolY + 44);
     ctx.textAlign = 'left';
@@ -626,7 +624,7 @@ export function exchangeFundScene(g: SceneCtx): void {
     ctx.fill();
     ctx.fillRect(-3, 6, 6, 16);
     setFont(ctx, 28, 800, FONT_UI);
-    ctx.fillStyle = PALETTE.inkFaint;
+    ctx.fillStyle = PALETTE.inkMuted;
     ctx.textAlign = 'center';
     ctx.fillText('7-YEAR LOCKUP', 0, 86);
     ctx.textAlign = 'left';
@@ -638,7 +636,7 @@ export function exchangeFundScene(g: SceneCtx): void {
   // FIX F9 — every focal sits on the element's NEAR BORDER (the side facing
   // the figure), never its interior: the contact device terminates ON the
   // edge instead of entering the $1T+ card / pool / padlock graphic.
-  dataSceneFigure(g, 1.8, {
+  dataSceneFigure(g, 2.05, {
     seed: 43,
     mode: 'present',
     focal: (si) => (si === 0
@@ -677,7 +675,7 @@ export function longShortScene(g: SceneCtx): void {
     p: clamp01(t / 2200), t,
     yMin: 60, yMax: 140, yFormat: () => '',
     xLabels: ['', '', '', ''],
-    gridLines: 4, showAxis: true,
+    gridLines: 4, showAxis: false, // F40 — empty-string axis labels removed
   });
   ctx.restore();
   ctx.save();
@@ -697,7 +695,7 @@ export function longShortScene(g: SceneCtx): void {
   ctx.fillText('LONG basket — losses to harvest', x + 20, 350);
   ctx.fillStyle = '#F08A8D';
   ctx.globalAlpha = hotZone === 2 ? 0.55 : hotZone === 0 ? 0.45 : 1;
-  ctx.fillText('SHORT basket — losses to harvest', x + 20, 748);
+  ctx.fillText('SHORT basket — losses to harvest', x + 20, 722); // F40 — 74px clear of the caption pill top
   ctx.globalAlpha = 1;
   if (hotZone === 0) focusPing(ctx, x + w - 16, 424, g.sentenceT, 100);
   if (hotZone === 1) focusPing(ctx, x + w - 16, 640, g.sentenceT, 100);
@@ -790,8 +788,8 @@ export function elmVerdictScene(g: SceneCtx): void {
     ctx.strokeStyle = rgba(PALETTE.gold, 0.9);
     ctx.lineWidth = 3;
     ctx.stroke();
-    ctx.fillStyle = '#5A4512';
-    setFont(ctx, 30, 800, FONT_UI);
+    ctx.fillStyle = '#3E3008';
+    setFont(ctx, 36, 800, FONT_UI); // F41 — glyph legible on the gold disc
     ctx.textAlign = 'center';
     ctx.fillText('?', w - 160, 312);
     ctx.textAlign = 'left';

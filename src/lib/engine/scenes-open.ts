@@ -5,7 +5,7 @@
  */
 
 import { SceneCtx } from './scene-context';
-import { PALETTE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, FONT_DISPLAY, FONT_UI, goldRule, chip, fitText, kicker, diamond, tagGraphic } from './theme';
+import { PALETTE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, FONT_DISPLAY, FONT_UI, goldRule, chip, fitText, kicker, diamond, drawAlphaGlyph, tagGraphic } from './theme';
 import { clamp01, easeOutCubic, easeInOutCubic, springTo, hash01, fmtMoney } from './easing';
 import { goldDust, impactRing, softBloom, microShake, spinToken, floatY, focusPing, lightBlade, godRays } from './fx';
 import { drawStatement, statementAnchor } from './textfx';
@@ -285,21 +285,21 @@ export function coldOpenScene(g: SceneCtx): void {
     // AUDIT R-01 — the tax-line seal (full-size, over the dim): the gold
     // band lands where the narration says the money left.
     if (restage > 0) {
-      const bandY = H * 0.475;
+      const bandY = H * 0.485; // F01 — 64px clear of the $13.7M baseline above and 27px clear of the INVESTOR TWO label below
       const bw = W * 0.42 * easeOutCubic(restage);
       ctx.save();
       ctx.globalAlpha = restage;
       ctx.fillStyle = rgba(PALETTE.gold, 0.14);
       // H2 — the tax-line band IS its label's backdrop (owned)
-      tagGraphic('band', () => ctx.fillRect(W / 2 - bw / 2, bandY - 34, bw, 68));
+      tagGraphic('band', () => ctx.fillRect(W / 2 - bw / 2, bandY - 30, bw, 60));
       ctx.strokeStyle = rgba(PALETTE.goldBright, 0.75);
       ctx.lineWidth = 1.6;
-      tagGraphic('band', () => ctx.strokeRect(W / 2 - bw / 2, bandY - 34, bw, 68));
+      tagGraphic('band', () => ctx.strokeRect(W / 2 - bw / 2, bandY - 30, bw, 60));
       setFont(ctx, 30, 800, FONT_UI);
       try { (ctx as any).letterSpacing = '6px'; } catch { /* noop */ }
       ctx.fillStyle = PALETTE.goldBright;
       ctx.textAlign = 'center';
-      ctx.fillText('IT LEFT THROUGH THE TAX LINE', W / 2, bandY + 10);
+      ctx.fillText('IT LEFT THROUGH THE TAX LINE', W / 2, bandY + 9);
       try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
       ctx.textAlign = 'left';
       ctx.restore();
@@ -419,6 +419,10 @@ export function titleCardScene(g: SceneCtx): void {
   // the volumetric pass sits behind the title, on the same schedule as the
   // walk-on cards, instead of reserving godRays for host scenes alone.
   godRays(ctx, W, H, t, { alpha: 0.35, x: W * 0.30 });
+  // F04/U7 — the title card is STAGED, not a void: the brand alpha glyph sits
+  // as a large ghost mark behind the title (the statement-anchor pattern), so
+  // the frame carries a designed object from the first frame
+  drawAlphaGlyph(ctx, W / 2 + 330, H * 0.47 + 40, 250, rgba(PALETTE.gold, 0.16), 5, clamp01((t - 200) / 900));
   ctx.save();
   ctx.globalAlpha = a;
   ctx.textAlign = 'center';
@@ -496,14 +500,14 @@ export function rehookScene(g: SceneCtx): void {
 export function statementScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
   // FIX G2 — the statement family anchors at the stronger frame alpha
-  drawStatement(ctx, W, H, t, s.lines ?? ['—'], { accentWords: s.accent ?? [], sub: s.sub, ghost: s.ghost, size: s.size, chapterIdx: g.chapterIdx, voidBoost: true });
+  drawStatement(ctx, W, H, t, s.lines ?? ['—'], { accentWords: s.accent ?? [], sub: s.sub, ghost: s.ghost, size: s.size, chapterIdx: g.chapterIdx, voidBoost: true, object: s.object });
 }
 
 // ── turn card ("Research, not vibes.") ──────────────────────────────────────
 export function turnCardScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
   // FIX G2 — turn card anchors at the stronger frame alpha
-  statementAnchor(ctx, W, H, g.chapterIdx, t, s.ghost, { frameBoost: true });
+  statementAnchor(ctx, W, H, g.chapterIdx, t, s.ghost, { frameBoost: true, object: s.object });
   const lines = s.lines ?? ['—'];
   ctx.save();
   ctx.textAlign = 'center';
@@ -538,7 +542,7 @@ export function quietBeatScene(g: SceneCtx): void {
   // near-black room with one dim 44px line, the ruled frame and horizon glow
   // invisible. The label rises to 52px ink and the anchor's horizon glow runs
   // at FULL strength on quiet beats (the room stays alive through the silence).
-  statementAnchor(ctx, W, H, g.chapterIdx, t, s.ghost, { glowBoost: true });
+  statementAnchor(ctx, W, H, g.chapterIdx, t, s.ghost, { glowBoost: true, object: s.object });
   const a = clamp01(t / 700) * clamp01((g.d - t) / 500);
   ctx.save();
   ctx.globalAlpha = a * 0.92;
@@ -553,13 +557,13 @@ export function quietBeatScene(g: SceneCtx): void {
 // ── policy risk statement (Build on it. Don't worship it.) ───────────────────
 export function policyRiskScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
-  drawStatement(ctx, W, H, t, s.lines ?? ['—'], { accentWords: s.accent ?? [], size: 104, sub: '$48B is a policy choice, not a law of physics.', chapterIdx: g.chapterIdx, voidBoost: true });
+  drawStatement(ctx, W, H, t, s.lines ?? ['—'], { accentWords: s.accent ?? [], size: 104, sub: '$48B is a policy choice, not a law of physics.', chapterIdx: g.chapterIdx, voidBoost: true, object: s.object });
 }
 
 // ── the final lines (earned vs kept) ─────────────────────────────────────────
 export function finalLinesScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
-  statementAnchor(ctx, W, H, g.chapterIdx, t);
+  statementAnchor(ctx, W, H, g.chapterIdx, t, undefined, { object: (g.s as { object?: { label: string; sub: string } }).object });
   // near-silent room: dimmer stage, dust only
   ctx.save();
   ctx.fillStyle = rgba('#05080F', 0.25);
@@ -578,12 +582,19 @@ export function finalLinesScene(g: SceneCtx): void {
     const a = clamp01(local / 600);
     if (a <= 0) return;
     const rise = springTo(22, 0, Math.max(0, local), 130, 15);
+    // F49/U7 — the accent line lands with a scale punch + gold ring (the
+    // emotional climax gets a kinetic event, not a colour change only)
+    const punch = r.accent ? springTo(0.94, 1, Math.max(0, local), 170, 14) : 1;
     ctx.save();
     ctx.globalAlpha = a;
     ctx.translate(0, rise);
+    ctx.translate(W / 2, H * 0.30 + i * 118);
+    ctx.scale(punch, punch);
+    ctx.translate(-W / 2, -(H * 0.30 + i * 118));
     setFont(ctx, i >= 2 ? 72 : 84, 700, FONT_DISPLAY); // GATE FIX — the 78px rows measured 1816px wide, crossing both 40px margins
     if (r.accent) {
       goldFillText(ctx, r.text, W / 2, H * 0.30 + i * 118, 84, 800, FONT_DISPLAY, 'center');
+      if (local >= 0 && local < 620) impactRing(ctx, W / 2, H * 0.30 + i * 118 - 30, local, 120, 240, 0.9, PALETTE.gold);
     } else {
       ctx.fillStyle = i >= 2 ? PALETTE.ink : PALETTE.inkSoft;
       ctx.fillText(r.text, W / 2, H * 0.30 + i * 118);
@@ -610,13 +621,19 @@ export function circleBackScene(g: SceneCtx): void {
       ctx.save();
       ctx.globalAlpha = ent;
       ctx.translate(0, (1 - easeOutCubic(ent)) * 30 + floatY(t, i, 6, 4200));
-      const bw = 560, bh = 120;
-      glassCard(ctx, b.x - bw / 2, 380 + i * 150, bw, bh, { r: 60, goldEdge: b.tone === 'gold' });
-      setFont(ctx, 28, 600, FONT_UI);
-      ctx.fillStyle = PALETTE.inkSoft;
-      wrapText(ctx, b.text, bw - 80, 26, 600, FONT_UI).forEach((ln, li) => {
-        ctx.fillText(ln, b.x - bw / 2 + 44, 380 + i * 150 + 52 + li * 34);
+      // F48 — the comment prompt is anchored, not floating: bubbles widen,
+      // type steps up to 30px ink, and a small gold quote tick marks each
+      // bubble as a viewer voice
+      const bw = 640, bh = 128;
+      glassCard(ctx, b.x - bw / 2, 372 + i * 152, bw, bh, { r: 60, goldEdge: b.tone === 'gold' });
+      setFont(ctx, 30, 600, FONT_UI);
+      ctx.fillStyle = PALETTE.ink;
+      wrapText(ctx, b.text, bw - 110, 28, 600, FONT_UI).forEach((ln, li) => {
+        ctx.fillText(ln, b.x - bw / 2 + 84, 372 + i * 152 + 54 + li * 36);
       });
+      ctx.fillStyle = rgba(PALETTE.gold, 0.85);
+      setFont(ctx, 44, 800, FONT_DISPLAY);
+      ctx.fillText('\u201C', b.x - bw / 2 + 34, 372 + i * 152 + 62);
       ctx.restore();
     });
   } else {

@@ -59,7 +59,7 @@ registerFont(path.join(F, 'Manrope-600.ttf'), { family: 'Manrope', weight: '600'
 registerFont(path.join(F, 'Manrope-700.ttf'), { family: 'Manrope', weight: '700' });
 registerFont(path.join(F, 'Manrope-800.ttf'), { family: 'Manrope', weight: '800' });
 
-const { drawFrame, drawIdleFrame } = require(path.join(BUILD, 'director.js'));
+const { drawFrame, drawIdleFrame, clearQAFlags, QA_FLAGS } = require(path.join(BUILD, 'director.js'));
 const { SCRIPT } = require(path.join(BUILD, 'script-data.js'));
 const { buildTimeline } = require(path.join(BUILD, 'timeline.js'));
 const { splitSentences } = require(path.join(BUILD, 'easing.js'));
@@ -265,8 +265,14 @@ if (ti >= 0) {
   }
 }
 
+let qaTotalFlags = 0;
 for (const tMs of times) {
+  clearQAFlags();
   drawFrame(ctx, tl, tMs, OPTS);
+  qaTotalFlags += QA_FLAGS.length;
+  if (QA_FLAGS.length) {
+    for (const f of QA_FLAGS) console.error(`  ✗ QA flag @${(tMs / 1000).toFixed(1)}s [${f.kind}] ${f.detail}`);
+  }
   const beat = tl.beats.find((b) => tMs >= b.startMs && tMs < b.endMs);
   const sceneType = beat ? beat.beat.scene.type : '-';
   auditTextFrame(tMs, sceneType);
@@ -300,6 +306,7 @@ if (process.argv.includes('--contact-sheet')) {
   }
 }
 
+const qaFlagCount = qaTotalFlags;
 if (CHECK_TEXT) {
   if (textViolations > 0) {
     console.error(`✗ text-collision gate FAILED: ${textViolations} violation(s)`);
@@ -307,4 +314,11 @@ if (CHECK_TEXT) {
   }
   console.log('✓ text-collision gate PASSED: zero cross-line intersections');
 }
+// S9/U5 — the caption-pill contract gate (audit): any content card sitting
+// under the caption band fails the push.
+if (qaFlagCount > 0) {
+  console.error(`✗ caption-pill gate FAILED: ${qaFlagCount} overlap flag(s)`);
+  process.exit(1);
+}
+console.log('✓ caption-pill gate PASSED: scene content stays above the caption band');
 

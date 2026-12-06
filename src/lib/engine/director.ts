@@ -7,7 +7,7 @@
 import { Timeline, beatAt, chapterAt } from './timeline';
 import { BeatSpec } from './script-data';
 import { CaptionLine, drawCaptions, drawSourceChip, drawWatermark, drawBrandLockup, drawProgressBar, CaptionStyle } from './textfx';
-import { PALETTE, rgba, setFont } from './theme';
+import { PALETTE, rgba, setFont, resetFrameBoxes, FRAME_BOXES } from './theme';
 import { clamp01, easeOutCubic, easeInOutSine, drift } from './easing';
 import { paintStage, toneOf } from './stage';
 import { setCamState, goldDust, bokehField, drawGrain, vignette, dofPass, lightBlade, scalePunch, softBloom, godRays } from './fx';
@@ -21,6 +21,10 @@ import { brokerageStatementScene, feeChipsScene, memoCardScene, taxRatesScene, t
 import { locationMapScene, trapTileScene, iraSplitScene, bpsCompareScene, tlhMechanicScene, washSaleScene, waterfallScene, eraBarsScene, vendorCompareScene, wealthfrontCaseScene, decayCurveScene, secCaseScene } from './scenes-tlh';
 import { plumbingScene, heartbeatScene, distribBarsScene, taxManagedScene, pitchDeckScene, diMosaicScene, diDecayScene, exchangeFundScene, longShortScene, elmVerdictScene } from './scenes-wrapper';
 import { stepUpScene, hierarchyScene, fiveQuestionsScene, endScreenScene } from './scenes-final';
+
+// S9 — QA flags collected per frame (the offline gate fails on any entry)
+export const QA_FLAGS: Array<{ t: number; kind: string; detail: string }> = [];
+export function clearQAFlags(): void { QA_FLAGS.length = 0; }
 
 export const SCENES: Record<string, SceneDrawer> = {
   coldOpen: coldOpenScene,
@@ -151,7 +155,7 @@ const DEFAULT_FULL = { x: 130, y: 125, w: 1660, h: 875 };
 const SCENE_FULL_BBOX: Record<string, { x: number; y: number; w: number; h: number }> = {
   gapBars: { x: 230, y: 130, w: 1580, h: 610 },
   feeChips: { x: 185, y: 130, w: 1705, h: 610 },
-  memoCard: { x: 615, y: 215, w: 880, h: 580 },
+  memoCard: { x: 120, y: 215, w: 1375, h: 580 }, // includes the left narrative column (edge-crossing fix)
   taxRates: { x: 130, y: 125, w: 1660, h: 655 },
   growthCurves: { x: 120, y: 125, w: 1690, h: 875 },
   signatureCurve: { x: 45, y: 125, w: 1465, h: 875 },
@@ -183,6 +187,7 @@ export function drawFrame(
 
   const beat = beatAt(tl, t);
   const chapterIdx = beat ? beat.chapter : chapterAt(tl, t);
+  resetFrameBoxes(); // S9 — fresh content-box registry per frame
   const groups = computeGroups(tl);
   const group = groupAt(groups, t);
   const gt = group ? t - group.startMs : 0;
@@ -203,8 +208,12 @@ export function drawFrame(
     const sceneType = beat.beat.scene.type;
     const live = ['host', 'coldOpen', 'titleCard', 'chapterCard', 'endScreen', 'quietBeat'].includes(sceneType);
     if (!live) {
+      // U9 (audit) — THREE compositions on the 8s cadence for long holds:
+      // k%3 === 0 wide → 1 medium (45% toward the payoff) → 2 close. The
+      // medium step gives the eye a third distinct framing so a 40s+ hold
+      // never repeats the same wide panel twice in a row.
       const k = Math.floor(gt / 8000);
-      if (k % 2 === 1) {
+      if (k % 3 >= 1) {
         // AUDIT K-01 — the blind close-up (scale 1.30, dx +250) mapped the
         // right-column payoffs past x=1920: the $5.1M badge, "A structural
         // moat.", the 7-year padlock, the FAJ verdict card, "Most pitches
@@ -225,9 +234,20 @@ export function drawFrame(
         const full = SCENE_FULL_BBOX[sceneType] ?? DEFAULT_FULL;
         const fit = Math.min((W - 2 * m) / cu.w, (H - 2 * m) / cu.h);
         const fitFull = Math.min((W - 2 * mF) / full.w, (H - 2 * mF) / full.h);
-        const s = Math.min(statementFam ? 1.22 : 1.30, Math.max(1.0, Math.min(fit, fitFull)));
-        let cdx = -(cu.x + cu.w / 2 - W / 2) * s + drift(gt, 3) * 10;
-        let cdy = -(cu.y + cu.h / 2 - H / 2) * s + drift(gt, 9) * 6;
+        const sClose = Math.min(statementFam ? 1.22 : 1.30, Math.max(1.0, Math.min(fit, fitFull)));
+        const medFrac = 0.45;
+        // U9 — the medium state interpolates scale and framing toward the
+        // payoff rect (45% of the way from the wide panel)
+        const s = k % 3 === 1 ? 1 + (sClose - 1) * medFrac : sClose;
+        const cuEff = k % 3 === 1
+          ? { x: cu.x + (full.x - cu.x) * (1 - medFrac), y: cu.y + (full.y - cu.y) * (1 - medFrac), w: cu.w + (full.w - cu.w) * (1 - medFrac), h: cu.h + (full.h - cu.h) * (1 - medFrac) }
+          : cu;
+        // S9 — the drift term is applied BEFORE the full-bbox clamp, so the
+        // clamped framing can never drift the content past the 70px safe
+        // margin (the medium/close states pushed the left rail to x=30).
+        const driftX = drift(gt, 3) * 10, driftY = drift(gt, 9) * 6;
+        let cdx = -(cuEff.x + cuEff.w / 2 - W / 2) * s + driftX;
+        let cdy = -(cuEff.y + cuEff.h / 2 - H / 2) * s + driftY;
         // full-content-bbox clamp — every declared element stays on-frame even
         // with drift; the payoff centering yields to it (F4), and scenes that
         // carry the Principal keep his margin inside the frame (F5)
@@ -345,6 +365,35 @@ export function drawFrame(
   }
 
   ctx.restore(); // exit camera
+
+  // S8/U9 — TRANSITION CONTINUITY: every scene-GROUP cut now carries the
+  // film's signature light blade for 520ms (the chapter-card device, extended
+  // to data-to-data cuts). A shared exit motion stitches the 51 beats into
+  // one piece instead of a slideshow of panels.
+  if (group && gt < 520 && gdur > 2600) {
+    lightBlade(ctx, W, H, clamp01(gt / 520));
+  }
+
+  // S9/U5 — the caption-pill CONTRACT, enforced: transform each recorded
+  // content box out of camera space (inverse of translate/scale/translate)
+  // and flag any card that sits under the caption pill's band. The offline
+  // QA harness fails the render when a flag is present.
+  {
+    const cs = camEff.scale * punch;
+    const cdx = camEff.dx, cdy = camEff.dy;
+    const pillTop = 968 - 172; // two-row pill worst case (CAP_FLOOR_Y - pillH)
+    for (const b of FRAME_BOXES) {
+      const sx = (b.x - W / 2) * cs + W / 2 + cdx;
+      const sy = (b.y - H / 2) * cs + H / 2 + cdy;
+      const sw = b.w * cs, sh = b.h * cs;
+      if (sy + sh > pillTop - 12 && sy < 990 && b.y + b.h > 700) {
+        const overlap = Math.min(sy + sh, 990) - Math.max(sy, pillTop - 12);
+        if (overlap > sh * 0.25) {
+          QA_FLAGS.push({ t, kind: 'caption-overlap', detail: `card [${Math.round(sx)},${Math.round(sy)} ${Math.round(sw)}x${Math.round(sh)}] intersects the caption pill band` });
+        }
+      }
+    }
+  }
 
   // ── screen-space furniture ──
   ctx.save();

@@ -20,6 +20,11 @@ export function depthShift(depth: number): { dx: number; dy: number; scale: numb
 // ── gold dust ────────────────────────────────────────────────────────────────
 const DUST_BUDGET = 46;
 export function goldDust(ctx: CanvasRenderingContext2D, W: number, H: number, t: number, seed = 7, intensity = 1): void {
+  // H2/S9 — dust motes are ROOM ATMOSPHERE (owned backdrop): any text may sit
+  // over a mote by design, so the layer is tagged for the proximity gate
+  tagGraphic('stage', () => goldDustMotes(ctx, W, H, t, seed, intensity));
+}
+function goldDustMotes(ctx: CanvasRenderingContext2D, W: number, H: number, t: number, seed = 7, intensity = 1): void {
   const n = Math.round(DUST_BUDGET * intensity);
   for (let i = 0; i < n; i++) {
     const h1 = hash01(i * 3.7 + seed);
@@ -53,6 +58,10 @@ function driftCamX(i: number): number {
 // ── bokeh field ──────────────────────────────────────────────────────────────
 const BOKEH = 9;
 export function bokehField(ctx: CanvasRenderingContext2D, W: number, H: number, t: number, seed = 3, gold = true, intensity = 1): void {
+  // H2/S9 — bokeh is room atmosphere: owned like the dust layer
+  tagGraphic('stage', () => bokehDiscs(ctx, W, H, t, seed, gold, intensity));
+}
+function bokehDiscs(ctx: CanvasRenderingContext2D, W: number, H: number, t: number, seed = 3, gold = true, intensity = 1): void {
   for (let i = 0; i < BOKEH; i++) {
     const h1 = hash01(i * 9.7 + seed);
     const h2 = hash01(i * 4.3 + seed + 8);
@@ -85,6 +94,13 @@ export function godRays(
   opts: { alpha?: number; x?: number; sway?: number } = {}
 ): void {
   const { alpha = 0.5, x = W * 0.22, sway = 1 } = opts;
+  // H2/S9 — the light shafts are ROOM ATMOSPHERE (owned backdrop)
+  tagGraphic('glow', () => godRaysShafts(ctx, W, H, t, alpha, x, sway));
+}
+function godRaysShafts(
+  ctx: CanvasRenderingContext2D, W: number, H: number, t: number,
+  alpha = 0.5, x = 0, sway = 1
+): void {
   ctx.save();
   ctx.globalCompositeOperation = 'screen';
   ctx.translate(x, -60);
@@ -386,7 +402,9 @@ export function spinToken(
   ctx.ellipse(0, r * 1.5 + squash * r, w * 0.9, r * 0.22, 0, 0, Math.PI * 2);
   ctx.fillStyle = 'rgba(0,0,0,0.34)';
   ctx.fill();
-  // rim
+  // rim — H2: the disc IS the glyph's backdrop (owned); the face label sits
+  // on it by design, so the proximity gate treats disc+glyph as one unit
+  tagGraphic('band', () => {
   ctx.beginPath();
   ctx.ellipse(0, 0, w, r, 0, 0, Math.PI * 2);
   const rg = ctx.createLinearGradient(0, -r, 0, r);
@@ -421,6 +439,7 @@ export function spinToken(
   ctx.ellipse(-w * 0.25, -r * 0.42, w * 0.3, r * 0.14, -0.5, 0, Math.PI * 2);
   ctx.fillStyle = 'rgba(255,248,220,0.75)';
   ctx.fill();
+  }); // end owned disc+glyph unit
   ctx.restore();
 }
 

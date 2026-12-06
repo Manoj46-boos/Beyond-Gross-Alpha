@@ -14,6 +14,17 @@ import { clamp01, easeOutCubic, hash01 } from './easing';
 // UNTAGGED graphic (bare diamonds, dots, tiles, props) is a violation while
 // text on a card/veil/track stays legal. Zero cost in the browser build.
 export const GRAPHIC_PROBE = { tag: 'none' };
+
+// S9 (audit) — per-frame content-box registry: glassCard / panelTitle record
+// their SCREEN rects each frame; director transforms them out of camera space
+// and flags any card that sits under the caption pill (the harness fails on
+// flags). This is the automated caption-pill contract (U5).
+export interface ContentBox { x: number; y: number; w: number; h: number; }
+export const FRAME_BOXES: ContentBox[] = [];
+export function resetFrameBoxes(): void { FRAME_BOXES.length = 0; }
+export function recordBox(x: number, y: number, w: number, h: number): void {
+  if (w > 4 && h > 4) FRAME_BOXES.push({ x, y, w, h });
+}
 export function tagGraphic<T>(tag: string, fn: () => T): T {
   const prev = GRAPHIC_PROBE.tag;
   GRAPHIC_PROBE.tag = tag;
@@ -174,6 +185,7 @@ export function glassCard(
   ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number,
   opts: { r?: number; alpha?: number; border?: string; goldEdge?: boolean; fill?: string; sheen?: boolean; shadow?: boolean } = {}
 ): void {
+  recordBox(x, y, w, h); // S9 — caption-pill contract registry
   const { r = 18, alpha = 1, border = PALETTE.glassBorder, goldEdge = false, fill = PALETTE.glass, sheen = true, shadow = true } = opts;
   ctx.save();
   ctx.globalAlpha = alpha;

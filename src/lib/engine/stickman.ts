@@ -61,7 +61,12 @@ const SHOULDER_HW = 36, HIP_HW = 12;
 // FIX C6 (frame audit) — three clearly separated values per garment group.
 // The old #43598A lit tone collapsed torso and legs into one navy value; the
 // raised lit tone + wider lit band restore a lit/mid/shadow read on camera.
-const SUIT = { lit: '#4C63A0', mid: '#2C3B63', dark: '#161F3A', ink: '#0E1426' };
+// FIX C3 (audit) — desaturated midnight navy: the old #4C63A0 lit tone read
+// as a tracksuit/denim blue on camera. The lit tone drops a saturation step
+// while keeping the three-value read; trousers move to their own charcoal
+// family so legs read as trousers, not leggings.
+const SUIT = { lit: '#3D4E7E', mid: '#263355', dark: '#131B34', ink: '#0E1426' };
+const PANT = { lit: '#3C4560', mid: '#2A3147', dark: '#171C2C' };
 /** Phase 1 — the ONE ink: every silhouette in the frame (figure, props,
  *  glowLine charts) shares this contour weight and colour. */
 const INK = 'rgba(14,20,38,0.92)';
@@ -256,31 +261,6 @@ function quadPt(a: number, c: number, b: number, t: number): number {
   return mt * mt * a + 2 * mt * t * c + t * t * b;
 }
 
-/** C-03 — shoulder sleeve cap: a rounded deltoid pad that overlaps the torso
- *  edge and the arm root. Replaces the polished floating sphere — the shoulder
- *  now reads as one tailored silhouette. */
-function sleeveCap(ctx: CanvasRenderingContext2D, sx: number, sy: number, angDeg: number, w: number, far: boolean, ink = 0): void {
-  ctx.save();
-  ctx.translate(sx, sy);
-  ctx.rotate((angDeg + 90) * D2R); // local +x along the arm axis
-  const litC = far ? hexLerp(SUIT.mid, SUIT.dark, 0.32) : SUIT.mid;
-  const darkC = far ? hexLerp(SUIT.dark, '#05080F', 0.18) : SUIT.dark;
-  const g = ctx.createLinearGradient(-w * 0.6, -w * 0.5, w * 0.7, w * 0.55);
-  g.addColorStop(0, hexLerp(litC, '#F4E5BF', 0.12));
-  g.addColorStop(0.55, litC);
-  g.addColorStop(1, darkC);
-  // extends back over the torso edge and forward over the bone root
-  roundRectPath(ctx, -w * 0.78, -w * 0.56, w * 1.72, w * 1.12, w * 0.54);
-  ctx.fillStyle = g;
-  ctx.fill();
-  if (ink > 0) {
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = ink;
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
 /** C-08 — cloth fold at elbow/knee: a soft darker crease on the bend side.
  *  No outline, no highlight dot — sleeve cloth, not a hinge pin. */
 function clothCrease(ctx: CanvasRenderingContext2D, x: number, y: number, axisDeg: number, r: number): void {
@@ -292,21 +272,39 @@ function clothCrease(ctx: CanvasRenderingContext2D, x: number, y: number, axisDe
   ctx.stroke();
 }
 
-/** FIX C7 — joint cap: a rounded cover at the elbow/knee filled with the
- *  upper bone's end gradient. Bridges the width step between the bones so no
- *  rectangular notch bulges out of the limb silhouette (the crease is then
- *  drawn smaller, INSIDE the covered joint). */
-function jointCap(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, far: boolean): void {
-  const g = ctx.createRadialGradient(x - r * 0.4, y - r * 0.4, r * 0.15, x, y, r);
-  // tones match the upper bone's gradient AT the joint (~55% toward dark), so
-  // the cap reads as the same cloth, not a pale disc
-  g.addColorStop(0, far ? hexLerp(SUIT.lit, SUIT.dark, 0.58) : hexLerp(SUIT.lit, SUIT.dark, 0.30));
-  g.addColorStop(1, far ? hexLerp(SUIT.dark, '#05080F', 0.25) : hexLerp(SUIT.lit, SUIT.dark, 0.66));
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
+/** C1 (audit) — joint cover WITHOUT a ball: a capsule aligned ALONG the limb
+ *  axis in flat cloth tones bridges the width step between the two bones. No
+ *  radial highlight, no disc — the crease drawn on top is the only joint read. */
+function jointBridge(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, far: boolean, axisDeg: number): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(axisDeg * D2R);
+  const top = far ? hexLerp(PANT.mid, PANT.dark, 0.25) : hexLerp(PANT.lit, PANT.mid, 0.30);
+  const bot = far ? hexLerp(PANT.dark, '#05080F', 0.25) : hexLerp(PANT.mid, PANT.dark, 0.45);
+  const g = ctx.createLinearGradient(0, -r, 0, r);
+  g.addColorStop(0, top);
+  g.addColorStop(1, bot);
+  roundRectPath(ctx, -r, -r * 1.28, r * 2, r * 2.56, r * 1.1);
   ctx.fillStyle = g;
   ctx.fill();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.0;
+  ctx.stroke();
+  ctx.restore();
 }
+
+/** C1 (audit) — shoulder root: a soft cloth fold where the sleeve meets the
+ *  jacket. Replaces the deltoid sleeve-cap ball (the wooden-hinge read). */
+function shoulderFold(ctx: CanvasRenderingContext2D, sx: number, sy: number, angDeg: number, w: number): void {
+  clothCrease(ctx, sx, sy, angDeg + 90, w * 0.42);
+  ctx.strokeStyle = 'rgba(5,8,16,0.18)';
+  ctx.lineWidth = Math.max(1.1, w * 0.10);
+  ctx.beginPath();
+  ctx.moveTo(sx - Math.cos(angDeg * D2R) * w * 0.7, sy + Math.sin(angDeg * D2R) * w * 0.7);
+  ctx.quadraticCurveTo(sx, sy, sx + Math.cos(angDeg * D2R) * w * 0.7, sy - Math.sin(angDeg * D2R) * w * 0.7);
+  ctx.stroke();
+}
+
 
 // ── talk + viseme ────────────────────────────────────────────────────────────
 export function talkAt(t: number, wordTimes: number[]): number {
@@ -683,11 +681,12 @@ function drawFace(
     ctx.quadraticCurveTo(R * 0.86, -R * 1.12, R * 1.00, -R * 0.84);   // notch 2
     ctx.quadraticCurveTo(R * 1.14, -R * 0.50, R * 1.00, -R * 0.28);   // notch 3 dip
     ctx.quadraticCurveTo(R * 1.10, -R * 0.10, R * 0.94, R * 0.06);    // temple taper
-    // front hairline — a compact band ~0.05-0.14R above the brow line
-    // (eyeY -0.18R, brows ≈ -0.46R): a tight deliberate forehead, not a recede
-    ctx.quadraticCurveTo(R * 0.74, -R * 0.40, R * 0.42, -R * 0.52);
-    ctx.quadraticCurveTo(R * 0.06, -R * 0.60, -R * 0.36, -R * 0.54);  // parting dip
-    ctx.quadraticCurveTo(-R * 0.70, -R * 0.46, -R * 0.88, -R * 0.12);
+    // front hairline — raised so a REAL forehead band shows above the brows
+    // (C7/U2: hairline ≈ 0.62R above centre vs brows at 0.46R → a visible
+    // skin band; the old line sat on the brows and read as a fitted cap)
+    ctx.quadraticCurveTo(R * 0.74, -R * 0.50, R * 0.42, -R * 0.62);
+    ctx.quadraticCurveTo(R * 0.06, -R * 0.70, -R * 0.36, -R * 0.64);  // parting dip
+    ctx.quadraticCurveTo(-R * 0.70, -R * 0.56, -R * 0.88, -R * 0.12);
     ctx.quadraticCurveTo(-R * 0.96, R * 0.10, -R * 0.97, R * 0.28);   // nape close
     ctx.closePath();
   };
@@ -707,8 +706,8 @@ function drawFace(
   ctx.lineWidth = Math.max(1.2, 1.4 * k);
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(-R * 0.34, -R * 0.55);
-  ctx.quadraticCurveTo(-R * 0.58, -R * 0.36, -R * 0.82, -R * 0.06);
+  ctx.moveTo(-R * 0.34, -R * 0.62);
+  ctx.quadraticCurveTo(-R * 0.58, -R * 0.44, -R * 0.82, -R * 0.06);
   ctx.stroke();
   // sideburn into the ear line
   ctx.beginPath();
@@ -774,26 +773,28 @@ function drawFace(
     ctx.stroke();
   }
 
-  // eyes — confident, subtle iris, glint
-  const gaze = look * 2.6;
+  // eyes — C7/U2: smaller whites with the iris FILLING the aperture (the old
+  // large whites + small pupil read googly/surprised). Gaze shifts are carried
+  // by the head turn; the iris stays inside the aperture.
+  const gaze = clamp(look * 1.8, -R * 0.075, R * 0.075);
   for (const s of [-1, 1]) {
-    const ex = s * eyeX + gaze * 0.6;
-    const openH = R * 0.155 * (1 - lid * 0.92) * (1 + surprise * 0.5);
+    const ex = s * eyeX + gaze * 0.55;
+    const openH = R * 0.118 * (1 - lid * 0.92) * (1 + surprise * 0.4);
     ctx.beginPath();
-    ctx.ellipse(ex, eyeY, R * 0.165, Math.max(0.6, openH), 0, 0, Math.PI * 2);
+    ctx.ellipse(ex, eyeY, R * 0.132, Math.max(0.6, openH), 0, 0, Math.PI * 2);
     ctx.fillStyle = '#F4F2EC';
     ctx.fill();
     if (lid < 0.85) {
       ctx.beginPath();
-      ctx.arc(ex + gaze, eyeY, R * 0.085 * (1 + surprise * 0.25), 0, Math.PI * 2);
+      ctx.arc(ex + gaze, eyeY, R * 0.082 * (1 + surprise * 0.2), 0, Math.PI * 2);
       ctx.fillStyle = '#2E3B55';
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(ex + gaze, eyeY, R * 0.038, 0, Math.PI * 2);
+      ctx.arc(ex + gaze, eyeY, R * 0.036, 0, Math.PI * 2);
       ctx.fillStyle = '#0C1220';
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(ex + gaze - R * 0.03, eyeY - R * 0.035, R * 0.022, 0, Math.PI * 2);
+      ctx.arc(ex + gaze - R * 0.026, eyeY - R * 0.028, R * 0.019, 0, Math.PI * 2);
       ctx.fillStyle = 'rgba(255,255,255,0.9)';
       ctx.fill();
     }
@@ -802,7 +803,7 @@ function drawFace(
       const lidH = Math.max(0.6, openH);
       ctx.save();
       ctx.beginPath();
-      ctx.ellipse(ex, eyeY, R * 0.165, lidH, 0, 0, Math.PI * 2);
+      ctx.ellipse(ex, eyeY, R * 0.132, lidH, 0, 0, Math.PI * 2);
       ctx.clip();
       ctx.fillStyle = hexLerp(hexLerp(SKIN.lit, SKIN.dark, 0.45), SKIN.deep, lid * 0.4);
       ctx.fillRect(ex - R * 0.2, eyeY - lidH - 2, R * 0.4, lidH * 0.95 * (0.5 + lid * 0.5) + lid * 2);
@@ -816,31 +817,32 @@ function drawFace(
     }
   }
 
-  // nose — PROFILE FORM (shadow plane away from the key, lit plane toward it,
-  // ball tip). Nostril hints only at detail 'hi' (they smudge at 'lo').
+  // nose — C7/U2: 60%-length profile form (the old wedge ran from eye line to
+  // mid-face and read Pinocchio). Shadow plane away from the key, lit plane
+  // toward it, small ball tip. Nostril hints only at detail 'hi'.
   const noseY = eyeY + 3 * k;
   ctx.beginPath();
   ctx.moveTo(0.6 * k, noseY);
-  ctx.quadraticCurveTo(R * 0.10, noseY + 6 * k, R * 0.082, noseY + 11 * k);
-  ctx.quadraticCurveTo(0.25 * k, noseY + 12.6 * k, 0, noseY + 12.8 * k);
+  ctx.quadraticCurveTo(R * 0.085, noseY + 3.6 * k, R * 0.07, noseY + 7 * k);
+  ctx.quadraticCurveTo(0.22 * k, noseY + 8.4 * k, 0, noseY + 8.6 * k);
   ctx.closePath();
   ctx.fillStyle = 'rgba(116,90,66,0.32)';
   ctx.fill();
   ctx.beginPath();
   ctx.moveTo(-0.4 * k, noseY);
-  ctx.quadraticCurveTo(-R * 0.082, noseY + 6 * k, -R * 0.068, noseY + 11 * k);
-  ctx.quadraticCurveTo(-0.3 * k, noseY + 13.2 * k, 0, noseY + 13.2 * k);
+  ctx.quadraticCurveTo(-R * 0.068, noseY + 3.6 * k, -R * 0.058, noseY + 7 * k);
+  ctx.quadraticCurveTo(-0.28 * k, noseY + 8.8 * k, 0, noseY + 8.8 * k);
   ctx.closePath();
   ctx.fillStyle = 'rgba(228,206,180,0.30)';
   ctx.fill();
   ctx.beginPath();
-  ctx.ellipse(0, noseY + 11.2 * k, R * 0.082, R * 0.06, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, noseY + 7.6 * k, R * 0.07, R * 0.05, 0, 0, Math.PI * 2);
   ctx.fillStyle = 'rgba(150,116,86,0.36)';
   ctx.fill();
   if (!lo) {
     ctx.fillStyle = 'rgba(74,56,40,0.5)';
-    ctx.beginPath(); ctx.ellipse(-R * 0.052, noseY + 12.4 * k, R * 0.023, R * 0.016, 0.3, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(R * 0.052, noseY + 12.4 * k, R * 0.023, R * 0.016, -0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-R * 0.044, noseY + 8.4 * k, R * 0.02, R * 0.014, 0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(R * 0.044, noseY + 8.4 * k, R * 0.02, R * 0.014, -0.3, 0, Math.PI * 2); ctx.fill();
   }
 
   // mouth — viseme-driven talk; resting = a SHORT composed line, not a wide
@@ -895,7 +897,7 @@ function drawFace(
   // bridge over the nose, temples running to the ears, and one restrained
   // gold accent line on the top rim — legible as eyewear at every scale,
   // not a floating wire.
-  const lensW = R * 0.20, lensH = R * 0.155;
+  const lensW = R * 0.168, lensH = R * 0.128; // C7/U2 — lenses track the smaller eye aperture
   ctx.strokeStyle = 'rgba(14,20,38,0.88)';
   ctx.lineWidth = sw(1.9 * k);
   for (const s of [-1, 1]) {
@@ -1172,20 +1174,21 @@ export function drawStickman(
     const knee = pt(hipX, hipY, thighAng, U_LEG);
     const knee2 = pt(knee.x, knee.y, thighAng + kneeBend, L_LEG);
     const foot = pt(knee2.x, knee2.y, thighAng + kneeBend + 90 + ankleAng, 7.5);
-    const W = near ? 15.6 : 13.3; // AUDIT C-06 — thigh width +15%: legs read as trousered limbs, not 2px sticks
+    const W = near ? 16.2 : 13.8; // AUDIT C-06 + U2 — thigh width: legs read as trousered limbs
     // FIX M1 — the far leg keeps a 3-4px LIGHTER value than the near leg
     // (shade 0.24 vs the shared 0.34 darkening): at the pass position the two
     // legs read as two limbs, not one merged mass.
-    bone(ctx, hipX, hipY, knee.x, knee.y, 2.5, { w0: W, w1: W * 0.82, lit: SUIT.lit, dark: SUIT.dark, rim: near ? rim * 0.7 : 0, far: !near, ink: inkW, shade: 0.24 });
+    // C3/U2 — trousers in their own charcoal family (never the jacket blue)
+    bone(ctx, hipX, hipY, knee.x, knee.y, 2.5, { w0: W, w1: W * 0.82, lit: PANT.lit, dark: PANT.dark, rim: near ? rim * 0.7 : 0, far: !near, ink: inkW, shade: 0.24 });
     // C-08 — sleeved knee: the shin starts 2.5px inside the joint (cloth
     // overlaps the joint) and a soft crease replaces the polished sphere
     const kSx = knee.x - Math.sin(thighAng * D2R) * 2.5, kSy = knee.y - Math.cos(thighAng * D2R) * 2.5;
     // FIX C4/M1 leg widths — shin widens at the break (W*0.6→W*0.68) so the
     // trouser hem MEETS the shoe instead of ending above it (the 'socks' read)
-    bone(ctx, kSx, kSy, knee2.x, knee2.y, 2, { w0: W * 0.8, w1: W * 0.68, lit: SUIT.lit, dark: SUIT.dark, rim: near ? rim * 0.5 : 0, far: !near, ink: inkW, shade: 0.24 });
-    // FIX C7 — rounded joint cap bridges the bone width step, then a smaller
-    // crease reads as trouser cloth INSIDE the covered joint
-    jointCap(ctx, knee.x, knee.y, W * 0.38, !near);
+    bone(ctx, kSx, kSy, knee2.x, knee2.y, 2, { w0: W * 0.8, w1: W * 0.68, lit: PANT.lit, dark: PANT.dark, rim: near ? rim * 0.5 : 0, far: !near, ink: inkW, shade: 0.24 });
+    // C1/U2 — capsule joint cover along the limb axis + cloth crease: no ball,
+    // no hinge-pin disc
+    jointBridge(ctx, knee.x, knee.y, W * 0.52, !near, thighAng + kneeBend);
     clothCrease(ctx, knee.x + Math.sin((thighAng + kneeBend) * D2R) * 2.0, knee.y + Math.cos((thighAng + kneeBend) * D2R) * 2.0, thighAng + kneeBend - 90, W * 0.34);
     // shoe — tailored profile (FIX C5, frame audit): lengthened 21→~29 local
     // units so a 340px figure stops reading 'socks', a visible stacked heel
@@ -1193,6 +1196,10 @@ export function drawStickman(
     ctx.save();
     ctx.translate(knee2.x + side * 1.1, knee2.y);
     ctx.rotate(Math.atan2(foot.y - knee2.y, foot.x - knee2.x));
+    // C10/U2 — the shoe renders ~12% larger so the footprint matches the
+    // tailored profile at scene scales (the 'skate' read came from a small
+    // shoe under long trousered legs)
+    ctx.scale(1.12, 1.12);
     const sg = ctx.createLinearGradient(0, -5, 12, 5);
     sg.addColorStop(0, SHOE.lit);
     sg.addColorStop(1, SHOE.dark);
@@ -1231,6 +1238,12 @@ export function drawStickman(
     ctx.lineTo(19.8, 1.4);
     ctx.stroke();
     ctx.restore();
+    // C10/U2 — trouser cuff breaking ON the shoe: a wider short band drawn
+    // OVER the instep so the hem reads as tailored, never tucked into the shoe
+    const shinAng = thighAng + kneeBend;
+    const cuffS = pt(knee2.x, knee2.y, shinAng, 1.4);
+    const cuffE = pt(knee2.x, knee2.y, shinAng, 5.4);
+    bone(ctx, cuffS.x, cuffS.y, cuffE.x, cuffE.y, 0, { w0: W * 0.68, w1: W * 0.82, lit: PANT.lit, dark: PANT.dark, rim: 0, far: !near, ink: inkW * 0.8, shade: 0.2 });
   };
   legDraw(-1);
   legDraw(1);
@@ -1457,18 +1470,15 @@ export function drawStickman(
   ctx.lineWidth = 0.7;
   ctx.stroke();
   ctx.restore();
-  // AUDIT C-03 / FIX C5 — the pocket-watch chain as a TRUE catenary drawn as
-  // ONE continuous tapered ribbon: a filled crescent along the drape with a
-  // highlight edge on the lit side. The old 12 stroked rings rendered as a
-  // bead necklace at rig scale — the ribbon reads as gold watch chain.
+  // AUDIT C-03 / FIX C5 — pocket-watch chain, rebuilt per audit C8: the drape
+  // hugs the waistcoat (16 local units), the whole layer drops to alpha 0.55,
+  // and the floating ball medallion is replaced by a rectangular gold watch
+  // fob TUCKED INTO the pocket slit — nothing dangles free of the garment.
   ctx.save();
   ctx.translate(-shW * 0.42, shY + 16);
   ctx.rotate(tieSwayDeg * 0.4 * D2R);
-  // FIX C3 (frame audit) — the chain is a DISCOVERED detail, not a silhouette
-  // element: drape 46→24 local units, ribbon half-width 2.0→1.3, whole layer
-  // at alpha 0.8, fob medallion 3.2→2.4. The pocket square carries the chest.
-  ctx.globalAlpha = 0.8;
-  const cx2 = 8, cy2 = 24;  // watch pocket (short drape — barely visible)
+  ctx.globalAlpha = 0.55;
+  const cx2 = 8, cy2 = 16;  // watch pocket — a quiet tucked drape
   const sagCX = 11, sagCY = 13; // catenary control — a quiet outward drape
   const CHN = 14;
   const chPts: Array<{ x: number; y: number }> = [];
@@ -1509,42 +1519,39 @@ export function drawStickman(
     if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
   }
   ctx.stroke();
-  // the fob — a small gold ring into a 4.8px medallion at the pocket (C3)
-  ctx.beginPath();
-  ctx.arc(cx2, cy2, 1.4, 0, Math.PI * 2);
-  ctx.fillStyle = PALETTE.goldBright;
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(cx2, cy2 + 3.4, 2.4, 0, Math.PI * 2);
-  const fg = ctx.createRadialGradient(cx2 - 1, cy2 + 2.4, 0.5, cx2, cy2 + 3.4, 2.6);
+  // the fob — a small rectangular gold watch tucked INTO the pocket line
+  // (audit C8: the floating ball medallion read as a dangling pendant)
+  roundRectPath(ctx, cx2 - 2.6, cy2 + 1.6, 5.2, 3.6, 1.0);
+  const fg = ctx.createLinearGradient(cx2 - 3, cy2 + 1, cx2 + 3, cy2 + 5);
   fg.addColorStop(0, PALETTE.goldPale);
   fg.addColorStop(0.6, PALETTE.goldBright);
   fg.addColorStop(1, PALETTE.goldDeep);
   ctx.fillStyle = fg;
   ctx.fill();
-  // rim light on the medallion's lit edge (one light, upper-left)
+  // rim light on the fob's lit edge (one light, upper-left)
   ctx.strokeStyle = 'rgba(255,243,214,0.85)';
   ctx.lineWidth = 0.8;
   ctx.beginPath();
-  ctx.arc(cx2, cy2 + 3.4, 1.9, Math.PI * 0.8, Math.PI * 1.45);
+  ctx.moveTo(cx2 - 2.4, cy2 + 1.8);
+  ctx.lineTo(cx2 + 2.4, cy2 + 1.8);
   ctx.stroke();
   ctx.restore();
   ctx.restore(); // torso detail
 
-  // lapels — the suit's tailoring signature (D7) — AUDIT C-05: fill 0.5→0.75,
-  // edge brightened to the ivory family at 0.35, panels extended to the button
-  // stance so the lapels read as cut cloth instead of dark smudges
+  // lapels — the suit's tailoring signature (D7). Audit C9: the ivory edge
+  // strokes dropped to 0.16 alpha at 0.9px and the panels shortened — at data
+  // scale they now read as a seam, never as white wires crossing the torso.
   const lapel = (s: -1 | 1) => {
     ctx.beginPath();
     ctx.moveTo(s * 10, shY - 11);
     ctx.lineTo(s * (shW * 0.46), shY - 4);
-    ctx.lineTo(s * (shW * 0.30), shY + 44);
+    ctx.lineTo(s * (shW * 0.30), shY + 36);
     ctx.lineTo(s * 5.5, shY + 6);
     ctx.closePath();
     ctx.fillStyle = 'rgba(13,19,36,0.75)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(244,229,191,0.35)';
-    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = 'rgba(244,229,191,0.16)';
+    ctx.lineWidth = 0.9;
     ctx.stroke();
   };
   lapel(-1);
@@ -1565,16 +1572,15 @@ export function drawStickman(
     const wrist = pt(elbow.x, elbow.y, aU + aL, L_ARM);
     const W = near ? 12.4 : 10.4;
     bone(ctx, shX2, shY2, elbow.x, elbow.y, 2.2, { w0: W, w1: W * 0.8, lit: SUIT.lit, dark: SUIT.dark, rim: near ? rim * 0.75 : 0, far: !near, ink: inkW });
-    // C-03 — deltoid sleeve cap over the arm root: overlaps the torso edge and
-    // the bone root, so the shoulder reads as one tailored silhouette
-    sleeveCap(ctx, shX2 + Math.sin(aU * D2R) * 5, shY2 + Math.cos(aU * D2R) * 5, aU, W * 1.18, !near, inkW);
+    // C1/U2 — shoulder root: a soft cloth fold where sleeve meets jacket.
+    // The deltoid sleeve-cap ball is retired (wooden-hinge read).
+    shoulderFold(ctx, shX2, shY2, aU, W);
     // C-08 — sleeved elbow: the forearm starts 2.5px inside the joint and a
     // soft cloth crease replaces the polished sphere
     const eSx = elbow.x - Math.sin(aU * D2R) * 2.5, eSy = elbow.y - Math.cos(aU * D2R) * 2.5;
     bone(ctx, eSx, eSy, wrist.x, wrist.y, 1.6, { w0: W * 0.78, w1: W * 0.52, lit: SUIT.lit, dark: SUIT.dark, rim: near ? rim * 0.5 : 0, far: !near, ink: inkW });
-    // FIX C7 — rounded joint cap bridges the bone width step, then a smaller
-    // crease reads as sleeve cloth INSIDE the covered joint
-    jointCap(ctx, elbow.x, elbow.y, W * 0.38, !near);
+    // C1/U2 — capsule joint cover along the limb axis + crease: no ball
+    jointBridge(ctx, elbow.x, elbow.y, W * 0.52, !near, aU + aL);
     clothCrease(ctx, elbow.x + Math.sin((aU + aL) * D2R) * 2.0, elbow.y + Math.cos((aU + aL) * D2R) * 2.0, aU + aL - Math.sign(aL || 1) * 90, W * 0.30);
     // FIX C6 — the shirt cuff is drawn HERE, in the forearm's frame at the
     // wrist: the hand's follow-through rotation can never detach it from the
@@ -1600,21 +1606,24 @@ export function drawStickman(
     const handAng = aU + aL
       - (near ? (r.vel?.rAL ?? 0) * 0.9 : 0)
       + (near && (p.hand ?? 'open') === 'point' ? -8 : 0);
-    // AUDIT C-02 + FIX C4 (frame audit) — hands: 10.0/8.4 still merged the
-    // finger capsules into a cream mitten at scene scales. 12.5/10.5 plus the
-    // two-value finger pass in drawHand keeps fingers as fingers.
-    drawHand(ctx, wrist.x, wrist.y, handAng, near ? 12.5 : 10.5, near, p.hand ?? 'open', W, inkW);
+    // AUDIT C-02 + U2 — hands sized 0.85x of the old 12.5/10.5: premium rigs
+    // keep hands subordinate to the head; the 3-finger simplified hand reads
+    // clean at every scene scale.
+    drawHand(ctx, wrist.x, wrist.y, handAng, near ? 10.6 : 9.0, near, p.hand ?? 'open', W, inkW);
     // FIX C11 — the presentation pointer is a REAL PROP: a presenter's baton
     // with an ink shaft 7-9px wide on screen at any rig scale, a gold pommel,
     // ferrule and tip with a rim-light catch, a 3° carriage droop, and a soft
     // under-shadow so it carries weight — not a 2.1px needle the eye reads as
     // an artifact line.
     if (near && (p.hand ?? 'open') === 'point') {
-      const pLen = clamp(190 / scale, 70, 140);
+      // C13/U8 — the baton is a REAL presenter's rod at every rig scale: at
+      // data scale (1.8-2.1) it now reaches ~130px instead of collapsing to a
+      // stub the eye merges with the forearm.
+      const pLen = clamp(240 / scale, 100, 170);
       const rodAng = handAng + 3; // carriage droop
       const tipP = pt(wrist.x, wrist.y, rodAng, pLen);
       const buttP = pt(wrist.x, wrist.y, rodAng, -6);
-      const rodW = clamp(8 / scale, 2.6, 5.2);
+      const rodW = clamp(9 / scale, 3.0, 5.6);
       const ux = -Math.cos(rodAng * D2R), uy = Math.sin(rodAng * D2R); // under-edge normal (away from the upper-left key)
       ctx.lineCap = 'round';
       // soft under-shadow
@@ -1709,7 +1718,9 @@ export function drawStickman(
   // overlapping action (D4): the head trails the torso — it arrives ~80ms late,
   // which is the classic animator's tell that the body has weight
   const lagLean = p.lean - (r.vel?.lean ?? 0) * 8.5; // M-04 — head lag 3.5×; U3 — multiplier 5.6→8.5: the counter-tilt must register at phone brightness
-  const headX = neckX2 + Math.sin((p.headTilt + lagLean) * D2R) * 6;
+  // C14/U8 — the head TURNS toward the pointed datum: the whole head shifts
+  // along the gaze (up to ~3.4 local units) instead of only the pupils moving
+  const headX = neckX2 + Math.sin((p.headTilt + lagLean) * D2R) * 6 + p.look * 3.4;
 
   // (C-03 — the old floating shoulder spheres are gone; the deltoid sleeve
   // caps are now drawn inside armDraw, overlapping torso edge and arm root)
@@ -1782,10 +1793,11 @@ function drawHand(
   };
   ctx.strokeStyle = fk;
   if (mode === 'cup') {
-    // S-04 — fingers curled UP under the object: the cradling palm. Tips pull
-    // back toward the palm line so a resting prop reads as held, not hovered.
+    // S-04 — fingers curled UP under the object: the cradling palm. C2/U2 —
+    // THREE curled capsules (was four): tips pull back toward the palm line so
+    // a resting prop reads as held, not hovered.
     const fingersC: Array<[number, number]> = [
-      [-0.34, 0.62], [-0.1, 0.72], [0.14, 0.76], [0.38, 0.64],
+      [-0.26, 0.64], [0.04, 0.74], [0.34, 0.62],
     ];
     for (const [fy, fl] of fingersC) {
       twoTone(size * 0.5, fy * size * 0.9,
@@ -1835,24 +1847,23 @@ function drawHand(
     ctx.quadraticCurveTo(size * 0.46, -size * 0.74, size * 0.58, -size * 0.34);
     ctx.stroke();
   } else {
-    // C-07 — four tapered capsules fanned from the palm edge + opposing thumb
-    // (FIX C4 — every capsule through the two-tone pass: fingers read as
-    // separate volumes, not a merged cream shape)
+    // C2/U2 — the simplified designed hand: palm slab + THREE tapered capsules
+    // (index/middle/ring merged read at distance) + an opposing thumb. The old
+    // four-capsule fan merged into a mitten at scene scales; three capsules
+    // with wider spacing keep fingers as fingers.
     const fingers: Array<[number, number, number]> = [
-      [-0.34, 0.78, -0.16], // pinky: y, length, spread
-      [-0.1, 0.92, -0.05],
-      [0.14, 0.98, 0.06],
-      [0.38, 0.8, 0.18],    // index
+      [-0.30, 0.86, -0.20], // middle+ring mass
+      [0.02, 0.96, -0.04],
+      [0.34, 0.82, 0.14],   // index side
     ];
     for (const [fy, fl, spread] of fingers) {
-      const tipX = size * (0.62 + fl), tipY = fy * size * 1.28 + spread * size * 0.9;
+      const tipX = size * (0.62 + fl), tipY = fy * size * 1.24 + spread * size * 0.9;
       twoTone(size * 0.52, fy * size * 0.92,
-        size * (0.62 + fl * 0.6), fy * size * 1.15 + spread * size * 0.4,
+        size * (0.62 + fl * 0.6), fy * size * 1.12 + spread * size * 0.4,
         tipX, tipY,
-        size * (0.24 + fl * 0.08));
+        size * (0.26 + fl * 0.06));
     }
     // thumb — a thicker capsule from the near edge crossing the palm
-    // (AUDIT C-02 — thickened to 0.40 so the opposing thumb survives phone size)
     ctx.lineWidth = size * 0.40;
     ctx.beginPath();
     ctx.moveTo(-size * 0.28, -size * 0.42);
@@ -1898,6 +1909,14 @@ function arcTarget(key: string, tx: number, ty: number): { x: number; y: number 
     s = { x: tx, y: ty, fx: tx, fy: ty, tx, ty };
     ARCS.set(key, s);
   } else if (Math.hypot(tx - s.tx, ty - s.ty) > 3) {
+    // C15/U2 — ANTICIPATION: before a large re-aim the wrist makes a one-frame
+    // counter-move AWAY from the new target (the animator's windup), so the
+    // reach reads as intent instead of cursor-tracking.
+    const jump = Math.hypot(tx - s.tx, ty - s.ty);
+    if (jump > 90) {
+      s.x -= (tx - s.x) * 0.22;
+      s.y -= (ty - s.y) * 0.22;
+    }
     // new target: re-anchor the arc (from = wherever the wrist is now)
     s.fx = s.x; s.fy = s.y; s.tx = tx; s.ty = ty;
   }
@@ -1927,16 +1946,34 @@ function arcTarget(key: string, tx: number, ty: number): { x: number; y: number 
 export function companionArm(
   pose: Pose, px: number, groundY: number, rigScale: number,
   target: { x: number; y: number }, mode: 'point' | 'present' = 'point',
-  opts: { fullExtend?: boolean; tipLen?: number } = {}
+  opts: { fullExtend?: boolean; tipLen?: number; aimT?: number; prevTarget?: { x: number; y: number } } = {}
 ): void {
   const shx = px + Math.sin((pose.lean + pose.torsoTilt) * D2R) * TORSO * rigScale;
   const shy = groundY + (-(U_LEG + L_LEG) + pose.rootY - TORSO) * rigScale;
   const dx = (target.x - shx) / rigScale;
   const dy = (target.y - shy) / rigScale;
-  // FIX M4 — gesture arcs: the IK target interpolates along a quadratic
-  // control point (mid-target offset outward-down ≈ 40-60px on screen) so
-  // wrists travel on curves, never the straight chord between angle targets.
-  const at = arcTarget(`R_${Math.round(px)}_${Math.round(groundY)}_${rigScale.toFixed(2)}`, dx, dy);
+  // S10 — PURE aim mode: when the caller supplies the playing sentence time
+  // and the previous sentence's target, the aim is a pure function of
+  // (sentenceT, prevTarget, target) — scrub-exact, no call-history state.
+  // Motion: 0-140ms a small ANTICIPATION counter-move away from the new
+  // target (look-then-reach lands first), then a 380ms easeOutCubic to it.
+  let at: { x: number; y: number };
+  if (opts.aimT != null && opts.prevTarget) {
+    const ptx = (opts.prevTarget.x - shx) / rigScale;
+    const pty = (opts.prevTarget.y - shy) / rigScale;
+    const tt = Math.max(0, opts.aimT);
+    const antic = tt < 220 ? -(tt / 220) * 0.24 : 0; // C15 — a 220ms pull-away the eye can sample
+    const e = easeOutCubic(clamp01((tt - 220) / 340));
+    at = {
+      x: lerp(ptx, dx, e) - (dx - ptx) * antic,
+      y: lerp(pty, dy, e) - (dy - pty) * antic,
+    };
+  } else {
+    // FIX M4 — gesture arcs: the IK target interpolates along a quadratic
+    // control point (mid-target offset outward-down ≈ 40-60px on screen) so
+    // wrists travel on curves, never the straight chord between angle targets.
+    at = arcTarget(`R_${Math.round(px)}_${Math.round(groundY)}_${rigScale.toFixed(2)}`, dx, dy);
+  }
   // FIX D1 — solve the wrist target so the ROD TIP lands on the datum
   let tx = at.x, ty = at.y;
   const tipLen = opts.tipLen ?? 0;

@@ -36,7 +36,7 @@ export function locationMapScene(g: SceneCtx): void {
     ctx.globalAlpha = ent;
     const x = x0 + i * (colW + gap);
     const y = 350, h = 420;
-    glassCard(ctx, x, y, colW, h, { r: 18, alpha: dim ? 0.5 : 1, goldEdge: c.tone === 'gold' || i === hotIdx, border: c.tone === 'down' ? rgba(PALETTE.down, 0.35) : c.tone === 'up' ? rgba(PALETTE.up, 0.35) : i === hotIdx ? rgba(PALETTE.gold, 0.45) : undefined });
+    glassCard(ctx, x, y, colW, h, { r: 18, alpha: dim ? 0.78 : 1, goldEdge: c.tone === 'gold' || i === hotIdx, border: c.tone === 'down' ? rgba(PALETTE.down, 0.35) : c.tone === 'up' ? rgba(PALETTE.up, 0.35) : i === hotIdx ? rgba(PALETTE.gold, 0.45) : undefined });
     // header
     setFont(ctx, 28, 800, FONT_UI);
     try { (ctx as any).letterSpacing = '3px'; } catch { /* noop */ }
@@ -133,7 +133,7 @@ export function trapTileScene(g: SceneCtx): void {
   ctx.restore();
   // verdict
   const va = clamp01((t - 1500) / 500);
-  if (zi === 1) focusPing(ctx, x + w / 2, y + h * 0.62, g.sentenceT, 100);
+  // U6 — the verdict-text ping is removed: rings target data, never text
   if (va > 0) {
     ctx.save();
     ctx.globalAlpha = va * (zi === 0 ? 0.55 : 1);
@@ -238,7 +238,7 @@ export function iraSplitScene(g: SceneCtx): void {
     }
   }
   // S-05 — the Principal presents the split: palm open at the gold segment
-  dataSceneFigure(g, 1.8, {
+  dataSceneFigure(g, 2.05, {
     seed: 33,
     mode: 'present',
     focal: (si) => (si >= 3 ? { x: W * 0.58 + 280, y: 620 } : si >= 1 ? { x: cx + 150, y: cy - 110 } : { x: cx - 60, y: cy - 170 }),
@@ -262,10 +262,10 @@ export function bpsCompareScene(g: SceneCtx): void {
   // on phones. The closing note moves INTO the empty right column beside the
   // bars (it also fills the dead third there — F11's rule).
   barRow(ctx, { x, y: 370, w, h: 120, label: 'Vanguard simulations', value: 30, maxV: 60, p: clamp01((t - 300) / 900), t, landT: 1250, tone: 'up', valueText: 'up to 30 bps/yr' });
-  if (hotEl === 1 || hotEl === 2) dimRect(ctx, x, 318, w, 234);
+  // U3 — dimRect retired on bps rows (recede via bar alpha)
   if (hotEl === 0) focusPing(ctx, x + w * 0.52, 430, g.sentenceT, 104);
   barRow(ctx, { x, y: 550, w, h: 120, label: 'Goldman Sachs AM', value: 45, maxV: 60, p: clamp01((t - 1300) / 900), t, landT: 2250, tone: 'gold', valueText: '45+ bps/yr', sub: 'high brackets + strategic allocation' });
-  if (hotEl === 0 || hotEl === 2) dimRect(ctx, x, 498, w, 234);
+  // U3 — dimRect retired on bps rows
   if (hotEl === 1) focusPing(ctx, x + w * 0.78, 610, g.sentenceT, 104);
   const na = clamp01((t - 2300) / 500);
   if (na > 0) {
@@ -280,7 +280,7 @@ export function bpsCompareScene(g: SceneCtx): void {
   }
 
   // FIX G1 — bottom device: the beat's takeaway anchors the dead bottom band (baseline 740, inside CAPTION_SAFE_TOP 786)
-  takeaway(ctx, W * 0.10, 740, W * 0.80, 'Harvesting is real money — modest, and capped at $3,000 a year.', clamp01((t - 2400) / 600));
+  takeaway(ctx, W * 0.10, 740, W * 0.80, g.beat.scene.takeaway ?? 'Location is worth 30-45 bps/yr — real, but capped by your tax-advantaged space.', clamp01((t - 2400) / 600)); // U4 — copy locked in the beat spec
 }
 
 // ── TLH mechanic (sell red → gold token → replacement) ───────────────────────
@@ -429,7 +429,7 @@ export function washSaleScene(g: SceneCtx): void {
     // read as a row of missing cells on the navy room.
     ctx.globalAlpha = ca * (hotZone === 1 ? 0.55 : 1);
     const isSale = i === saleIdx;
-    ctx.fillStyle = isSale ? PALETTE.goldBright : rgba(PALETTE.steel, 0.30);
+    ctx.fillStyle = isSale ? PALETTE.goldBright : rgba(PALETTE.steel, 0.55);
     roundRect(ctx, x + i * cellW + 1, y, cellW - 2, 44, 3);
     ctx.fill();
     ctx.restore();
@@ -440,7 +440,7 @@ export function washSaleScene(g: SceneCtx): void {
     ctx.save();
     ctx.globalAlpha = ba * (hotZone === 1 ? 0.5 : 1);
     setFont(ctx, 28, 600, FONT_UI);
-    ctx.fillStyle = PALETTE.inkFaint;
+    ctx.fillStyle = PALETTE.inkMuted;
     ctx.fillText('30 days before', x, y + 78);
     ctx.textAlign = 'right';
     ctx.fillText('30 days after', x + w, y + 78);
@@ -464,7 +464,7 @@ export function washSaleScene(g: SceneCtx): void {
     setFont(ctx, 40, 800, FONT_DISPLAY);
     goldFillText(ctx, 'the loss is destroyed. Permanently.', W * 0.16 + 40, 700, 40, 800, FONT_DISPLAY);
     setFont(ctx, 28, 500, FONT_UI);
-    ctx.fillStyle = PALETTE.inkFaint;
+    ctx.fillStyle = PALETTE.inkMuted;
     ctx.fillText('IRS Rev. Rul. 2008-5 · no basis adjustment on the other side', W * 0.16 + 40, 736);
     ctx.restore();
     softBloom(ctx, W, H, t - 2900, 300, 0.08);
@@ -512,7 +512,7 @@ export function waterfallScene(g: SceneCtx): void {
   }
   // S-05 — the Principal catches the waterfall's last column: open palm
   // presented under the surviving alpha
-  dataSceneFigure(g, 1.8, {
+  dataSceneFigure(g, 2.05, {
     seed: 31,
     mode: 'present',
     focal: () => ({ x: W * 0.34 + W * 0.40 * (5 / 6), y: 545 }),
@@ -564,7 +564,7 @@ export function eraBarsScene(g: SceneCtx): void {
     ctx.restore();
     // U3.3 — the eye lands on the era being narrated
     if (i === hotEra && ent >= 1) {
-      focusPing(ctx, cx, baseY - maxH * (c.value / 2.2) - 24, g.sentenceT, 84);
+      focusPing(ctx, cx, Math.min(baseY - maxH * (c.value / 2.2) - 24, 380), g.sentenceT, 72);
     }
   });
   // verdict (right column) — FIX F1: starts BELOW the title block's measured
@@ -585,7 +585,7 @@ export function eraBarsScene(g: SceneCtx): void {
   // S-05 — the Principal WEIGHS two eras against each other (report §6.4):
   // both palms present under the narrated era and its neighbour, hands
   // tracking the D17 sentence walk
-  dataSceneFigure(g, 1.8, {
+  dataSceneFigure(g, 2.05, {
     seed: 32,
     weigh: true,
     mode: 'present',
@@ -622,13 +622,13 @@ export function vendorCompareScene(g: SceneCtx): void {
     // inside the caption guard, so the composition fills the lower half.
     // FIX F6 — the non-narrated plate recedes via its OWN alpha (0.62): the
     // 0.8–1.0% / 2.3% values are never washed under a dim overlay.
-    statCard(ctx, { x: c.x, y: 350, w: W * 0.36, h: 390, big: c.big, label: c.label, sub: c.sub, p: ent, tone: c.tone as any, bigSize: i === 0 ? 84 : 100, goldEdge: i === 0 || i === hotCard, alpha: dim ? 0.62 : 1 });
+    statCard(ctx, { x: c.x, y: 350, w: W * 0.36, h: 390, big: c.big, label: c.label, sub: c.sub, p: ent, tone: c.tone as any, bigSize: i === 0 ? 84 : 100, goldEdge: i === 0 || i === hotCard, alpha: dim ? 0.78 : 1 });
     ctx.restore();
     if (i === hotCard) focusPing(ctx, c.x + W * 0.18, 545, g.sentenceT, 100);
   });
 
   // FIX G1 — bottom device: the beat's takeaway anchors the dead bottom band (baseline 740, inside CAPTION_SAFE_TOP 786)
-  takeaway(ctx, W * 0.10, 740, W * 0.80, 'Same exposure — 9 bps of fee can hide 45+ bps of tax drag.', clamp01((t - 2400) / 600));
+  takeaway(ctx, W * 0.10, 740, W * 0.80, g.beat.scene.takeaway ?? 'Both studies are real; only the FAJ one is disinterested.', clamp01((t - 2400) / 600)); // U4 — copy locked in the beat spec
 }
 
 // ── Wealthfront production case ──────────────────────────────────────────────
@@ -649,7 +649,7 @@ export function wealthfrontCaseScene(g: SceneCtx): void {
     glassCard(ctx, cardX, cardY, cardW, cardH, { r: 22, alpha: g.sentenceIdx != null && g.sentenceIdx === 2 ? 0.55 : 1, border: rgba(PALETTE.up, 0.4) });
     setFont(ctx, 28, 700, FONT_UI);
     try { (ctx as any).letterSpacing = '4px'; } catch { /* noop */ }
-    ctx.fillStyle = PALETTE.inkFaint;
+    ctx.fillStyle = PALETTE.inkMuted;
     ctx.fillText('LOSSES HARVESTED IN 3 DAYS', cardX + 44, cardY + 62);
     try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
     goldFillText(ctx, '$100M', cardX + 44, cardY + 136, 80, 800, FONT_DISPLAY);
@@ -682,7 +682,7 @@ export function wealthfrontCaseScene(g: SceneCtx): void {
   }
 
   // FIX G1 — bottom device: the beat's takeaway anchors the dead bottom band (baseline 740, inside CAPTION_SAFE_TOP 786)
-  takeaway(ctx, W * 0.10, 740, W * 0.80, 'Published results are gross until taxed — ask for the after-tax column.', clamp01((t - 2400) / 600));
+  takeaway(ctx, W * 0.10, 740, W * 0.80, g.beat.scene.takeaway ?? 'Ask any vendor for losses harvested AND gains deferred, after fees.', clamp01((t - 2400) / 600)); // U4 — copy locked in the beat spec
 }
 
 // ── decay curve (tax alpha decays) ───────────────────────────────────────────
@@ -780,7 +780,7 @@ export function secCaseScene(g: SceneCtx): void {
   glassCard(ctx, 0, 0, w, h, { r: 8, alpha: zi >= 1 ? 0.72 : 1, fill: 'rgba(232,226,210,0.10)', border: rgba(PALETTE.inkSoft, 0.3) });
   setFont(ctx, 28, 800, FONT_UI);
   try { (ctx as any).letterSpacing = '4px'; } catch { /* noop */ }
-  ctx.fillStyle = PALETTE.inkFaint;
+  ctx.fillStyle = PALETTE.inkMuted;
   ctx.fillText('SECURITIES AND EXCHANGE COMMISSION', 50, 70);
   try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
   setFont(ctx, 30, 800, FONT_UI);
@@ -838,7 +838,7 @@ export function secCaseScene(g: SceneCtx): void {
     try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
     ctx.textAlign = 'left';
     ctx.restore();
-    impactRing(ctx, W * 0.78, H * 0.42, t, 3200, 200, 1.2, PALETTE.down);
+    impactRing(ctx, W * 0.78, H * 0.42, t, 3460, 200, 1.2, PALETTE.down); // F28 — ring starts AFTER the 240ms stamp ease lands
     // AUDIT §2.4 — the stamp SLAMS: gold puff + tightened shadow at contact
     impactPuff(ctx, W * 0.78, H * 0.42 + 58, t, 3200, { scale: 1.25 });
   }

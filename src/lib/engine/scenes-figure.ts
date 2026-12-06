@@ -78,13 +78,23 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   }
   if (opts.avoid) {
     // duck out of the way — arms in, weight back (the incoming SEC stamp)
+    // F28: the duck keeps BOTH arms visible (slightly out, not hidden behind
+    // the torso) so the beat reads as a flinch, not a missing-rig frame
     pose.lean -= 2.6; pose.torsoTilt -= 1.6; pose.rAU -= 12; pose.lAU += 10;
+    pose.lAL -= 6;
   } else if (focal) {
     // Law 3 — the eyes saccade to the datum at sentence onset (the head tilt
     // rides the same lead via vel's head-lag channel)
     const lookTgt = clamp((focal.x - px) / 520, -1, 1);
     pose.look = pose.look + (lookTgt - pose.look) * easeOutCubic(clamp01((sentenceT ?? t) / 80));
-    companionArm(pose, px, groundY, rigScale, armFocal, opts.mode ?? 'point', { tipLen: tipLenLocal });
+    // S10 — PURE aim: the arm's target eases from the previous sentence's
+    // datum to this one as a pure function of sentenceT (with the 140ms
+    // anticipation counter-move inside companionArm) — scrub-exact re-aims.
+    companionArm(pose, px, groundY, rigScale, armFocal, opts.mode ?? 'point', {
+      tipLen: tipLenLocal,
+      aimT: sentenceT != null ? sentenceT : undefined,
+      prevTarget: prevFocal ?? undefined,
+    });
     if (opts.weigh) {
       const next = opts.focal(si + 1) ?? focal;
       companionArmL(pose, px, groundY, rigScale, { x: Math.max(px - 175, next.x - 260), y: next.y }, 'present');
@@ -100,13 +110,29 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     rAU: pose.rAU - posePrev.rAU,
   };
 
+  // S7/U9 — the body REACTS to the datum: when the playing sentence names a
+  // number ($, %, digits), the figure compresses + recoils at that word's
+  // onset (the M-03 machinery) — one reaction per sentence, no scene wiring.
+  let reaction: number | undefined = opts.impactT;
+  if (reaction == null && speaking && sentenceT != null) {
+    for (let i = 0; i < (wordTimes ?? []).length; i++) {
+      if (/\$|%|\d/.test(wordTexts[i] ?? '')) {
+        const onset = (wordTimes ?? [])[i];
+        if (sentenceT >= onset - 60 && sentenceT < onset + 900) {
+          reaction = (t - sentenceT) + onset;
+        }
+        break;
+      }
+    }
+  }
+
   drawStickman(ctx, px, groundY, rigScale, t, {
     pose,
     faceScale: 1.5, // C-02 — same mobile face floor as the host scenes
     reflection: true,
     rimBoost: 0.05,
     vel,
-    impactT: opts.impactT,
+    impactT: reaction,
   }, opts.seed ?? 11);
 
   // AUDIT C-01 / FIX C11 — the sight line: when the focal target lies beyond

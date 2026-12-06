@@ -33,7 +33,9 @@ export function hostScene(g: SceneCtx): void {
   const entrance = s.entrance;
   const walking = entrance === 'walk' && t < (s.walkMs ?? 1600);
   if (walking) {
-    const w = walkIn(t, -140, px, s.walkMs ?? 1600, rigScale, 3);
+    // C11/U2 — the walk starts FULLY off-screen (-430): the old -140 start let
+    // the near arm's reach poke a disembodied hand into the frame for ~0.5s
+    const w = walkIn(t, -430, px, s.walkMs ?? 1600, rigScale, 3);
     px = w.x;
     pose = w.pose;
   } else {
@@ -183,7 +185,16 @@ export function hostScene(g: SceneCtx): void {
     ctx.restore();
   }
 
-  // stat plate — the companion prop (D1): anchored to the figure's hand
+  // (stat plate moved AFTER drawStickman — audit C5: the forearm must never
+  // paint over the plate; the plate is drawn inside drawCompanions now)
+
+  // ── companion props (U3.1) — S-01: the prop painting is wrapped in a
+  // closure and invoked AFTER drawStickman, so the coin, statement card, gap
+  // bar, weigh plates AND the stat plate paint OVER the figure — contact
+  // reads as contact, not as a layering bug.
+  const drawCompanions = () => {
+  const compEnt = clamp01((t - 1300) / 600);
+  // C5/U1 — stat plate painted over the figure, palm-anchored
   if (s.stat) {
     const ent = clamp01((t - 1400) / 700);
     if (ent > 0) {
@@ -196,21 +207,15 @@ export function hostScene(g: SceneCtx): void {
       ctx.restore();
     }
   }
-
-  // ── companion props (U3.1) — S-01: the prop painting is wrapped in a
-  // closure and invoked AFTER drawStickman, so the coin, statement card, gap
-  // bar and weigh plates paint OVER the figure — contact reads as contact,
-  // not as a layering bug.
-  const drawCompanions = () => {
-  const compEnt = clamp01((t - 1300) / 600);
   if (companionOn && comp && compEnt > 0 && !s.stat) {
     ctx.save();
     ctx.globalAlpha = compEnt;
     if (comp.kind === 'coin') {
-      // S-04 — the coin RESTS on the palm: anchored to the FK palm position,
-      // bottom edge just above the palm centre, ±2px breathing bob, contact
-      // shadow on the hand and the fingers cupped under it (hand mode 'cup')
-      const ccx = palmRS.x + 2, ccy = palmRS.y - 44 + floatY(t, 3, 2, 3600);
+      // S-04 + C4/U1 — the coin RESTS ON the palm: its bottom edge sits 6px
+      // BELOW the palm centreline (sunk into the curled fingers), ±2px
+      // breathing bob, contact shadow on the hand, and a THUMB-WRAP drawn
+      // across the coin's near rim after the coin — zero daylight, guaranteed.
+      const ccx = palmRS.x + 2, ccy = palmRS.y - 30 + floatY(t, 3, 2, 3600);
       const spin = 0.82 + 0.18 * Math.sin(t / 1100);
       ctx.save();
       ctx.translate(ccx, ccy);
@@ -233,6 +238,23 @@ export function hostScene(g: SceneCtx): void {
       ctx.stroke();
       drawAlphaGlyph(ctx, -9, 14, 26, rgba('#5A4512', 0.85), 3.2, 1);
       ctx.restore();
+      // C4/U1 — the thumb-wrap OVER the coin's near rim (the grip read)
+      ctx.save();
+      ctx.globalAlpha = compEnt * 0.9;
+      ctx.strokeStyle = 'rgba(200,177,140,0.95)';
+      ctx.lineWidth = 16;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(palmRS.x - 26, palmRS.y - 10);
+      ctx.quadraticCurveTo(palmRS.x - 2, palmRS.y - 34, palmRS.x + 26, palmRS.y - 12);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(226,232,242,0.55)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(palmRS.x - 24, palmRS.y - 14);
+      ctx.quadraticCurveTo(palmRS.x - 2, palmRS.y - 37, palmRS.x + 24, palmRS.y - 16);
+      ctx.stroke();
+      ctx.restore();
     } else if (comp.kind === 'statement') {
       // mini statement card — the answers, held above the palm
       const lines: string[] = comp.lines ?? ['answered'];
@@ -241,7 +263,7 @@ export function hostScene(g: SceneCtx): void {
       glassCard(ctx, cx - cw / 2, cy, cw, chh, { r: 14, goldEdge: true });
       setFont(ctx, 28, 700, FONT_UI);
       try { (ctx as any).letterSpacing = '3px'; } catch { /* noop */ }
-      ctx.fillStyle = PALETTE.inkFaint;
+      ctx.fillStyle = PALETTE.inkMuted;
       ctx.textAlign = 'center';
       ctx.fillText('ON FILE', cx, cy + 40);
       try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
@@ -250,14 +272,15 @@ export function hostScene(g: SceneCtx): void {
       lines.forEach((ln, i) => ctx.fillText(ln, cx, cy + 74 + i * 34));
       ctx.textAlign = 'left';
     } else if (comp.kind === 'gapbar') {
-      // S-02 — the falling gap bar drops onto HIS PALM: anchored to the FK
-      // palm position, centred over it, bottom edge ON the palm centreline
-      const bw = 260, bh = 48;
+      // S-02 + C6/U1 — the falling gap bar drops onto HIS PALM: centred on the
+      // OUTER half of the palm (+36px) so the bar never reads as stuck through
+      // the torso, bottom edge ON the palm centreline
+      const bw = 240, bh = 48;
       const restY = palmRS.y - 4 - bh / 2;
       const dropT = g.sentenceT ?? t;
       const fall = dropT < 650 ? Math.pow(clamp01(dropT / 650), 2.2) : 1;
       const settle = dropT >= 650 && dropT < 1050 ? Math.sin(clamp01((dropT - 650) / 400) * Math.PI) * 6 : 0;
-      const bx = palmRS.x - bw / 2;
+      const bx = palmRS.x + 36 - bw / 2;
       const by = restY - (1 - fall) * 250 - settle;
       // cast shadow gathering on the palm while the bar falls
       ctx.globalAlpha = compEnt * (0.12 + 0.2 * fall);
@@ -302,22 +325,23 @@ export function hostScene(g: SceneCtx): void {
       const tilt = Math.sin(t / 1400) * 0.10;
       const plate = (p: { x: number; y: number }, label: string, rot: number, seed: number) => {
         ctx.save();
-        // AUDIT C-07 — the plate sits ON the palm centreline (was hovering 4px
-        // above it), sinking 2px into the curled fingers
-        ctx.translate(p.x, p.y - 54 + floatY(t, seed, 2, 3000));
+        // F05/U1 — plates sized down (186x92) and seated ON the palm line so
+        // the cupped fingertips read below the plate edge — the hand stays
+        // visible under the prop it holds
+        ctx.translate(p.x, p.y - 46 + floatY(t, seed, 2, 3000));
         ctx.rotate(rot);
         // contact shadow on the palm under the plate
         ctx.fillStyle = 'rgba(2,4,9,0.24)';
         ctx.beginPath();
-        ctx.ellipse(0, 52, 62, 6.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 46, 56, 6.0, 0, 0, Math.PI * 2);
         ctx.fill();
-        glassCard(ctx, -105, -52, 210, 104, { r: 12, goldEdge: true });
+        glassCard(ctx, -93, -46, 186, 92, { r: 12, goldEdge: true });
         setFont(ctx, 28, 800, FONT_UI);
         try { (ctx as any).letterSpacing = '2px'; } catch { /* noop */ }
         ctx.fillStyle = PALETTE.ink;
         ctx.textAlign = 'center';
-        wrapText(ctx, label, 170, 21, 800, FONT_UI).forEach((ln, i) => {
-          ctx.fillText(ln, 0, -6 + i * 28);
+        wrapText(ctx, label, 156, 21, 800, FONT_UI).forEach((ln, i) => {
+          ctx.fillText(ln, 0, -8 + i * 28);
         });
         try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
         ctx.textAlign = 'left';
@@ -379,7 +403,10 @@ export function drawChapterWalkOn(
   // the 1.95s stride phase-lock visibly shuffled against the entrance's
   // cadence. The card now cuts before the walk completes — he exits mid-stride
   // on the hard cut, which is how every chapter-out in the film reads.
-  const EXIT_AT = Math.max(2350, durMs - 2600);
+  // C12/U8 — the signature point gets a REAL window: EXIT_AT moves from 2350
+  // to 3200 so the title point holds ≈1.7s (was 0.73s — over before the viewer
+  // parsed it), and the exit keeps a >=1.0s full-stride window.
+  const EXIT_AT = Math.max(3200, durMs - 1000);
   const exitFade = tMs < EXIT_AT ? 1 : 1 - clamp01((tMs - EXIT_AT - 120) / 450);
   // AUDIT I-03 — schedule the signature light on chapter-open beats: the
   // volumetric pass sits BEHIND the card on every walk-on (8 cards ≈ 34s of
@@ -415,6 +442,9 @@ export function drawChapterWalkOn(
     pose.lAU = -13;
     pose.lAL = 11;
     pose.look = clamp((W * 0.5 - homeX) / 420, -1, 1);
+    // C14/U8 — the head TURNS to the title with the eyes (the old pose stared
+    // at the camera while the arm pointed at the title)
+    pose.headTilt += clamp(((W * 0.5 - homeX) / 900) * 3, 0, 3.2);
   } else {
     // L-08 — exits right THROUGH the light blade: the blade sweeps with him
     // over the exit window, so it reads as a door he walks out of.

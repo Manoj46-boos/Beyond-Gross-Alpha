@@ -4,9 +4,9 @@
  * signature reading experience of this film.
  */
 
-import { PALETTE, rgba, setFont, roundRect, glassCard, wrapText, FONT_DISPLAY, FONT_UI, fitText, goldRule, diamond, hexLerp, drawAlphaGlyph, tagGraphic } from './theme';
+import { PALETTE, rgba, setFont, roundRect, glassCard, wrapText, FONT_DISPLAY, FONT_UI, fitText, goldRule, goldFillText, diamond, hexLerp, drawAlphaGlyph, tagGraphic } from './theme';
 import { clamp01, easeOutCubic, easeInOutSine, springTo, hash01, hashStr } from './easing';
-import { goldDust } from './fx';
+import { goldDust, impactRing } from './fx';
 
 // ── captions ─────────────────────────────────────────────────────────────────
 export interface CaptionWord { t: number; d: number; w: string; }
@@ -357,7 +357,7 @@ export function sceneTransition(ctx: CanvasRenderingContext2D, W: number, H: num
 export function statementAnchor(
   ctx: CanvasRenderingContext2D, W: number, H: number,
   chapterIdx: number, tMs: number, ghost?: string,
-  opts: { glowBoost?: boolean; frameBoost?: boolean } = {}
+  opts: { glowBoost?: boolean; frameBoost?: boolean; object?: { label: string; sub: string } } = {}
 ): void {
   const a = clamp01(tMs / 700);
   // U4.2 — hairline gold rule frame inset 90 px (report spec)
@@ -455,18 +455,43 @@ export function statementAnchor(
   ctx.lineWidth = 1;
   ctx.strokeRect(-ds / 2, -ds / 2, ds, ds);
   ctx.restore();
+  // U7 — the STAGED OBJECT: every statement-family beat holds one verbatim
+  // datum in a gold-edged glass card below the text zone (with its landing
+  // ring), so the rest frame carries a designed object instead of bare type.
+  if (opts.object) {
+    // U5/S9 — the object anchors LOWER-LEFT: clear of the centered statement
+    // text above AND of the centered caption pill band below (bottom edge
+    // 782 < 786 caption guard; x-range clear of the pill's left edge).
+    const oa = clamp01((tMs - 500) / 550); // F29 — visible on short quiet beats too
+    if (oa > 0) {
+      const ow = 400, oh = 150, ox = Math.max(140, W * 0.105), oy = H * 0.53; // bottom 722: stays above the caption band even under 1.22 closeup zoom
+      ctx.save();
+      ctx.globalAlpha = oa;
+      glassCard(ctx, ox, oy, ow, oh, { r: 18, goldEdge: true });
+      goldFillText(ctx, opts.object.label, ox + ow / 2, oy + 82, 58, 800, FONT_DISPLAY, 'center');
+      setFont(ctx, 25, 600, FONT_UI);
+      ctx.fillStyle = PALETTE.inkSoft;
+      ctx.textAlign = 'center';
+      wrapText(ctx, opts.object.sub, ow - 56, 25, 600, FONT_UI).slice(0, 2).forEach((ln, i) => {
+        ctx.fillText(ln, ox + ow / 2, oy + 116 + i * 28);
+      });
+      ctx.textAlign = 'left';
+      ctx.restore();
+      impactRing(ctx, ox + ow / 2, oy + oh / 2, tMs, 900, 130, 0.8 * oa, PALETTE.gold);
+    }
+  }
 }
 
 export function drawStatement(
   ctx: CanvasRenderingContext2D, W: number, H: number, tMs: number,
-  lines: string[], opts: { sub?: string; accentWords?: string[]; size?: number; ghost?: string; chapterIdx?: number; voidBoost?: boolean } = {}
+  lines: string[], opts: { sub?: string; accentWords?: string[]; size?: number; ghost?: string; chapterIdx?: number; voidBoost?: boolean; object?: { label: string; sub: string } } = {}
 ): void {
   const size = opts.size ?? 88;
   const accent = new Set((opts.accentWords || []).map((w) => w.toLowerCase()));
   const total = lines.length;
   // D11 — anchor the rest beat: numeral + ruled frame + gold object
   // FIX G2 — the statement family anchors at the stronger frame alpha
-  statementAnchor(ctx, W, H, opts.chapterIdx ?? 0, tMs, opts.ghost, { frameBoost: opts.voidBoost === true });
+  statementAnchor(ctx, W, H, opts.chapterIdx ?? 0, tMs, opts.ghost, { frameBoost: opts.voidBoost === true, object: opts.object });
   ctx.save();
   lines.forEach((ln, i) => {
     const local = tMs - i * 320;

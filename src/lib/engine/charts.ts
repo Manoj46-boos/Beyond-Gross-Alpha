@@ -546,7 +546,9 @@ export function statCard(ctx: CanvasRenderingContext2D, o: StatCardOpts): void {
   const ix = o.x + 56, iy = o.y + 66;
   // label — through the existing fitText() with maxW matched to the new inset
   // (U1.3): type shrinks to fit, so the plate label can never run past the edge
-  fitText(ctx, o.label.toUpperCase(), ix, iy, o.w - 104, 24, 700, FONT_UI, PALETTE.inkFaint, 18, '4px');
+  // U3/S1 — plate labels hold the inkMuted contrast floor (inkFaint vanished
+  // on phones; these labels are narration-critical)
+  fitText(ctx, o.label.toUpperCase(), ix, iy, o.w - 104, 24, 700, FONT_UI, PALETTE.inkMuted, 18, '4px');
   const countP = clamp01((o.p - 0.18) / 0.5);
   const bigSize = o.bigSize ?? 120;
   // count-up for numeric-looking values

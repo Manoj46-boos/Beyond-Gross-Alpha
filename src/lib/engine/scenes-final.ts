@@ -23,8 +23,10 @@ export function stepUpScene(g: SceneCtx): void {
   ctx.globalAlpha = bigA;
   setFont(ctx, 76, 700, FONT_DISPLAY);
   ctx.fillStyle = PALETTE.ink;
-  ctx.fillText('The best tax strategy in America', W * 0.10, 320);
-  goldFillText(ctx, 'is often patience.', W * 0.10, 412, 76, 700, FONT_DISPLAY);
+  // raised 14/28px so the headline block clears the figure's hair top at rig
+  // 1.9 (the proximity gate caught a 9-15px overlap with the torso bone)
+  ctx.fillText('The best tax strategy in America', W * 0.10, 306);
+  goldFillText(ctx, 'is often patience.', W * 0.10, 384, 76, 700, FONT_DISPLAY);
   ctx.restore();
   // stepped-up basis visual: gains wiped (S-05 — card shifts right of the
   // figure margin; the headline above stays clear of his head)
@@ -34,7 +36,9 @@ export function stepUpScene(g: SceneCtx): void {
     ctx.globalAlpha = wa;
     glassCard(ctx, W * 0.24, 480, 780, 300, { r: 18, goldEdge: true });
     setFont(ctx, 28, 700, FONT_UI);
-    ctx.fillStyle = PALETTE.inkFaint;
+    // F43/U3 — the card's labels hold the inkMuted contrast floor (inkFaint
+    // vanished on the navy room at phone brightness)
+    ctx.fillStyle = PALETTE.inkMuted;
     ctx.fillText('HELD UNTIL DEATH (TAXABLE ACCOUNT)', W * 0.24 + 40, 540);
     // embedded gains row → struck through
     setFont(ctx, 40, 700, FONT_DISPLAY);
@@ -54,10 +58,12 @@ export function stepUpScene(g: SceneCtx): void {
     ctx.restore();
   }
   // S-05 — the Principal presents the quietest fact (report §6.4)
-  dataSceneFigure(g, 1.8, {
+  // F43/U6 — the focal sits ON the card's left edge: the baton contacts the
+  // card boundary instead of crossing into its text interior
+  dataSceneFigure(g, 1.9, {
     seed: 51,
     mode: 'present',
-    focal: () => ({ x: W * 0.24 + 390, y: 620 }),
+    focal: () => ({ x: W * 0.24 - 8, y: 560 }),
   });
 }
 
@@ -115,13 +121,13 @@ export function hierarchyScene(g: SceneCtx): void {
     // tier diamond
     diamond(ctx, lx + 56, ly + h / 2, 15, tr.tone === 'gold' ? PALETTE.goldBright : tr.tone === 'up' ? PALETTE.up : PALETTE.steel);
     setFont(ctx, 28, 800, FONT_UI);
-    ctx.fillStyle = PALETTE.inkFaint;
+    ctx.fillStyle = PALETTE.inkMuted;
     ctx.fillText(tr.tier, lx + 92, ly + 46);
     setFont(ctx, 36, 700, FONT_DISPLAY);
     ctx.fillStyle = PALETTE.ink;
     ctx.fillText(tr.title, lx + 92, ly + 92);
     setFont(ctx, 28, 500, FONT_UI);
-    ctx.fillStyle = PALETTE.inkFaint;
+    ctx.fillStyle = PALETTE.inkMuted;
     ctx.fillText(tr.sub, lx + 92, ly + 124);
     // verdict chip (right)
     chip(ctx, tr.verdict, lx + w - 320, ly + h / 2 - 26, { size: 28, gold: tr.tone === 'gold' });
@@ -187,15 +193,17 @@ export function fiveQuestionsScene(g: SceneCtx): void {
     ctx.save();
     // AUDIT R-03 — strip to the hot element: asked questions recede to a
     // quiet card while the one being asked carries the frame.
-    // FIX F1 (frame audit) — recede floor 0.45→0.55: text-bearing cards never
-    // drop below the 0.55 legibility floor on the navy room.
-    ctx.globalAlpha = ent * (asked && !hot && qIdx >= 0 ? 0.55 : 1);
-    // S-05 — question cards shift right of the figure margin (461..1727)
-    const x = W * 0.24, y = 320 + i * 110, w = W * 0.66, h = 92;
+    // U3 (audit) — recede = scale + 0.78 alpha floor, never below the
+    // legibility floor on the navy room (S1 contrast law).
+    ctx.globalAlpha = ent * (asked && !hot && qIdx >= 0 ? 0.78 : 1);
+    // S-05 + U5 — question cards fit 300..760: five cards at rowH 92 end at
+    // 760, a full 26px ABOVE CAPTION_SAFE_TOP 786 — the caption pill can
+    // never bury a question again (the audit's CRITICAL bug).
+    const x = W * 0.24, y = 300 + i * 92, w = W * 0.66, h = 84;
     glassCard(ctx, x, y, w, h, {
       r: 14,
       shadow: false,
-      alpha: asked && !hot && qIdx >= 0 ? 0.55 : 1,
+      alpha: asked && !hot && qIdx >= 0 ? 0.78 : 1,
       fill: hot ? rgba(PALETTE.gold, 0.10) : 'rgba(255,255,255,0.045)',
       border: hot ? rgba(PALETTE.gold, 0.55) : undefined,
     });
@@ -206,28 +214,28 @@ export function fiveQuestionsScene(g: SceneCtx): void {
     // inkFaint vanished on phones, inkMuted holds the contrast floor
     ctx.fillStyle = hot ? PALETTE.goldBright : PALETTE.inkMuted;
     ctx.fillText(String(i + 1), x + 88, y + h / 2 + 10);
-    setFont(ctx, 28, 600, FONT_UI);
     ctx.fillStyle = hot ? PALETTE.ink : PALETTE.inkSoft;
-    const maxW = w - 260;
-    let txt = q;
-    setFont(ctx, 28, 600, FONT_UI);
-    while (ctx.measureText(txt).width > maxW && txt.length > 10) txt = txt.slice(0, -4) + '…';
-    ctx.fillText(txt, x + 130, y + h / 2 + 10);
+    // U5 — NO ellipsis truncation: the full question wraps to two 26px lines
+    // inside the card (the save asset must be screenshotable complete)
+    const lines = wrapText(ctx, q, w - 280, 26, 600, FONT_UI).slice(0, 2);
+    setFont(ctx, 26, 600, FONT_UI);
+    lines.forEach((ln, li) => ctx.fillText(ln, x + 130, y + h / 2 + (lines.length > 1 ? (li === 0 ? -6 : 24) : 10)));
     ctx.restore();
-    // U3.3 — focus ping on the question being asked
+    // U3.3 + U6 — focus ping on the question being asked, clamped out of the
+    // caption band (pings live above y 780, always on the DATA)
     if (asksNow && (g.sentenceT ?? 9999) < 340) {
-      focusPing(ctx, x + w * 0.5, y + h / 2, g.sentenceT, 130);
+      focusPing(ctx, x + w * 0.5, Math.min(y + h / 2, 700), g.sentenceT, 120);
     }
   });
   // S-05 — the Principal presents each question as it is asked (report §6.4):
   // palm open at the hot card, idle stance during the two intro sentences
-  dataSceneFigure(g, 1.8, {
+  dataSceneFigure(g, 2.05, {
     seed: 52,
     mode: 'present',
     focal: (si) => {
       const q = si - 2;
       if (q < 0 || q > 4) return null;
-      return { x: W * 0.24 + 70, y: 320 + q * 110 + 46 };
+      return { x: W * 0.24 + 70, y: 300 + q * 92 + 42 };
     },
   });
   // footer (top-right, never behind the caption pill) — arrives after Q5
