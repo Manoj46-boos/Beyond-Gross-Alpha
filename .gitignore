@@ -10,3 +10,14 @@ evidence/
 evidence2/
 evidence3/
 *.tsbuildinfo
+
+.qa-build*/
+src.pristine/
+chunks/
+tts/
+manifest.json
+mix.wav
+beyond-gross-alpha-ep3.mp4
+concat.txt
+evidence/
+.render-assets/

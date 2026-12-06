@@ -378,7 +378,10 @@ export function spinToken(
   ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, t: number,
   face: string, rim: string, glyph = '', speed = 2200, squash = 0.16
 ): void {  const sx = Math.abs(Math.cos(t / speed));
-  const w = Math.max(r * 0.35, r * Math.max(sx, 0.14));
+  // review fixes #30/#41 — the old floor (r*0.35) let the coin narrow toward a
+  // 0.14r sliver for ~40% of each spin: at the extreme it read as a rendering
+  // glitch, not a coin. The floor is 0.55r — a readable ellipse at every phase.
+  const w = Math.max(r * 0.55, r * Math.max(sx, 0.14));
   ctx.save();
   ctx.translate(cx, cy);
   // shadow below

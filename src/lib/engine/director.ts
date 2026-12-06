@@ -357,7 +357,9 @@ export function drawFrame(
   for (const c of tl.chapterCards) {
     if (t >= c.startMs && t < c.endMs) {
       godRays(ctx, W, H, t, { alpha: 0.34, x: W * 0.28 });
-      drawChapterWalkOn(ctx, W, H, t - c.startMs, c.endMs - c.startMs, c.index, c.title, tl.chapters.length);
+      // review fix #15 — the dots count REAL parts (SCRIPT.length − 1): the
+      // old tl.chapters.length included the cold open, which never gets a card.
+      drawChapterWalkOn(ctx, W, H, t - c.startMs, c.endMs - c.startMs, c.index, c.title, SCRIPT.length - 1);
       // light blade accompanies the card (he exits through it)
       const bp = clamp01((t - c.startMs) / (c.endMs - c.startMs));
       lightBlade(ctx, W, H, bp);

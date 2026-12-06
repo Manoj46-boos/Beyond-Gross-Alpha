@@ -178,16 +178,19 @@ function splitStatement(
       else runs.push({ text: ch });
     }
   }
-  const baseSize = 28, supSize = Math.round(baseSize * 0.62), supRaise = Math.round(baseSize * 0.38);
+  const baseSize = 30, supSize = Math.round(baseSize * 0.62), supRaise = Math.round(baseSize * 0.38);
   // FIX E1 (frame audit) — the footnote sat 14px under the stage-2 delta
   // kicker with ~190px x-overlap: the film's most important number landed in
   // a pile of overlapping text. Moving the delta block lower would push the
   // $5,100,000 numeral past CAPTION_SAFE_TOP (786), so the premium handoff is
   // a CROSS-FADE: as the delta block arrives (stage 2), the footnote yields
   // the band — the payoff number always owns the composition.
+  // review fix #9 — the footnote is the film's trust line: full alpha,
+  // inkSoft, 30px (was inkFaint at 0.8 alpha — sub-legible on phones exactly
+  // when the video asks to be believed).
   const fnYield = stage >= 2 ? 1 - clamp01(stageA * 3) : 1; // GATE FIX — the footnote drops below the ghost floor BEFORE the kicker clears 0.35: no co-visibility window
-  ctx.globalAlpha = alpha * 0.8 * fnYield;
-  ctx.fillStyle = PALETTE.inkFaint;
+  ctx.globalAlpha = alpha * fnYield;
+  ctx.fillStyle = PALETTE.inkSoft;
   ctx.textAlign = 'left';
   const totalW = runs.reduce((acc, r) => {
     setFont(ctx, r.sup ? supSize : baseSize, r.sup ? 700 : 500, FONT_UI);
@@ -220,9 +223,13 @@ export function coldOpenScene(g: SceneCtx): void {
     // the payoff across the hairline — the beat's second composition.
     const tb2 = g.beat as unknown as { startMs?: number; endMs?: number };
     const bd2 = Math.max(9000, (tb2.endMs ?? 16000) - (tb2.startMs ?? 0));
-    const restage = g.sentenceIdx != null && g.sentenceIdx >= 3
+    // review fix #10 — the second composition now arrives with the sentence
+    // "It never left through the front door" (idx ≥2, fallback 45% of the beat):
+    // the old idx ≥3 / 62% gates left the first ~9 seconds of the film's
+    // highest-retention beat as two static numerals (an 8-second-law violation).
+    const restage = g.sentenceIdx != null && g.sentenceIdx >= 2
       ? clamp01((g.sentenceT ?? 0) / 600)
-      : clamp01((beatT - bd2 * 0.62) / 600);
+      : clamp01((beatT - bd2 * 0.45) / 600);
     ctx.save();
     if (restage > 0) {
       ctx.fillStyle = `rgba(5,8,15,${0.42 * restage})`;
@@ -429,6 +436,26 @@ export function titleCardScene(g: SceneCtx): void {
   ctx.fillStyle = PALETTE.inkSoft;
   ctx.fillText((s.sub ?? '').toUpperCase(), W / 2, H * 0.47 + 110);
   try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
+  // review fix #13 — a lower-third presence so the 2.7s title card doesn't
+  // float in an empty lower two-thirds (the film's own "no dead third" law):
+  // episode microcopy + hairline rule on the same entrance clock.
+  const lo3 = clamp01((t - 500) / 600);
+  if (lo3 > 0) {
+    ctx.save();
+    ctx.globalAlpha = lo3;
+    setFont(ctx, 26, 600, FONT_UI);
+    try { (ctx as any).letterSpacing = '3px'; } catch { /* noop */ }
+    ctx.fillStyle = PALETTE.inkMuted;
+    ctx.fillText('EPISODE 3 · 24 MIN · EVERY FIGURE SOURCED ON SCREEN', W / 2, H * 0.80);
+    try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
+    ctx.strokeStyle = rgba(PALETTE.gold, 0.35);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(W / 2 - 210, H * 0.80 - 30);
+    ctx.lineTo(W / 2 + 210, H * 0.80 - 30);
+    ctx.stroke();
+    ctx.restore();
+  }
   ctx.textAlign = 'left';
   ctx.restore();
 }
@@ -559,7 +586,9 @@ export function policyRiskScene(g: SceneCtx): void {
 // ── the final lines (earned vs kept) ─────────────────────────────────────────
 export function finalLinesScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
-  statementAnchor(ctx, W, H, g.chapterIdx, t);
+  // U8 (review fix #56) — the closing lines pass an explicit empty ghost: the
+  // film's most-quoted 13 seconds render as clean type, no stray "09" numeral.
+  statementAnchor(ctx, W, H, g.chapterIdx, t, '');
   // near-silent room: dimmer stage, dust only
   ctx.save();
   ctx.fillStyle = rgba('#05080F', 0.25);

@@ -264,7 +264,10 @@ export function drawChapterCard(
 
   const cx = W / 2, cy = H / 2;
   // ghost numeral
-  const num = String(index).padStart(2, '0');
+  // review fix #14 — the ghost numeral now carries the SAME number the PART
+  // label shows (index+1): the old 0-based ghost ("01") under "PART 2" read as
+  // an off-by-one on every act boundary for 4.2s.
+  const num = String(index + 1).padStart(2, '0');
   const ent = springTo(0.7, 1, Math.min(700, tMs), 130, 14);
   ctx.save();
   ctx.translate(cx, cy - 36);
@@ -315,14 +318,16 @@ export function drawChapterCard(
   lines.forEach((ln, i) => ctx.fillText(ln, 0, i * 88));
   ctx.restore();
 
-  // progress dots
+  // progress dots — one diamond per real part (SCRIPT.length − 1 = 8; the old
+  // count included the cold open, which never gets a card, so dot 1 sat
+  // permanently "past"). Dot i highlights when i === index − 1.
   const dotY = cy + 210;
   for (let i = 0; i < totalChapters; i++) {
     const dx = cx - (totalChapters - 1) * 22 + i * 44;
-    if (i === index) {
+    if (i === index - 1) {
       diamond(ctx, dx, dotY, 7, PALETTE.goldBright);
     } else {
-      diamond(ctx, dx, dotY, 4.4, rgba(PALETTE.inkMuted, i <= index ? 0.7 : 0.3));
+      diamond(ctx, dx, dotY, 4.4, rgba(PALETTE.inkMuted, i < index - 1 ? 0.7 : 0.3));
     }
   }
   // the shared brand α (U1.4) — one glyph across watermark, chapter cards, end screen
@@ -373,15 +378,17 @@ export function statementAnchor(
   // FIX G2 (frame audit) — statement beats must not float in voids: the
   // statement family runs the anchor at a stronger frame + ghost alpha.
   const frame = opts.frameBoost === true;
-  const frameA = boost ? 0.8 : frame ? 0.72 : 0.55;
+  // U8 (review fixes #38/#44) — the phone floor rises one more step: held
+  // silence and the closing lines must stay legible at 40% brightness.
+  const frameA = boost ? 0.85 : frame ? 0.72 : 0.55;
   const ghostA = boost ? 0.34 : frame ? 0.40 : 0.31;
-  const hairA = boost ? 0.34 : frame ? 0.30 : 0.22;
+  const hairA = boost ? 0.38 : frame ? 0.30 : 0.22;
   const breathe = 0.5 + 0.5 * Math.sin(tMs / 3000);
   ctx.save();
   ctx.globalAlpha = a;
   const horizon = ctx.createLinearGradient(0, H * 0.78, 0, H * 0.98);
   horizon.addColorStop(0, rgba(PALETTE.gold, 0));
-  horizon.addColorStop(0.72, rgba(PALETTE.gold, boost ? 0.26 + 0.08 * breathe : 0.10 + 0.05 * breathe));
+  horizon.addColorStop(0.72, rgba(PALETTE.gold, boost ? 0.34 + 0.08 * breathe : 0.10 + 0.05 * breathe));
   horizon.addColorStop(1, rgba(PALETTE.gold, 0));
   ctx.fillStyle = horizon;
   // H2 — the horizon pool is room atmosphere, owned like paintStage
@@ -425,18 +432,22 @@ export function statementAnchor(
   // the anchor: the 9-22% wash read as sensor noise at pause-zoom; raised
   // into the 28-34% band (gradient 0.34 top → 0.28 base) so the numeral is
   // unambiguously present, still behind the text.
-  ctx.save();
-  // Phase 4.4 law #2 — the ghost's 0.34→0.28 gradient wash is now an explicit
-  // globalAlpha multiplier (identical ~31% effective ink) so the QA text gate
-  // sees what the eye sees: a designed decorative ghost, not reading text.
-  ctx.globalAlpha = a * ghostA;
-  setFont(ctx, 500, 800, FONT_DISPLAY);
-  ctx.textAlign = 'right';
-  const num = ghost ?? String((chapterIdx % 10) + 1).padStart(2, '0');
-  ctx.fillStyle = PALETTE.inkGhost;
-  ctx.fillText(num, W - m - 24, H * 0.58);
-  ctx.textAlign = 'left';
-  ctx.restore();
+  // U8 (review fix #56) — an EXPLICIT empty ghost ('') skips the numeral:
+  // the closing lines render clean type with no stray "09" behind them.
+  if ((ghost ?? String((chapterIdx % 10) + 1).padStart(2, '0')) !== '') {
+    ctx.save();
+    // Phase 4.4 law #2 — the ghost's 0.34→0.28 gradient wash is now an explicit
+    // globalAlpha multiplier (identical ~31% effective ink) so the QA text gate
+    // sees what the eye sees: a designed decorative ghost, not reading text.
+    ctx.globalAlpha = a * ghostA;
+    setFont(ctx, 500, 800, FONT_DISPLAY);
+    ctx.textAlign = 'right';
+    const num = ghost ?? String((chapterIdx % 10) + 1).padStart(2, '0');
+    ctx.fillStyle = PALETTE.inkGhost;
+    ctx.fillText(num, W - m - 24, H * 0.58);
+    ctx.textAlign = 'left';
+    ctx.restore();
+  }
   // the single gold object — a breathing diamond above the text zone, now
   // carrying a soft halo so it reads as lit, not stamped (L-04)
   ctx.save();
@@ -512,7 +523,9 @@ export function drawStatement(
     const a = clamp01((tMs - total * 320 - 100) / 380);
     ctx.globalAlpha = a * 0.9;
     setFont(ctx, 34, 500, FONT_UI);
-    ctx.fillStyle = PALETTE.inkMuted;
+    // U8 (review fix #44) — statement-family sub-lines are narration-critical:
+    // inkSoft replaces inkMuted so the phone floor keeps them readable.
+    ctx.fillStyle = PALETTE.inkSoft;
     ctx.textAlign = 'center';
     ctx.fillText(opts.sub, W / 2, H * 0.44 + total * size * 1.22 + 60);
     ctx.textAlign = 'left';

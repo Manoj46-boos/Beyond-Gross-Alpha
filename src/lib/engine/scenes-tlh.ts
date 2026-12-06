@@ -67,14 +67,16 @@ export function locationMapScene(g: SceneCtx): void {
       if (ra > 0) {
         ctx.save();
         ctx.globalAlpha = ra;
-        glassCard(ctx, x + 36, y + 196, colW - 72, 128, { r: 12, shadow: false, fill: 'rgba(212,175,55,0.10)', border: rgba(PALETTE.gold, 0.4) });
-        setFont(ctx, 26, 700, FONT_UI);
+        glassCard(ctx, x + 36, y + 196, colW - 72, 132, { r: 12, shadow: false, fill: 'rgba(212,175,55,0.10)', border: rgba(PALETTE.gold, 0.4) });
+        // review fix #26 — the ROTH sub-card is the eye's landing zone: 28px
+        // (was 26) with inkSoft for the support line.
+        setFont(ctx, 28, 700, FONT_UI);
         ctx.fillStyle = PALETTE.goldBright;
-        ctx.fillText('the growth is', x + 62, y + 240);
-        ctx.fillText('never taxed again', x + 62, y + 274);
-        setFont(ctx, 26, 600, FONT_UI);
-        ctx.fillStyle = PALETTE.inkMuted;
-        ctx.fillText('the highest-leverage slot', x + 62, y + 304);
+        ctx.fillText('the growth is', x + 62, y + 242);
+        ctx.fillText('never taxed again', x + 62, y + 278);
+        setFont(ctx, 28, 600, FONT_UI);
+        ctx.fillStyle = PALETTE.inkSoft;
+        ctx.fillText('the highest-leverage slot', x + 62, y + 310);
         ctx.restore();
       }
     }
@@ -97,7 +99,10 @@ export function trapTileScene(g: SceneCtx): void {
   // AUDIT §3.2 — D17 sentence-cadence wiring: sentences 0-1 walk the trap
   // card, 2+ the verdict — the listening zone lifts, the other recedes.
   const zi = g.sentenceIdx != null && g.sentenceIdx >= 0 ? (g.sentenceIdx <= 1 ? 0 : 1) : -1;
-  const x = W * 0.16, y = 360, w = W * 0.68, h = 330;
+  // review fix #27 — the card widens (0.76W) and its foot lines rise to the
+  // 28px phone floor (mechanics was 24px, chip 26px — the smallest text in the
+  // film carrying the beat's resolution).
+  const x = W * 0.12, y = 360, w = W * 0.76, h = 330;
   const ent = springTo(0.9, 1, Math.min(700, t), 150, 15);
   ctx.save();
   ctx.globalAlpha = clamp01(t / 300) * (zi === 1 ? 0.6 : 1);
@@ -151,7 +156,7 @@ export function trapTileScene(g: SceneCtx): void {
   if (ma > 0) {
     ctx.save();
     ctx.globalAlpha = ma * (zi === 0 ? 0.55 : 1);
-    setFont(ctx, 24, 600, FONT_UI);
+    setFont(ctx, 28, 600, FONT_UI);
     ctx.fillStyle = PALETTE.inkSoft;
     ctx.textAlign = 'center';
     ctx.fillText('the coupon arrives tax-exempt — the IRA withdrawal leaves as ordinary income', w / 2, 272);
@@ -162,7 +167,7 @@ export function trapTileScene(g: SceneCtx): void {
   if (ca > 0) {
     ctx.save();
     ctx.globalAlpha = ca * (zi === 0 ? 0.55 : 1);
-    chip(ctx, 'correct home: taxable accounts — that’s the whole point of them', w / 2, 296, { size: 26, gold: true, center: true, maxW: w - 120 });
+    chip(ctx, 'correct home: taxable accounts — that’s the whole point of them', w / 2, 298, { size: 28, gold: true, center: true, maxW: w - 120 });
     ctx.restore();
   }
   ctx.restore();
@@ -206,7 +211,10 @@ export function iraSplitScene(g: SceneCtx): void {
     ctx.fillText('(at a 30% future rate)', lx, ly + 40);
     ctx.globalAlpha = la * (hotZone >= 0 && hotZone !== 2 ? 0.45 : 1);
     ctx.fillStyle = '#F08A8D';
+    // review fix #28 — both legend entries carry two lines so the column
+    // rhythm is even (the old one-line red entry left a ragged stack).
     ctx.fillText('$300,000 — the government’s', lx, ly + 92);
+    ctx.fillText('(the pre-tax promise)', lx, ly + 132);
     ctx.globalAlpha = 1;
     ctx.restore();
     if (hotZone === 1) focusPing(ctx, lx + 140, ly, g.sentenceT, 92);
@@ -217,11 +225,11 @@ export function iraSplitScene(g: SceneCtx): void {
   if (na > 0) {
     ctx.save();
     ctx.globalAlpha = na * (hotZone >= 0 && hotZone !== 3 ? 0.55 : 1);
-    glassCard(ctx, W * 0.58, 620, 560, 140, { r: 14 });
+    glassCard(ctx, W * 0.58, 640, 560, 140, { r: 14 });
     setFont(ctx, 28, 600, FONT_UI);
     ctx.fillStyle = PALETTE.inkSoft;
     wrapText(ctx, 'Park all your bonds in the IRA and the account you spend from is all equity — riskier than the spreadsheet says.', 500, 24, 600, FONT_UI).forEach((ln, i) => {
-      ctx.fillText(ln, W * 0.58 + 30, 620 + 46 + i * 36);
+      ctx.fillText(ln, W * 0.58 + 30, 640 + 46 + i * 36);
     });
     ctx.restore();
     // R-02 — the risk note is the hot zone from sentence 3 on: fresh gold
@@ -231,10 +239,10 @@ export function iraSplitScene(g: SceneCtx): void {
       ctx.globalAlpha = 0.22 + 0.5 * fresh;
       ctx.strokeStyle = PALETTE.goldBright;
       ctx.lineWidth = 2.2;
-      roundRect(ctx, W * 0.58 - 12, 608, 584, 164, 18);
+      roundRect(ctx, W * 0.58 - 12, 628, 584, 164, 18);
       ctx.stroke();
       ctx.restore();
-      focusPing(ctx, W * 0.58 + 280, 690, g.sentenceT, 96);
+      focusPing(ctx, W * 0.58 + 280, 710, g.sentenceT, 96);
     }
   }
   // S-05 — the Principal presents the split: palm open at the gold segment
@@ -279,8 +287,10 @@ export function bpsCompareScene(g: SceneCtx): void {
     ctx.restore();
   }
 
-  // FIX G1 — bottom device: the beat's takeaway anchors the dead bottom band (baseline 740, inside CAPTION_SAFE_TOP 786)
-  takeaway(ctx, W * 0.10, 740, W * 0.80, 'Harvesting is real money — modest, and capped at $3,000 a year.', clamp01((t - 2400) / 600));
+  // FIX G1 — bottom device (review fix #29 — the takeaway was quoting the TLH
+  // rule "$3,000 cap" on the ASSET-LOCATION beat; it now carries this beat's
+  // own conclusion, so the screenshot line matches the narration)
+  takeaway(ctx, W * 0.10, 740, W * 0.80, 'Real money — but capped by your tax-advantaged space.', clamp01((t - 2400) / 600), 30);
 }
 
 // ── TLH mechanic (sell red → gold token → replacement) ───────────────────────
@@ -408,67 +418,90 @@ export function tlhMechanicScene(g: SceneCtx): void {
 
 // ── wash sale (61-day calendar bracket + destroyed loss) ─────────────────────
 export function washSaleScene(g: SceneCtx): void {
-  const { ctx, W, H, t } = g;
+  const { ctx, W, H, t, s } = g;
   paintStage(ctx, W, H, t, {});
   panelTitle(ctx, 'The wash-sale rule: a 61-day window', W * 0.10, 210, W * 0.8, t / 2400, { kickerText: 'Lever 2 · The guardrail' });
+  // U11 (review fix #60) — the 42.9s hold is now TWO scenes: the calendar
+  // bracket phase and the destroyed-loss phase (script-data splits the beat
+  // into sceneKeys 'c5-wash-calendar' / 'c5-wash-destroyed'); each phase gets
+  // a hard cut, a fresh entrance clock and its own composition.
+  const phase = (s.phase ?? 'both') as 'calendar' | 'destroyed' | 'both';
+  const showCal = phase !== 'destroyed';
+  const showCard = phase !== 'calendar';
   // calendar bracket: 30 days before + sale + 30 days after
-  const x = W * 0.16, y = 330, w = W * 0.68;
+  // U6 (review fix #61) — the figure owns the left margin; the strip shifts
+  // right. review fix #31 — the strip grows to 56px and the destroyed-loss
+  // card rises to y=470, closing the empty mid-band that read as a hole for
+  // ~20s of the hold.
+  const x = W * 0.30, y = 330, w = W * 0.56;
   const days = 61;
   const cellW = w / days;
   const saleIdx = 30;
   // AUDIT R-02 — D17 sentence-cadence wiring: sentences 0-1 walk the 61-day
   // calendar, sentences 2+ walk the destroyed-loss card — the zone in play
-  // lifts, the other recedes, so the 42.9s hold changes emphasis per sentence.
+  // lifts, the other recedes.
   const hotZone = g.sentenceIdx != null && g.sentenceIdx >= 0 ? (g.sentenceIdx <= 1 ? 0 : 1) : -1;
-  for (let i = 0; i < days; i++) {
-    const ca = clamp01((t - 300 - i * 14) / 200);
-    if (ca <= 0) continue;
-    ctx.save();
-    // FIX F1 (frame audit) — recede floor 0.45→0.55 and the day cells shift
-    // toward the room hue (steel, 0.30) instead of a 0.18 wash: the calendar
-    // read as a row of missing cells on the navy room.
-    ctx.globalAlpha = ca * (hotZone === 1 ? 0.55 : 1);
-    const isSale = i === saleIdx;
-    ctx.fillStyle = isSale ? PALETTE.goldBright : rgba(PALETTE.steel, 0.30);
-    roundRect(ctx, x + i * cellW + 1, y, cellW - 2, 44, 3);
-    ctx.fill();
-    ctx.restore();
-  }
-  // bracket labels
-  const ba = clamp01((t - 1300) / 500);
-  if (ba > 0) {
-    ctx.save();
-    ctx.globalAlpha = ba * (hotZone === 1 ? 0.5 : 1);
-    setFont(ctx, 28, 600, FONT_UI);
-    ctx.fillStyle = PALETTE.inkFaint;
-    ctx.fillText('30 days before', x, y + 78);
-    ctx.textAlign = 'right';
-    ctx.fillText('30 days after', x + w, y + 78);
-    ctx.textAlign = 'left';
-    setFont(ctx, 28, 800, FONT_UI);
-    ctx.fillStyle = PALETTE.goldBright;
-    ctx.textAlign = 'center';
-    ctx.fillText('SALE', x + (saleIdx + 0.5) * cellW, y + 78);
-    ctx.textAlign = 'left';
-    ctx.restore();
+  if (showCal) {
+    for (let i = 0; i < days; i++) {
+      const ca = clamp01((t - 300 - i * 14) / 200);
+      if (ca <= 0) continue;
+      ctx.save();
+      // FIX F1 (frame audit) — recede floor 0.45→0.55 and the day cells shift
+      // toward the room hue (steel, 0.30) instead of a 0.18 wash: the calendar
+      // read as a row of missing cells on the navy room.
+      ctx.globalAlpha = ca * (hotZone === 1 ? 0.55 : 1);
+      const isSale = i === saleIdx;
+      ctx.fillStyle = isSale ? PALETTE.goldBright : rgba(PALETTE.steel, 0.30);
+      roundRect(ctx, x + i * cellW + 1, y, cellW - 2, 56, 3);
+      ctx.fill();
+      ctx.restore();
+    }
+    // bracket labels
+    const ba = clamp01((t - 1300) / 500);
+    if (ba > 0) {
+      ctx.save();
+      ctx.globalAlpha = ba * (hotZone === 1 ? 0.5 : 1);
+      setFont(ctx, 28, 600, FONT_UI);
+      ctx.fillStyle = PALETTE.inkFaint;
+      ctx.fillText('30 days before', x, y + 90);
+      ctx.textAlign = 'right';
+      ctx.fillText('30 days after', x + w, y + 90);
+      ctx.textAlign = 'left';
+      setFont(ctx, 28, 800, FONT_UI);
+      ctx.fillStyle = PALETTE.goldBright;
+      ctx.textAlign = 'center';
+      ctx.fillText('SALE', x + (saleIdx + 0.5) * cellW, y + 90);
+      ctx.textAlign = 'left';
+      ctx.restore();
+    }
   }
   // the destroyed loss — IRA repurchase
-  const da = clamp01((t - 2600) / 500);
-  if (da > 0) {
+  const da = clamp01((t - (showCal ? 2600 : 300)) / 500);
+  if (showCard && da > 0) {
     ctx.save();
     ctx.globalAlpha = da * (hotZone === 0 ? 0.55 : 1);
-    glassCard(ctx, W * 0.16, 560, W * 0.68, 200, { r: 16, alpha: hotZone === 0 ? 0.55 : 1, border: rgba(PALETTE.down, 0.5) });
+    glassCard(ctx, W * 0.30, 470, W * 0.56, 210, { r: 16, alpha: hotZone === 0 ? 0.55 : 1, border: rgba(PALETTE.down, 0.5) });
     setFont(ctx, 30, 700, FONT_UI);
     ctx.fillStyle = '#F08A8D';
-    ctx.fillText('Repurchase inside an IRA — or your spouse’s:', W * 0.16 + 40, 630);
+    ctx.fillText('Repurchase inside an IRA — or your spouse’s:', W * 0.30 + 40, 540);
     setFont(ctx, 40, 800, FONT_DISPLAY);
-    goldFillText(ctx, 'the loss is destroyed. Permanently.', W * 0.16 + 40, 700, 40, 800, FONT_DISPLAY);
+    goldFillText(ctx, 'the loss is destroyed. Permanently.', W * 0.30 + 40, 612, 40, 800, FONT_DISPLAY);
     setFont(ctx, 28, 500, FONT_UI);
-    ctx.fillStyle = PALETTE.inkFaint;
-    ctx.fillText('IRS Rev. Rul. 2008-5 · no basis adjustment on the other side', W * 0.16 + 40, 736);
+    ctx.fillStyle = PALETTE.inkSoft;
+    ctx.fillText('IRS Rev. Rul. 2008-5 · no basis adjustment on the other side', W * 0.30 + 40, 650);
     ctx.restore();
-    softBloom(ctx, W, H, t - 2900, 300, 0.08);
+    softBloom(ctx, W, H, t - (showCal ? 2900 : 600), 300, 0.08);
   }
+  // U6 — the Principal presents: the hand points at the SALE cell during the
+  // calendar phase, at the destroyed-loss card during the second phase.
+  dataSceneFigure(g, 1.8, {
+    seed: 35,
+    mood: 'neutral',
+    mode: 'point',
+    focal: (si) => (phase === 'destroyed' || si > 1
+      ? { x: W * 0.30 + W * 0.28, y: 545 }
+      : { x: x + (saleIdx + 0.5) * cellW, y: y + 28 }),
+  });
 }
 
 // ── G6 — FAJ waterfall ───────────────────────────────────────────────────────
@@ -501,12 +534,14 @@ export function waterfallScene(g: SceneCtx): void {
   if (na > 0) {
     ctx.save();
     ctx.globalAlpha = na * (wi >= 2 ? 0.55 : 1);
-    glassCard(ctx, W * 0.82, 400, 300, 220, { r: 14, alpha: wi >= 2 ? 0.55 : 1 });
+    // review fix #32 — the spec card grows (340px wide, 28px text) so the
+    // study's provenance reads at a glance instead of squinting.
+    glassCard(ctx, W * 0.80, 400, 344, 220, { r: 14, alpha: wi >= 2 ? 0.55 : 1 });
     setFont(ctx, 28, 600, FONT_UI);
     ctx.fillStyle = PALETTE.inkSoft;
-    // FIX F3 — the spec caption wraps at 26px (was 22px, below the floor)
-    wrapText(ctx, 'Monthly harvesting · 500 largest US stocks · 1926–2018', 250, 26, 600, FONT_UI).forEach((ln, i) => {
-      ctx.fillText(ln, W * 0.82 + 26, 450 + i * 34);
+    // FIX F3 — the spec caption wraps at 28px (was 22px, below the floor)
+    wrapText(ctx, 'Monthly harvesting · 500 largest US stocks · 1926–2018', 286, 28, 600, FONT_UI).forEach((ln, i) => {
+      ctx.fillText(ln, W * 0.80 + 28, 450 + i * 36);
     });
     ctx.restore();
   }
@@ -564,7 +599,9 @@ export function eraBarsScene(g: SceneCtx): void {
     ctx.restore();
     // U3.3 — the eye lands on the era being narrated
     if (i === hotEra && ent >= 1) {
-      focusPing(ctx, cx, baseY - maxH * (c.value / 2.2) - 24, g.sentenceT, 84);
+      // FIX F9 — the ping rides ABOVE the value label (the label occupies
+      // the y-72..y-32 band over the column cap; the ring must not share it)
+      focusPing(ctx, cx, baseY - maxH * (c.value / 2.2) - 108, g.sentenceT, 84);
     }
   });
   // verdict (right column) — FIX F1: starts BELOW the title block's measured
@@ -627,8 +664,10 @@ export function vendorCompareScene(g: SceneCtx): void {
     if (i === hotCard) focusPing(ctx, c.x + W * 0.18, 545, g.sentenceT, 100);
   });
 
-  // FIX G1 — bottom device: the beat's takeaway anchors the dead bottom band (baseline 740, inside CAPTION_SAFE_TOP 786)
-  takeaway(ctx, W * 0.10, 740, W * 0.80, 'Same exposure — 9 bps of fee can hide 45+ bps of tax drag.', clamp01((t - 2400) / 600));
+  // FIX G1 — bottom device (review fix #34 — the old line quoted a 9bps FEE
+  // comparison the narration never makes on this beat; the replacement stays
+  // inside the beat's own claim)
+  takeaway(ctx, W * 0.10, 740, W * 0.80, 'Vendor alpha is a marketing number until it is audited after tax.', clamp01((t - 2400) / 600), 30);
 }
 
 // ── Wealthfront production case ──────────────────────────────────────────────
@@ -673,11 +712,14 @@ export function wealthfrontCaseScene(g: SceneCtx): void {
     ctx.fillRect(x + w2 * 0.35, y, w2 * 0.25, h2);
     ctx.strokeStyle = rgba(PALETTE.gold, 0.6);
     ctx.strokeRect(x + w2 * 0.35, y, w2 * 0.25, h2);
-    // AUDIT T-04 — wrapped to two lines, left-aligned at the card interior
+    // AUDIT T-04 — wrapped inside the card; review fix #35 — one wrapText
+    // pass drives the break so the label reads as ONE wrapped label rather
+    // than two hand-split labels of unequal length.
     setFont(ctx, 24, 700, FONT_UI);
     ctx.fillStyle = PALETTE.goldBright;
-    ctx.fillText('APRIL TARIFF SELLOFF', x, cardY + 168);
-    ctx.fillText('— THE 3 DAYS', x, cardY + 192);
+    wrapText(ctx, 'APRIL TARIFF SELLOFF — THE 3 DAYS', w2, 24, 700, FONT_UI).forEach((ln, li) => {
+      ctx.fillText(ln, x, cardY + 168 + li * 24);
+    });
     ctx.restore();
   }
 
@@ -703,7 +745,8 @@ export function decayCurveScene(g: SceneCtx): void {
   const pts: [number, number][] = [];
   for (let i = 0; i <= 30; i++) pts.push([i, 8 * Math.exp(-i / 6)]);
   lineChart(ctx, {
-    x: W * 0.10, y: 340, w: W * 0.52, h: 400,
+    // U6 (review fix #61) — the chart shifts right of the figure margin
+    x: W * 0.30, y: 340, w: W * 0.44, h: 400,
     series: [{ tone: 'gold', points: pts, width: 5 }],
     p: clamp01(t / 2200), t,
     yMin: 0, yMax: 9, yFormat: (v) => `${v.toFixed(0)}%`,
@@ -714,7 +757,7 @@ export function decayCurveScene(g: SceneCtx): void {
   ctx.restore();
   // the walking ping: sentence 0 at the ~8% annotation, sentence 1 a quarter
   // into the decay, sentence 2 at the tail the narration lands on
-  const chartX = W * 0.10, chartW = W * 0.52, chartY = 340, chartH = 400;
+  const chartX = W * 0.30, chartW = W * 0.44, chartY = 340, chartH = 400;
   const decayY = (frac: number) => {
     const v = 8 * Math.exp(-(30 * frac) / 6);
     return chartY + chartH * (1 - v / 9);
@@ -722,9 +765,9 @@ export function decayCurveScene(g: SceneCtx): void {
   if (hotZone === 0) focusPing(ctx, chartX + 0.03 * chartW, decayY(0.03), g.sentenceT, 104);
   if (hotZone === 1) focusPing(ctx, chartX + (siDC === 1 ? 0.25 : 0.55) * chartW, decayY(siDC === 1 ? 0.25 : 0.55), g.sentenceT, 104);
   if (hotZone >= 0) {
-    const hx = hotZone === 2 ? W * 0.68 - 12 : chartX - 12;
+    const hx = hotZone === 2 ? W * 0.76 - 12 : chartX - 12;
     const hy = hotZone === 2 ? 340 - 12 : chartY - 12;
-    const hw = hotZone === 2 ? 484 : chartW + 24;
+    const hw = hotZone === 2 ? 424 : chartW + 24;
     const hh = hotZone === 2 ? 424 : chartH + 24;
     ctx.save();
     ctx.globalAlpha = 0.22 + 0.5 * fresh;
@@ -739,23 +782,36 @@ export function decayCurveScene(g: SceneCtx): void {
   if (ta > 0) {
     ctx.save();
     ctx.globalAlpha = ta * (hotZone < 2 ? 0.55 : 1);
-    glassCard(ctx, W * 0.68, 340, 460, 400, { r: 16, alpha: hotZone === 2 ? 1 : 0.55, goldEdge: true });
+    glassCard(ctx, W * 0.76, 340, 400, 400, { r: 16, alpha: hotZone === 2 ? 1 : 0.55, goldEdge: true });
     setFont(ctx, 34, 700, FONT_DISPLAY);
     ctx.fillStyle = PALETTE.ink;
-    wrapText(ctx, 'Every harvested loss lowers your basis — a bigger gain waiting later.', 360, 34, 700, FONT_DISPLAY).forEach((ln, i) => {
-      ctx.fillText(ln, W * 0.68 + 40, 410 + i * 48);
+    wrapText(ctx, 'Every harvested loss lowers your basis — a bigger gain waiting later.', 320, 34, 700, FONT_DISPLAY).forEach((ln, i) => {
+      ctx.fillText(ln, W * 0.76 + 40, 410 + i * 48);
     });
     setFont(ctx, 28, 600, FONT_UI);
     ctx.fillStyle = PALETTE.goldBright;
-    wrapText(ctx, 'Permanent only if donated, or stepped up at death.', 380, 22, 600, FONT_UI).forEach((ln, i) => {
-      ctx.fillText(ln, W * 0.68 + 40, 620 + i * 32);
+    wrapText(ctx, 'Permanent only if donated, or stepped up at death.', 330, 22, 600, FONT_UI).forEach((ln, i) => {
+      ctx.fillText(ln, W * 0.76 + 40, 620 + i * 32);
     });
     ctx.restore();
     // R-02 — inside the card, the eye alternates headline ↔ gold line
     if (hotZone === 2 && ta >= 1) {
-      focusPing(ctx, W * 0.68 + 220, siDC % 2 === 0 ? 470 : 628, g.sentenceT, 88);
+      focusPing(ctx, W * 0.76 + 200, siDC % 2 === 0 ? 470 : 628, g.sentenceT, 88);
     }
   }
+  // U6 — the Principal presents the decay; the hand rides the walking ping's
+  // position so the pointer tracks the sentence's datum.
+  dataSceneFigure(g, 1.8, {
+    seed: 36,
+    mood: 'neutral',
+    mode: 'point',
+    focal: (si) => {
+      const zone = si < 0 ? 0 : si === 0 ? 0 : si <= 2 ? 1 : 2;
+      if (zone === 0) return { x: chartX + 0.03 * chartW, y: decayY(0.03) };
+      if (zone === 1) return { x: chartX + 0.4 * chartW, y: decayY(0.4) };
+      return { x: W * 0.76 + 200, y: 470 };
+    },
+  });
 }
 
 // ── the SEC case (score OUT — press-release aesthetic) ───────────────────────

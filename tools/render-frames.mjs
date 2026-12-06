@@ -18,7 +18,7 @@ import url from 'url';
 const require = createRequire(import.meta.url);
 
 const REPO = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
-const BUILD = path.join(REPO, '.qa-build');
+const BUILD = process.env.QA_BUILD || path.join(REPO, ".qa-build");
 const OUT = process.argv.includes('--out') ? process.argv[process.argv.indexOf('--out') + 1] : path.join(REPO, 'evidence');
 
 // ── compile the engine once ──

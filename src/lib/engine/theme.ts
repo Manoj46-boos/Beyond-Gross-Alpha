@@ -328,14 +328,41 @@ export function chipWidth(ctx: CanvasRenderingContext2D, text: string, size = 30
 }
 
 /** kicker — the small letterspaced gold label above headlines */
+// review fix #63 — letterSpacing feature-detect: Firefox <125 silently ignores
+// the property, collapsing the letterspaced kickers into unspaced text. When
+// unsupported, kicker falls back to a manual per-character draw.
+function letterSpacingSupported(ctx: CanvasRenderingContext2D): boolean {
+  const anyCtx = ctx as any;
+  try {
+    anyCtx.letterSpacing = '4px';
+    const ok = anyCtx.letterSpacing === '4px';
+    anyCtx.letterSpacing = '0px';
+    return ok;
+  } catch {
+    return false;
+  }
+}
+function drawSpaced(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, spacing: number): void {
+  let cx = x;
+  for (const ch of text) {
+    ctx.fillText(ch, cx, y);
+    cx += ctx.measureText(ch).width + spacing;
+  }
+}
+
 export function kicker(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, alpha = 1, size = 28): void {
   ctx.save();
   ctx.globalAlpha = alpha;
   setFont(ctx, size, 700, FONT_UI);
-  try { (ctx as any).letterSpacing = '6px'; } catch { /* not supported */ }
   ctx.fillStyle = PALETTE.gold;
-  ctx.fillText(text.toUpperCase(), x, y);
-  try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
+  const spaced = letterSpacingSupported(ctx);
+  if (spaced) {
+    try { (ctx as any).letterSpacing = '6px'; } catch { /* not supported */ }
+    ctx.fillText(text.toUpperCase(), x, y);
+    try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
+  } else {
+    drawSpaced(ctx, text.toUpperCase(), x, y, 6);
+  }
   ctx.restore();
 }
 

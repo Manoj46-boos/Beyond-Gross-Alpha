@@ -28,6 +28,8 @@ export function stepUpScene(g: SceneCtx): void {
   ctx.restore();
   // stepped-up basis visual: gains wiped (S-05 — card shifts right of the
   // figure margin; the headline above stays clear of his head)
+  // review fix #52 — the card's proof lines rise to 30px: a 35s hold's key
+  // card must hold the phone floor.
   const wa = clamp01((t - 1200) / 700);
   if (wa > 0) {
     ctx.save();
@@ -46,18 +48,20 @@ export function stepUpScene(g: SceneCtx): void {
     ctx.moveTo(W * 0.24 + 36, 606);
     ctx.lineTo(W * 0.24 + 660, 612);
     ctx.stroke();
-    setFont(ctx, 28, 600, FONT_UI);
+    setFont(ctx, 30, 600, FONT_UI);
     ctx.fillStyle = PALETTE.up;
-    ctx.fillText('stepped-up basis · 2025 law: $15M/person estate exemption', W * 0.24 + 40, 680);
+    ctx.fillText('stepped-up basis · 2025 law: $15M/person estate exemption', W * 0.24 + 40, 684);
     ctx.fillStyle = PALETTE.inkSoft;
-    ctx.fillText('donate appreciated shares: the gain disappears + deduction on top', W * 0.24 + 40, 730);
+    ctx.fillText('donate appreciated shares: the gain disappears + deduction on top', W * 0.24 + 40, 734);
     ctx.restore();
   }
   // S-05 — the Principal presents the quietest fact (report §6.4)
   dataSceneFigure(g, 1.8, {
     seed: 51,
     mode: 'present',
-    focal: () => ({ x: W * 0.24 + 390, y: 620 }),
+    // FIX F9 pattern — the ping lands on the card's TOP EDGE (the side facing
+    // the figure), never on the strikethrough text row inside it.
+    focal: () => ({ x: W * 0.24 - 6, y: 630 }),
   });
 }
 
@@ -90,52 +94,57 @@ export function hierarchyScene(g: SceneCtx): void {
   // AUDIT K-02 — the grid used to run y 340→830: TIER 3 sat straight under
   // the caption pill (top ≈ 796 for two rows) and was painted over mid-
   // sentence on the scene the kicker calls "screenshot this". Grid shifted
-  // up and tightened: the last card ends at y=762, inside the caption guard;
-  // footer pulled above the grid. The save-rate artifact stays legible while
-  // the caption plays.
-  TIERS.forEach((tr, i) => {
-    const ent = clamp01((t - 700 + i * 900) / 700);
-    if (ent <= 0) return;
-    ctx.save();
-    ctx.globalAlpha = ent;
-    const x = W * 0.10, y = 300 + i * 160, w = W * 0.80, h = 142;
-    const e = springTo(0.94, 1, Math.max(0, t - 700 - i * 900), 160, 15);
-    ctx.translate(x + w / 2, y + h / 2);
-    ctx.scale(e, e);
-    // L-01 — the card is drawn AT THE ORIGIN of the scaled sandwich (as
-    // secCase/trapTile already do). The old un-translate by half the card SIZE
-    // re-added (x, y): every tier card rendered at exactly (2x, 2y) — Tier 2
-    // cut by the frame edge, Tier 3 never visible.
-    const lx = -w / 2, ly = -h / 2;
-    glassCard(ctx, lx, ly, w, h, {
-      r: 16,
-      goldEdge: tr.tone === 'gold',
-      border: tr.tone === 'up' ? rgba(PALETTE.up, 0.4) : tr.tone === 'platinum' ? rgba(PALETTE.steel, 0.35) : undefined,
+  // up and tightened.
+  // U11 (review fix #60) — the 53.7s hold splits into TIERS and BENCHMARK
+  // phases (script-data sceneKeys); each phase is a hard cut with fresh
+  // entrances.
+  // review fix #54 — the grid rises again (y 292, pitch 156, h 138): TIER 3
+  // now ends at y=742, 54px above the 2-row caption pill (the old 34px
+  // clearance gave the caption's 1.12 word-punch zero margin).
+  const phaseH = (s.phase ?? 'both') as 'tiers' | 'benchmark' | 'both';
+  if (phaseH !== 'benchmark') {
+    TIERS.forEach((tr, i) => {
+      const ent = clamp01((t - 500 + i * 900) / 700);
+      if (ent <= 0) return;
+      ctx.save();
+      ctx.globalAlpha = ent;
+      const x = W * 0.10, y = 292 + i * 156, w = W * 0.80, h = 138;
+      const e = springTo(0.94, 1, Math.max(0, t - 500 - i * 900), 160, 15);
+      ctx.translate(x + w / 2, y + h / 2);
+      ctx.scale(e, e);
+      // L-01 — the card is drawn AT THE ORIGIN of the scaled sandwich (as
+      // secCase/trapTile already do). The old un-translate by half the card SIZE
+      // re-added (x, y): every tier card rendered at exactly (2x, 2y) — Tier 2
+      // cut by the frame edge, Tier 3 never visible.
+      const lx = -w / 2, ly = -h / 2;
+      glassCard(ctx, lx, ly, w, h, {
+        r: 16,
+        goldEdge: tr.tone === 'gold',
+        border: tr.tone === 'up' ? rgba(PALETTE.up, 0.4) : tr.tone === 'platinum' ? rgba(PALETTE.steel, 0.35) : undefined,
+      });
+      // tier diamond
+      diamond(ctx, lx + 56, ly + h / 2, 15, tr.tone === 'gold' ? PALETTE.goldBright : tr.tone === 'up' ? PALETTE.up : PALETTE.steel);
+      setFont(ctx, 28, 800, FONT_UI);
+      ctx.fillStyle = PALETTE.inkFaint;
+      ctx.fillText(tr.tier, lx + 92, ly + 44);
+      setFont(ctx, 36, 700, FONT_DISPLAY);
+      ctx.fillStyle = PALETTE.ink;
+      ctx.fillText(tr.title, lx + 92, ly + 88);
+      setFont(ctx, 28, 500, FONT_UI);
+      ctx.fillStyle = PALETTE.inkFaint;
+      ctx.fillText(tr.sub, lx + 92, ly + 120);
+      // verdict chip (right)
+      chip(ctx, tr.verdict, lx + w - 320, ly + h / 2 - 26, { size: 28, gold: tr.tone === 'gold' });
+      ctx.restore();
     });
-    // tier diamond
-    diamond(ctx, lx + 56, ly + h / 2, 15, tr.tone === 'gold' ? PALETTE.goldBright : tr.tone === 'up' ? PALETTE.up : PALETTE.steel);
-    setFont(ctx, 28, 800, FONT_UI);
-    ctx.fillStyle = PALETTE.inkFaint;
-    ctx.fillText(tr.tier, lx + 92, ly + 46);
-    setFont(ctx, 36, 700, FONT_DISPLAY);
-    ctx.fillStyle = PALETTE.ink;
-    ctx.fillText(tr.title, lx + 92, ly + 92);
-    setFont(ctx, 28, 500, FONT_UI);
-    ctx.fillStyle = PALETTE.inkFaint;
-    ctx.fillText(tr.sub, lx + 92, ly + 124);
-    // verdict chip (right)
-    chip(ctx, tr.verdict, lx + w - 320, ly + h / 2 - 26, { size: 28, gold: tr.tone === 'gold' });
-    ctx.restore();
-  });
+  }
   // FIX F2 — the footer no longer shares the title band. The title's RIGHT
   // edge is measured at runtime; the footer becomes a corner block whose left
-  // edge starts 48px past it, wrapped to fit [titleRight+48, W−120]. Title
-  // tail and footer can never sit within a few pixels again on the scene the
-  // kicker calls "screenshot this". (Below the title's extent is not an
-  // option here: the tier grid begins at y=300 and the caption guard at 786 —
-  // the corner block is the only collision-free zone, and it now MEASURES its
-  // start instead of assuming one.)
-  const fa = clamp01((t - 700 + 3 * 900 + 200) / 600);
+  // edge starts 48px past it, wrapped to fit [titleRight+48, W−120].
+  // U11 — the footer IS the benchmark phase's own composition.
+  const fa = phaseH === 'benchmark'
+    ? clamp01((t - 300) / 600)
+    : clamp01((t - 500 + 3 * 900 + 200) / 600) * (phaseH === 'both' ? 1 : 0);
   if (fa > 0) {
     ctx.save();
     ctx.globalAlpha = fa;
@@ -206,13 +215,16 @@ export function fiveQuestionsScene(g: SceneCtx): void {
     // inkFaint vanished on phones, inkMuted holds the contrast floor
     ctx.fillStyle = hot ? PALETTE.goldBright : PALETTE.inkMuted;
     ctx.fillText(String(i + 1), x + 88, y + h / 2 + 10);
-    setFont(ctx, 28, 600, FONT_UI);
+    // review fix #55 — the questions WRAP to two lines instead of truncating:
+    // the old slice-to-ellipsis cut Q4/Q5 mid-sentence on the film's most
+    // pinned save asset. 24px through wrapText, vertically centred.
+    setFont(ctx, 24, 600, FONT_UI);
     ctx.fillStyle = hot ? PALETTE.ink : PALETTE.inkSoft;
-    const maxW = w - 260;
-    let txt = q;
-    setFont(ctx, 28, 600, FONT_UI);
-    while (ctx.measureText(txt).width > maxW && txt.length > 10) txt = txt.slice(0, -4) + '…';
-    ctx.fillText(txt, x + 130, y + h / 2 + 10);
+    const qlines = wrapText(ctx, q, w - 260, 24, 600, FONT_UI);
+    qlines.forEach((ln, li) => {
+      const yoff = qlines.length === 1 ? 9 : (li - (qlines.length - 1) / 2) * 28 + 9;
+      ctx.fillText(ln, x + 130, y + h / 2 + yoff);
+    });
     ctx.restore();
     // U3.3 — focus ping on the question being asked
     if (asksNow && (g.sentenceT ?? 9999) < 340) {

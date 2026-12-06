@@ -96,7 +96,10 @@ export function hostScene(g: SceneCtx): void {
       pose.look = clamp((palmR.x - px) / 420, -1, 1) * 0.55;
     } else if (comp?.kind === 'gapbar') {
       // catch: right palm up, square under the drop zone
+      // review fix #5 — the receiving hand CUPS under the bar (the old flat
+      // open palm read as a plank stapled to the chest, not a catch)
       companionArm(pose, px, groundY, rigScale, { x: palmR.x + 55, y: palmR.y - 6 }, 'present');
+      pose.hand = 'cup';
     } else if (comp?.kind === 'coin') {
       companionArm(pose, px, groundY, rigScale, palmR, 'present');
       pose.hand = 'cup'; // S-04 — the fingers close under the token
@@ -158,10 +161,14 @@ export function hostScene(g: SceneCtx): void {
       const lw = Math.min(ctx.measureText(ln).width, headMaxW);
       const fresh = g.sentenceT != null ? clamp01(g.sentenceT / 500) : clamp01((t - 500) / 500);
       // a quiet gold wash + rule, redrawn fresh at every sentence boundary
+      // review fix #12 — the old wash filled rgba(gold,0.5) at α0.16 in normal
+      // composite: over navy that DARKENS into a muddy shadow pill behind the
+      // line. 'screen' composite with pale gold guarantees a LIGHTENING wash.
       ctx.save();
-      ctx.globalAlpha = a * 0.16;
+      ctx.globalCompositeOperation = 'screen';
+      ctx.globalAlpha = a * 0.14;
       roundRect(ctx, headX - 14, 356 + i * 96 - 62, lw + 28, 78, 10);
-      ctx.fillStyle = rgba(PALETTE.gold, 0.5);
+      ctx.fillStyle = rgba('#F4E5BF', 0.55);
       ctx.fill();
       ctx.restore();
       goldRule(ctx, headX + lw / 2, 356 + i * 96 + 22, lw * fresh, fresh, 0.9, 3.2);
@@ -207,18 +214,20 @@ export function hostScene(g: SceneCtx): void {
     ctx.save();
     ctx.globalAlpha = compEnt;
     if (comp.kind === 'coin') {
-      // S-04 — the coin RESTS on the palm: anchored to the FK palm position,
-      // bottom edge just above the palm centre, ±2px breathing bob, contact
-      // shadow on the hand and the fingers cupped under it (hand mode 'cup')
-      const ccx = palmRS.x + 2, ccy = palmRS.y - 44 + floatY(t, 3, 2, 3600);
+      // S-04 — the coin RESTS on the palm: bottom edge 2px past the palm
+      // centreline (sunk into the curled fingers), ±1.2px breathing bob, and
+      // the contact shadow peeking out BELOW the disc edge. Review fix #4: the
+      // old −44px anchor put the coin's bottom ~10px above the palm plane —
+      // a visible hover that read as a sprite glued to a rig.
+      const ccx = palmRS.x + 2, ccy = palmRS.y - 34 + floatY(t, 3, 1.2, 3600);
       const spin = 0.82 + 0.18 * Math.sin(t / 1100);
       ctx.save();
       ctx.translate(ccx, ccy);
       ctx.scale(spin, 1);
-      // contact shadow on the palm, under the coin
+      // contact shadow on the palm, peeking out under the coin edge
       ctx.fillStyle = 'rgba(2,4,9,0.30)';
       ctx.beginPath();
-      ctx.ellipse(0, palmRS.y - ccy + 2, 27, 4.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, palmRS.y - ccy + 3, 31, 5, 0, 0, Math.PI * 2);
       ctx.fill();
       const cg = ctx.createRadialGradient(-10, -12, 6, 0, 0, 38);
       cg.addColorStop(0, PALETTE.goldPale);
@@ -251,8 +260,11 @@ export function hostScene(g: SceneCtx): void {
       ctx.textAlign = 'left';
     } else if (comp.kind === 'gapbar') {
       // S-02 — the falling gap bar drops onto HIS PALM: anchored to the FK
-      // palm position, centred over it, bottom edge ON the palm centreline
-      const bw = 260, bh = 48;
+      // palm position, centred over it, bottom edge ON the palm centreline.
+      // Review fix #5/#51 — the bar narrows to 210px so it clears the tie and
+      // reads as held; the height rises to 54 and the value to 32px so the
+      // beat's payload number lands at a glance.
+      const bw = 210, bh = 54;
       const restY = palmRS.y - 4 - bh / 2;
       const dropT = g.sentenceT ?? t;
       const fall = dropT < 650 ? Math.pow(clamp01(dropT / 650), 2.2) : 1;
@@ -288,10 +300,10 @@ export function hostScene(g: SceneCtx): void {
         roundRect(ctx, bx + fw - capW, by, capW, bh, 10);
         ctx.fillStyle = cg2;
         ctx.fill();
-        setFont(ctx, 28, 800, FONT_DISPLAY);
+        setFont(ctx, 32, 800, FONT_DISPLAY);
         ctx.fillStyle = 'rgba(246,241,230,0.96)';
         ctx.textAlign = 'right';
-        ctx.fillText(comp.value ?? '$5.1M', bx + fw - 14, by + bh / 2 + 9);
+        ctx.fillText(comp.value ?? '$5.1M', bx + fw - 14, by + bh / 2 + 10);
         ctx.textAlign = 'left';
       }
       if (dropT >= 640 && dropT < 900) impactRing(ctx, bx + bw * 0.75, palmRS.y, dropT - 640, 40, 60, 0.5, PALETTE.gold);

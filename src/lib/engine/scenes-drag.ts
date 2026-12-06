@@ -87,8 +87,20 @@ export function brokerageStatementScene(g: SceneCtx): void {
   ctx.globalAlpha = leftA;
   setFont(ctx, 56, 700, FONT_DISPLAY);
   ctx.fillStyle = PALETTE.ink;
-  wrapText(ctx, 'The line nobody', 520, 56, 700, FONT_DISPLAY).forEach((ln, i) => ctx.fillText(ln, 120, 310 + i * 68));
-  goldFillText(ctx, 'computes.', 120, 310 + 2 * 68, 56, 700, FONT_DISPLAY);
+  // review fix #18 — one wrap pass drives the whole headline: the old code
+  // wrapped 'The line nobody' (1 line) but drew 'computes.' at the LINE-3
+  // baseline, leaving a visible empty line between them. Now the gold accent
+  // word is simply the LAST wrapped line — no hole, contiguous baselines.
+  const hlLines = wrapText(ctx, 'The line nobody computes.', 520, 56, 700, FONT_DISPLAY);
+  hlLines.forEach((ln, i) => {
+    const y = 310 + i * 68;
+    if (i === hlLines.length - 1) {
+      goldFillText(ctx, ln, 120, y, 56, 700, FONT_DISPLAY);
+    } else {
+      ctx.fillStyle = PALETTE.ink;
+      ctx.fillText(ln, 120, y);
+    }
+  });
   ctx.restore();
 }
 
@@ -118,12 +130,14 @@ export function feeChipsScene(g: SceneCtx): void {
     const dimSqueeze = hotIdx === 0 || hotIdx === 2;
     ctx.save();
     ctx.globalAlpha = ent2;
-    glassCard(ctx, x2, y2, 620, 320, { r: 18, alpha: dimSqueeze ? 0.55 : 1 });
+    // review fix #19 — the squeeze visual grows (640×340 card, 470×190 chart):
+    // the old 440×170 chart inside 620×320 left the frame's data area undersized.
+    glassCard(ctx, x2, y2, 640, 340, { r: 18, alpha: dimSqueeze ? 0.55 : 1 });
     // fee line descending
     const pts: [number, number][] = [];
     for (let i = 0; i <= 8; i++) pts.push([i / 8, 1.0 - (i / 8) * 0.62]);
     lineChart(ctx, {
-      x: x2 + 90, y: y2 + 70, w: 440, h: 170,
+      x: x2 + 90, y: y2 + 74, w: 470, h: 190,
       series: [{ tone: 'gold', points: pts.map(([a, b]) => [a * 100, b * 100]) }],
       p: clamp01((t - 1300) / 1200), t,
       yFormat: () => '', gridLines: 3, showAxis: false,
@@ -131,28 +145,30 @@ export function feeChipsScene(g: SceneCtx): void {
     });
     setFont(ctx, 28, 600, FONT_UI);
     ctx.fillStyle = PALETTE.inkFaint;
-    ctx.fillText('average advisory fee', x2 + 90, y2 + 62);
+    ctx.fillText('average advisory fee', x2 + 90, y2 + 64);
     // "tax management: invisible" chip — AUDIT T-01: fitText guard so the
     // 55-char pill fits to x=1880 instead of being guillotined at 1920.
     // R-02 — the chip is the third cadence element: it pops when its
     // sentence plays and recedes otherwise.
-    // FIX F6 — the squeeze card's dim covers only the CHART ZONE (y2..y2+244):
+    // FIX F6 — the squeeze card's dim covers only the CHART ZONE (y2..y2+260):
     // the "tax management — invisible" chip line below it recedes via its own
     // alpha and is never washed under the overlay.
-    if (dimSqueeze) dimRect(ctx, x2, y2, 620, 244);
+    if (dimSqueeze) dimRect(ctx, x2, y2, 640, 260);
     ctx.save();
     ctx.globalAlpha = hotIdx === 1 || hotIdx < 0 ? 0.55 : 1;
     // GATE FIX — maxW now reserves 52px on the right: the chip painted to
     // x=1885, 5px past the 40px frame margin.
-    chip(ctx, 'tax management — expensive to deliver, invisible when done', x2 + 60, y2 + 262, { size: 28, gold: true, maxW: W - (x2 + 60) - 52, alpha: hotIdx === 1 || hotIdx < 0 ? 0.55 : 1 });
+    chip(ctx, 'tax management — expensive to deliver, invisible when done', x2 + 60, y2 + 280, { size: 28, gold: true, maxW: W - (x2 + 60) - 52, alpha: hotIdx === 1 || hotIdx < 0 ? 0.55 : 1 });
     ctx.restore();
-    if (hotIdx === 1) focusPing(ctx, x2 + 310, y2 + 160, g.sentenceT, 96);
-    if (hotIdx === 2) focusPing(ctx, x2 + 360, y2 + 286, g.sentenceT, 120);
+    if (hotIdx === 1) focusPing(ctx, x2 + 325, y2 + 169, g.sentenceT, 96);
+    if (hotIdx === 2) focusPing(ctx, x2 + 370, y2 + 304, g.sentenceT, 120);
     ctx.restore();
   }
 
-  // FIX G1 — bottom device: the beat's takeaway anchors the dead bottom band (baseline 740, inside CAPTION_SAFE_TOP 786)
-  takeaway(ctx, W * 0.10, 740, W * 0.80, 'The fee you can see is not the fee you pay.', clamp01((t - 2400) / 600));
+  // FIX G1 — bottom device: the beat's takeaway anchors the dead bottom band
+  // (review fix #19 — 34px: the old 28px inkMuted line left the bottom-left
+  // quadrant reading empty at a glance)
+  takeaway(ctx, W * 0.10, 742, W * 0.80, 'The fee you can see is not the fee you pay.', clamp01((t - 2400) / 600), 34);
 }
 
 // ── compliance memo (redactions + E&O stamp) ────────────────────────────────
@@ -190,10 +206,12 @@ export function memoCardScene(g: SceneCtx): void {
     if (la <= 0) return;
     const stripped = hotLine >= 0 && i !== hotLine;
     ctx.save();
-    ctx.globalAlpha = la * (stripped ? 0.38 : 1);
+    // review fix #20 — stripped lines recede to 0.52 in inkMuted (was 0.38
+    // inkGhost): the card keeps its document read instead of dissolving into
+    // ghost text, and the two columns stop competing at equal contrast.
+    ctx.globalAlpha = la * (stripped ? 0.52 : 1);
     setFont(ctx, 28, 500, FONT_UI);
-    // the hot line reads at full ink; stripped lines recede to ghost ink
-    ctx.fillStyle = i === hotLine ? PALETTE.ink : stripped ? PALETTE.inkGhost : PALETTE.inkMuted;
+    ctx.fillStyle = i === hotLine ? PALETTE.ink : stripped ? PALETTE.inkMuted : PALETTE.inkSoft;
     ctx.fillText(ln, x + 52, y + 160 + i * 64);
     // gold marker rides the hot line
     if (i === hotLine) {
@@ -252,10 +270,12 @@ export function memoCardScene(g: SceneCtx): void {
   if (humanA > 0) {
     ctx.save();
     ctx.globalAlpha = humanA;
-    setFont(ctx, 40, 600, FONT_DISPLAY);
+    // review fix #20b — the left paragraph is quieter (38px, 440px wrap): the
+    // memo card owns the frame while the human aside stays a caption.
+    setFont(ctx, 38, 600, FONT_DISPLAY);
     ctx.fillStyle = PALETTE.ink;
-    wrapText(ctx, 'Advisors are people. Loss aversion makes selling a loser feel like failure — even when it’s a win.', 480, 40, 600, FONT_DISPLAY).forEach((ln, i) => {
-      ctx.fillText(ln, 120, 300 + i * 56);
+    wrapText(ctx, 'Advisors are people. Loss aversion makes selling a loser feel like failure — even when it’s a win.', 440, 38, 600, FONT_DISPLAY).forEach((ln, i) => {
+      ctx.fillText(ln, 120, 310 + i * 54);
     });
     ctx.restore();
   }
@@ -282,12 +302,14 @@ export function taxRatesScene(g: SceneCtx): void {
     ctx.globalAlpha = ent;
     // AUDIT K-04 — the grid used to run 3×500 + 40 gaps from W*0.10: plate 3
     // ended flush against the right edge (~1880) while a 150px band sat empty
-    // below. Rebalanced: symmetric 192px margins (192…1728), plates grown to
-    // h=400 (330→730) so the frame carries to the caption guard.
-    const w = 480, gx = W * 0.10 + i * (w + 48);
-    statCard(ctx, { x: gx, y: 330, w, h: 400, big: pl.big, label: pl.label, sub: pl.sub, p: ent, tone: pl.tone as any, bigSize: 92 });
-    if (hotIdx >= 0 && i !== hotIdx) dimRect(ctx, gx, 330, w, 400);
-    if (i === hotIdx) focusPing(ctx, gx + w / 2, 530, g.sentenceT, 110);
+    // below. Rebalanced: symmetric margins.
+    // U6 (review #61) — the figure owns the left margin, so the grid shifts
+    // right (x0 W*0.27) and the plates narrow to 430; recede veil lightens
+    // (k 0.62) so the receded VALUES stay readable (review fix #21).
+    const w = 430, gx = W * 0.27 + i * (w + 34);
+    statCard(ctx, { x: gx, y: 330, w, h: 400, big: pl.big, label: pl.label, sub: pl.sub, p: ent, tone: pl.tone as any, bigSize: 84 });
+    if (hotIdx >= 0 && i !== hotIdx) dimRect(ctx, gx, 330, w, 400, 0.62);
+    if (i === hotIdx) focusPing(ctx, gx + w / 2, 336, g.sentenceT, 110);
     ctx.restore();
   });
   // assumption footnote — AUDIT §0.2 — raised inside the caption guard (the
@@ -298,9 +320,20 @@ export function taxRatesScene(g: SceneCtx): void {
     ctx.globalAlpha = fa * 0.85;
     setFont(ctx, 28, 500, FONT_UI);
     ctx.fillStyle = PALETTE.inkFaint;
-    ctx.fillText('Model: 30 years · 6% capital-gains return · 0% dividends · 2026 top federal rates · excludes state tax', W * 0.10, 776);
+    ctx.fillText('Model: 30 years · 6% capital-gains return · 0% dividends · 2026 top federal rates · excludes state tax', W * 0.27, 776);
     ctx.restore();
   }
+  // U6 (review fix #61) — the Principal presents the three rates: the near
+  // hand points at the HOT plate's value for the playing sentence.
+  dataSceneFigure(g, 1.8, {
+    seed: 21,
+    mood: 'neutral',
+    mode: 'point',
+    focal: (si) => {
+      const idx = ((si % 3) + 3) % 3;
+      return { x: W * 0.27 + idx * 464 + 215, y: 470 };
+    },
+  });
 }
 
 // ── turnover drag bars (71 vs 194 bps) ───────────────────────────────────────
@@ -308,7 +341,10 @@ export function turnoverBarsScene(g: SceneCtx): void {
   const { ctx, W, t } = g;
   paintStage(ctx, W, g.H, t, {});
   panelTitle(ctx, 'Turnover — the drag almost triples', W * 0.10, 220, W * 0.8, t / 2400, { kickerText: 'Act II · Vary one thing' });
-  const x = W * 0.10, w = W * 0.62;
+  // U6 (review fixes #22/#61) — the figure owns the left margin (the old
+  // 0.62W-wide bars left the right third empty and no figure in the frame);
+  // the bar zone shifts right of the figure and the verdict rides under it.
+  const x = W * 0.30, w = W * 0.52;
   // AUDIT §3.2 — D17 sentence-cadence wiring: sentence 1 walks the 5% bar,
   // sentence 2 the 100% bar — the listening bar lifts, the other recedes.
   const ti = g.sentenceIdx != null && g.sentenceIdx >= 0 ? g.sentenceIdx : -1;
@@ -337,6 +373,16 @@ export function turnoverBarsScene(g: SceneCtx): void {
     ctx.fillText('≈ 3× the drag', x + 8, 724);
     ctx.restore();
   }
+  // U6 — the Principal presents the drag pair; the hand points at the bar
+  // the playing sentence is about.
+  dataSceneFigure(g, 1.8, {
+    seed: 22,
+    mood: 'neutral',
+    mode: 'point',
+    focal: (si) => (si === 1
+      ? { x: x + w * 0.26, y: 405 }
+      : { x: x + w * 0.52, y: 595 }),
+  });
 }
 
 // ── G3b growth curves ($100k → 469,970 vs 330,190) ───────────────────────────
@@ -389,11 +435,13 @@ export function growthCurvesScene(g: SceneCtx): void {
     // last data point's 36px hit-zone reaches 18px past it: the value overlapped
     // the dot by 12px, and the gap-verdict column ran to x=1914 (34px past the
     // 40px frame margin). Whole right column shifted in and tightened.
-    glassCard(ctx, chartX + chartW + 14, chartY + 6, 240, 62, { r: 10, goldEdge: true, shadow: false, fill: 'rgba(12,16,30,0.85)', sheen: false });
-    goldFillText(ctx, '$469,970', chartX + chartW + 26, chartY + 46, 28, 800, FONT_DISPLAY);
+    // review fix #23 — the card moves 24px further right so the 36px end-dot
+    // halo can never kiss the card edge (38px clearance at full zoom).
+    glassCard(ctx, chartX + chartW + 38, chartY + 6, 240, 62, { r: 10, goldEdge: true, shadow: false, fill: 'rgba(12,16,30,0.85)', sheen: false });
+    goldFillText(ctx, '$469,970', chartX + chartW + 50, chartY + 46, 28, 800, FONT_DISPLAY);
     setFont(ctx, 28, 600, FONT_UI);
     ctx.fillStyle = PALETTE.inkFaint;
-    ctx.fillText('low turnover', chartX + chartW + 28, chartY - 6 + 8);
+    ctx.fillText('low turnover', chartX + chartW + 52, chartY - 6 + 8);
     ctx.restore();
   }
   // the gap verdict
@@ -414,7 +462,7 @@ export function growthCurvesScene(g: SceneCtx): void {
   dataSceneFigure(g, 1.8, {
     seed: 21,
     focal: (si) => si >= 3
-      ? { x: chartX + chartW + 250, y: chartY + 250 }
+      ? { x: chartX + chartW + 250, y: chartY + 40 }
       : { x: chartX + chartW * Math.min(1, t / 2600), y: chartY + 150 },
   });
 }
@@ -446,20 +494,23 @@ export function characterMatrixScene(g: SceneCtx): void {
     const stripped = hotIdx >= 0 && !hot;
     ctx.save();
     ctx.globalAlpha = ent;
-    const y = 300 + i * 88, x = W * 0.10, w = W * 0.80;
+    // U6 (review #61) — the figure owns the left margin; the matrix shifts
+    // right. review fix #24 — the recede state rises 0.55 → 0.72 so three of
+    // four row labels stay readable while the hot row carries the detail.
+    const y = 300 + i * 88, x = W * 0.30, w = W * 0.60;
     glassCard(ctx, x, y, w, 72, {
       r: 12,
       shadow: false,
-      alpha: stripped ? 0.55 : 1,
+      alpha: stripped ? 0.72 : 1,
       fill: hot ? rgba(PALETTE.gold, 0.07 + 0.05 * fresh) : 'rgba(255,255,255,0.045)',
       border: hot ? rgba(PALETTE.gold, 0.35 + 0.35 * fresh) : undefined,
     });
     setFont(ctx, 29, 700, FONT_UI);
     ctx.fillStyle = hot ? PALETTE.ink : PALETTE.inkSoft;
-    ctx.globalAlpha = ent * (stripped ? 0.55 : 1);
+    ctx.globalAlpha = ent * (stripped ? 0.72 : 1);
     ctx.fillText(r.label, x + 36, y + 45);
     if (!stripped) {
-      chip(ctx, r.tag, x + 430, y + 18, { size: 28, gold: hot, dot: r.tone === 'down' ? PALETTE.down : PALETTE.up });
+      chip(ctx, r.tag, x + 360, y + 18, { size: 28, gold: hot, dot: r.tone === 'down' ? PALETTE.down : PALETTE.up });
       setFont(ctx, 28, 500, FONT_UI);
       // AUDIT T-07 — the right notes are narration-critical; inkFaint
       // (#5D6C85) disappeared on phones, inkMuted (#8494AE) holds the floor
@@ -471,17 +522,25 @@ export function characterMatrixScene(g: SceneCtx): void {
     ctx.restore();
   });
   // U3.3 — the eye lands on the row being narrated
-  if (hotIdx >= 0) focusPing(ctx, W * 0.16, 300 + hotIdx * 88 + 36, g.sentenceT, 76);
-  // the blunt BlackRock verdict — enters once four sentences have played
+  if (hotIdx >= 0) focusPing(ctx, W * 0.30 + 70, 300 + hotIdx * 88 + 8, g.sentenceT, 76);
+  // U6 — the Principal presents the matrix; the hand points at the HOT row
+  dataSceneFigure(g, 1.8, {
+    seed: 24,
+    mood: 'neutral',
+    mode: 'point',
+    focal: (si) => ({ x: W * 0.30 + 120, y: 300 + (((si % 4) + 4) % 4) * 88 + 36 }),
+  });
+  // the blunt BlackRock verdict — enters once three sentences have played
+  // (review fix #24b — was 3.5: the verdict now lands a sentence earlier)
   // (L-02 — card raised: bottom 744, clear of the caption pill top ≈796)
-  const va = g.sentenceIdx != null ? clamp01((g.sentenceIdx - 3.5) / 0.9) : clamp01((t - 4200) / 600);
+  const va = g.sentenceIdx != null ? clamp01((g.sentenceIdx - 2.5) / 0.9) : clamp01((t - 4200) / 600);
   if (va > 0) {
     ctx.save();
     ctx.globalAlpha = va;
-    glassCard(ctx, W * 0.10, 640, W * 0.80, 104, { r: 14, goldEdge: true });
+    glassCard(ctx, W * 0.30, 640, W * 0.60, 104, { r: 14, goldEdge: true });
     setFont(ctx, 29, 600, FONT_DISPLAY);
     ctx.fillStyle = PALETTE.ink;
-    ctx.fillText('“Taxes eat a far bigger share of a bond’s return than a stock’s.”', W * 0.10 + 40, 702);
+    ctx.fillText('“Taxes eat a far bigger share of a bond’s return than a stock’s.”', W * 0.30 + 40, 702);
     ctx.restore();
   }
 }
@@ -596,18 +655,23 @@ export function signatureCurveScene(g: SceneCtx): void {
   }
   const holdP = clamp01((t - (s.hold ?? 4200)) / 1200);
   if (holdP > 0) {
-    // GATE FIX — the hold note centred at x=1856 spilled to x=2034; re-centred
-    // under the pulled-in badge
-    const bx = chartX + chartW - 260;
+    // review fix #25 — the hold note moves to the upper-left margin (x 120,
+    // y 330): the old position sat over the chart's gap-fill region, and the
+    // note read as text over the data it describes. The margin zone is clear
+    // (title ends ~230, the figure's head starts ~436) and fills the void.
     ctx.save();
     ctx.globalAlpha = holdP * 0.9;
     setFont(ctx, 30, 600, FONT_DISPLAY);
     ctx.fillStyle = PALETTE.inkSoft;
-    ctx.textAlign = 'center';
-    wrapText(ctx, 'It isn’t a scare number. It’s arithmetic.', 340, 30, 600, FONT_DISPLAY).forEach((ln, i) => {
-      ctx.fillText(ln, bx + 165, 560 + i * 40);
+    wrapText(ctx, 'It isn’t a scare number. It’s arithmetic.', 400, 30, 600, FONT_DISPLAY).forEach((ln, i) => {
+      ctx.fillText(ln, 120, 336 + i * 40);
     });
-    ctx.textAlign = 'left';
+    ctx.strokeStyle = rgba(PALETTE.gold, 0.5);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(120, 312);
+    ctx.lineTo(120 + 150, 312);
+    ctx.stroke();
     ctx.restore();
   }
   // S-05 — the Principal walks to the signature curve and POINTS at the
@@ -633,14 +697,19 @@ export function benchmarkBarScene(g: SceneCtx): void {
   const siBB = g.sentenceIdx ?? -1;
   const hotZone = siBB < 0 ? 0 : siBB <= 2 ? 0 : 1;
   const fresh = g.sentenceT != null ? clamp01(1 - g.sentenceT / 900) : 0;
-  const x = W * 0.10, w = W * 0.62;
+  // review fix #53 — the emptiest long hold in the film gets a real frame:
+  // the bar zone widens (0.56W right of the figure margin), the row grows to
+  // 150px with a 44px value, and the verdict moves BELOW the bar with its own
+  // gold-edged card — no more one-stub-bar-in-a-void composition, and no
+  // 1,986px overflow from the old beside-the-track verdict.
+  const x = W * 0.30, w = W * 0.56;
   // U1.4: maxV = 0.5 so the honest 0.3% stub fills ~60% of the track — the
   // bar reads as a measured floor, and the value rides the dark cap zone.
   ctx.save();
-  ctx.globalAlpha = hotZone === 1 ? 0.55 : 1;
+  ctx.globalAlpha = hotZone === 1 ? 0.62 : 1;
   barRow(ctx, {
-    x, y: 370, w, h: 130, label: 'Plain index ETF, held for decades', value: 0.3, maxV: 0.5,
-    p: clamp01((t - 300) / 900), t, landT: 1250, tone: 'gold', valueText: '≈ 0.3%/yr',
+    x, y: 360, w, h: 150, label: 'Plain index ETF, held for decades', value: 0.3, maxV: 0.5,
+    p: clamp01((t - 300) / 900), t, landT: 1250, tone: 'gold', valueText: '≈ 0.3%/yr', valueSize: 44,
     sub: 'roughly the tax on its dividends',
   });
   ctx.restore();
@@ -651,9 +720,9 @@ export function benchmarkBarScene(g: SceneCtx): void {
   if (compA > 0) {
     ctx.save();
     ctx.globalAlpha = compA * (hotZone === 1 ? 1 : 0.85);
-    setFont(ctx, 36, 600, FONT_DISPLAY);
+    setFont(ctx, 44, 600, FONT_DISPLAY);
     ctx.fillStyle = hotZone === 1 ? PALETTE.goldBright : PALETTE.inkMuted;
-    ctx.fillText('Most pitches can’t.', x + w + 50, 460);
+    ctx.fillText('Most pitches can’t.', x + 8, 610);
     ctx.restore();
     // R-02 — the verdict is the hot zone from sentence 3: fresh gold edge
     if (hotZone === 1) {
@@ -661,15 +730,15 @@ export function benchmarkBarScene(g: SceneCtx): void {
       ctx.globalAlpha = 0.22 + 0.5 * fresh;
       ctx.strokeStyle = PALETTE.goldBright;
       ctx.lineWidth = 2.2;
-      roundRect(ctx, x + w + 26, 414, 400, 74, 14);
+      roundRect(ctx, x - 16, 566, 420, 74, 14);
       ctx.stroke();
       ctx.restore();
-      focusPing(ctx, x + w + 160, 460, g.sentenceT, 96);
+      focusPing(ctx, x + 160, 596, g.sentenceT, 96);
     }
   }
 
-  // FIX G1 — bottom device: the beat's takeaway anchors the dead bottom band (baseline 740, inside CAPTION_SAFE_TOP 786)
-  takeaway(ctx, W * 0.10, 740, W * 0.80, 'The floor is after-tax: beat it before you buy complexity.', clamp01((t - 2400) / 600));
+  // FIX G1 — bottom device: the beat's takeaway anchors the dead bottom band (baseline 742, inside CAPTION_SAFE_TOP 786)
+  takeaway(ctx, W * 0.30, 742, W * 0.60, 'The floor is after-tax: beat it before you buy complexity.', clamp01((t - 2400) / 600), 30);
 }
 
 export { spinToken, hash01, fmtComma, hexLerp, floatY };

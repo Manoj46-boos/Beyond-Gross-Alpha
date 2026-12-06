@@ -81,6 +81,18 @@ const TONE_HEX: Record<string, string> = {
   gold: PALETTE.goldBright, platinum: PALETTE.ink, up: PALETTE.up, down: PALETTE.down, steel: PALETTE.steel, violet: PALETTE.violet,
 };
 
+// U5 (review fixes #11/#16) — one luminance rule for value numerals: a numeral
+// may only sit ON a fill whose relative luminance is ≤ 140 (white text stays
+// legible); bright fills (gold, bright green) always get their value OUTSIDE
+// the fill tip in ink, never clamped onto themselves.
+function relLum(hex: string): number {
+  const h = hex.replace('#', '');
+  const r = parseInt(h.slice(0, 2), 16);
+  const g = parseInt(h.slice(2, 4), 16);
+  const b = parseInt(h.slice(4, 6), 16);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
 export function lineChart(ctx: CanvasRenderingContext2D, o: LineChartOpts): void {
   const { x, y, w, h, p, t } = o;
   const gridLines = o.gridLines ?? 4;
@@ -267,24 +279,21 @@ export function barRow(ctx: CanvasRenderingContext2D, o: BarRowOpts): number {
     ctx.fillStyle = rgba('#FFF3D6', 0.9);
     ctx.fill();
   }
-  // value numeral (U1.2): when value/maxV > 0.7 the value prints WHITE inside
-  // the fill, right-aligned 16px from the bar tip over the dark cap zone (a
-  // short depth-shade keeps the white legible on bright fills); otherwise it
-  // sits just past the moving tip. The sub-label ALWAYS sits below the track,
-  // outside it.
+  // value numeral (U1.2 → U5 luminance rule): when the value zone at the
+  // track's right end is covered by the fill (frac > 0.7) the tone's luminance
+  // decides — bright fills (gold, up) print the value OUTSIDE THE FILL TIP in
+  // ink (never clamped back onto themselves — the old clamp put ink-on-gold);
+  // dark fills keep white-inside over the strengthened cap zone. Sub-0.15
+  // fills use the fixed value column (D4).
   const vText = o.valueText ?? `${Math.round(value * 100) / 100}`;
   setFont(ctx, o.valueSize ?? 38, 800, FONT_DISPLAY);
   const vw = ctx.measureText(vText).width;
   const frac = (value / maxV) * grow;
-  // FIX F2 (frame audit) — white-on-gold fails at phone size: for the bright
-  // gold tone the value ALWAYS prints outside the fill in ink (the
-  // long-fill clamp keeps it inside the track); the dark fills (platinum,
-  // up/down/steel) keep the white-inside rule, with the cap zone strengthened
-  // 0.5→0.75 so the white value stays legible on the platinum gradient.
-  if (fw > 4 && frac > 0.7 && tone === 'gold') {
+  const valueZoneCovered = fw > 4 && frac > 0.7;
+  if (valueZoneCovered && relLum(col) > 140) {
     ctx.fillStyle = PALETTE.ink;
-    ctx.fillText(vText, Math.min(bx + fw + 16, bx + bw - vw - 8), y + h * 0.5 + 12);
-  } else if (fw > 4 && frac > 0.7 && vw + 34 < fw) {
+    ctx.fillText(vText, Math.min(bx + fw + 16, x + w + 150 - vw), y + h * 0.5 + 12);
+  } else if (valueZoneCovered && vw + 34 < fw) {
     // dark cap zone under the value
     const capW = Math.min(fw * 0.5, vw + 52);
     const cg = ctx.createLinearGradient(bx + fw - capW, 0, bx + fw, 0);
@@ -367,7 +376,10 @@ export function column(ctx: CanvasRenderingContext2D, o: ColOpts): void {
     ctx.fillStyle = '#FFF3D6';
     ctx.fill();
     if (o.valueText) {
-      goldFillText(ctx, o.valueText, o.cx, y - 28, 40, 800);
+      // U5 (review fix #17) — CENTERED over the column, 4px clear of the cap:
+      // the old call used goldFillText's default 'left' align at cx, so the
+      // label started at the column's centreline and ran off its right edge.
+      goldFillText(ctx, o.valueText, o.cx, y - 32, 40, 800, FONT_DISPLAY, 'center');
     }
     if (o.landT != null && o.t != null) {
       impactRing(ctx, o.cx, y, o.t, o.landT, 120, 0.8, col);
@@ -418,7 +430,10 @@ export function waterfall(
     roundRect(ctx, cx - bw / 2 - 2, yTop - 2.5, bw + 4, 4, 2);
     ctx.fillStyle = '#FFF3D6';
     ctx.fill();
-    if (s.valueText) goldFillText(ctx, s.valueText, cx, yTop - 30, 34, 800);
+    if (s.valueText) {
+      // U5 (review fix #17) — centered over the step column, clear of the cap
+      goldFillText(ctx, s.valueText, cx, yTop - 32, 34, 800, FONT_DISPLAY, 'center');
+    }
     setFont(ctx, 28, 600, FONT_UI);
     // AUDIT T-07 — the wrapped step labels are narration-critical: inkMuted
     // keeps them readable on a phone at 60% brightness
@@ -546,7 +561,9 @@ export function statCard(ctx: CanvasRenderingContext2D, o: StatCardOpts): void {
   const ix = o.x + 56, iy = o.y + 66;
   // label — through the existing fitText() with maxW matched to the new inset
   // (U1.3): type shrinks to fit, so the plate label can never run past the edge
-  fitText(ctx, o.label.toUpperCase(), ix, iy, o.w - 104, 24, 700, FONT_UI, PALETTE.inkFaint, 18, '4px');
+  // (review fix #21 — the shrink floor rises 18 → 22 and the start size 24 → 26:
+  // plate labels are narration-critical text and must hold the phone floor)
+  fitText(ctx, o.label.toUpperCase(), ix, iy, o.w - 104, 26, 700, FONT_UI, PALETTE.inkFaint, 22, '4px');
   const countP = clamp01((o.p - 0.18) / 0.5);
   const bigSize = o.bigSize ?? 120;
   // count-up for numeric-looking values

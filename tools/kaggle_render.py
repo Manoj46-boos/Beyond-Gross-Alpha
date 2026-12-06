@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""U12 — Kaggle orchestrator: TTS → parallel frame chunks → offline mix →
+ffmpeg mux → Hugging Face upload. Free tools only; no browser anywhere.
+
+Usage (Kaggle notebook):
+    !pip install edge-tts huggingface_hub
+    !python tools/kaggle_render.py --hf-repo <user>/<dataset-repo> --workers 4
+"""
+import argparse, glob, math, os, subprocess, sys
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+def sh(cmd, **kw):
+    print('+', ' '.join(cmd))
+    subprocess.check_call(cmd, **kw)
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--fps', type=int, default=30)
+    ap.add_argument('--scale', type=int, default=1080, choices=[720, 1080])
+    ap.add_argument('--workers', type=int, default=4)
+    ap.add_argument('--hf-repo', default='')
+    ap.add_argument('--hf-token', default=os.environ.get('HF_TOKEN', ''))
+    ap.add_argument('--skip-tts', action='store_true')
+    args = ap.parse_args()
+
+    os.chdir(REPO)
+
+    # 1) TTS + manifest (real durations; skipped in QA mode)
+    if not args.skip_tts:
+        if not glob.glob('tts/*.mp3'):
+            sh(['python', 'tools/tts-manifest.py'])
+        else:
+            sh(['python', 'tools/tts-manifest.py'])  # idempotent — cached
+
+    # 2) total frames: compile once, ask the timeline
+    manifest = 'manifest.json' if os.path.exists('manifest.json') else ''
+    total = int(subprocess.check_output([
+        'node', '-e',
+        f"const {{buildTimeline}}=require('./.qa-build/timeline.js');"
+        f"const m={JSON.stringify(manifest)};"
+        "let man={lines:{}};"
+        "if(m){man=JSON.parse(require('fs').readFileSync(m,'utf8'));}"
+        "else{const {SCRIPT}=require('./.qa-build/script-data.js');const {splitSentences}=require('./.qa-build/easing.js');"
+        "const est=(t)=>{const ws=t.split(/\\s+/);let x=0;return ws.map((w)=>{const d=Math.min(680,170+w.replace(/[^A-Za-z0-9$%.,-]/g,'').length*55);const it={t:x,d,w};x+=d+15;return it;});};"
+        "SCRIPT.forEach((c,ci)=>c.beats.forEach((b,bi)=>{if(!b.vo.trim())return;splitSentences(b.vo).forEach((s,si)=>{const ws=est(s);man.lines[`${ci}-${bi}-${si}`]={key:'qa',durationMs:ws.length?ws[ws.length-1].t+ws[ws.length-1].d:800,words:ws};});}));}"
+        f"console.log(buildTimeline(man,{args.fps}).totalFrames);"
+    ]).decode().strip())
+    print(f'total frames: {total}')
+
+    # 3) parallel chunks (Kaggle: 4 vCPU → 4 workers; each writes its own dir)
+    per = math.ceil(total / args.workers)
+    procs = []
+    for w in range(args.workers):
+        lo, hi = w * per, min(total - 1, (w + 1) * per - 1)
+        if lo > hi:
+            continue
+        procs.append(subprocess.Popen([
+            'node', 'tools/render-headless.mjs',
+            '--from', str(lo), '--to', str(hi), '--fps', str(args.fps),
+            '--scale', str(args.scale), '--manifest', manifest or 'none',
+            '--out', f'chunks/c{w}',
+        ]))
+    codes = [p.wait() for p in procs]
+    if any(c != 0 for c in codes):
+        sys.exit('a render chunk failed')
+
+    # 4) offline mix (score + VO, ducked) — mix.wav
+    sh(['node', 'tools/offline-mix.mjs', '--manifest', manifest or 'none',
+        '--vo', 'tts', '--fps', str(args.fps), '--out', 'mix.wav'])
+
+    # 5) mux — concat the ordered chunks and encode H.264 + AAC
+    frames = []
+    for w in range(args.workers):
+        frames.extend(sorted(glob.glob(f'chunks/c{w}/*.jpg')))
+    # frames are named f%06d globally unique — order by filename
+    frames = sorted(frames, key=lambda f: os.path.basename(f))
+    with open('concat.txt', 'w') as fh:
+        for f in frames:
+            fh.write(f"file '{os.path.abspath(f)}'\n")
+    sh(['ffmpeg', '-y', '-framerate', str(args.fps), '-f', 'concat', '-safe', '0',
+        '-i', 'concat.txt', '-i', 'mix.wav',
+        '-c:v', 'libx264', '-crf', '18', '-preset', 'slow', '-pix_fmt', 'yuv420p',
+        '-c:a', 'aac', '-b:a', '256k', '-shortest', 'beyond-gross-alpha-ep3.mp4'])
+
+    # 6) Hugging Face upload
+    if args.hf_repo:
+        from huggingface_hub import HfApi
+        api = HfApi(token=args.hf_token or None)
+        api.upload_file(path_or_fileobj='beyond-gross-alpha-ep3.mp4',
+                        path_in_repo='beyond-gross-alpha-ep3.mp4',
+                        repo_id=args.hf_repo, repo_type='dataset')
+        print(f'uploaded → https://huggingface.co/datasets/{args.hf_repo}')
+    else:
+        print('done: beyond-gross-alpha-ep3.mp4 (no --hf-repo given)')
+
+if __name__ == '__main__':
+    main()

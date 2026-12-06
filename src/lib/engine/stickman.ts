@@ -58,6 +58,13 @@ const U_ARM = 58, L_ARM = 54;
 const HEAD_R = 19.5;
 const SHOULDER_HW = 36, HIP_HW = 12;
 
+/** U1 (review fix #1) — ONE presentation-rod length shared by the IK solve
+ *  (companionArm tip solve) and the draw pass (drawStickman 'point' branch).
+ *  The old split (solve clamp 190/rigScale vs draw clamp 190/scale) made the
+ *  drawn tip overshoot the solved tip by ~46 local units, so the sight line
+ *  emerged from behind the baton. One constant = tip-true contact. */
+export const ROD_LEN_LOCAL = 120;
+
 // FIX C6 (frame audit) — three clearly separated values per garment group.
 // The old #43598A lit tone collapsed torso and legs into one navy value; the
 // raised lit tone + wider lit band restore a lit/mid/shadow read on camera.
@@ -298,12 +305,13 @@ function clothCrease(ctx: CanvasRenderingContext2D, x: number, y: number, axisDe
  *  drawn smaller, INSIDE the covered joint). */
 function jointCap(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, far: boolean): void {
   const g = ctx.createRadialGradient(x - r * 0.4, y - r * 0.4, r * 0.15, x, y, r);
-  // tones match the upper bone's gradient AT the joint (~55% toward dark), so
-  // the cap reads as the same cloth, not a pale disc
-  g.addColorStop(0, far ? hexLerp(SUIT.lit, SUIT.dark, 0.58) : hexLerp(SUIT.lit, SUIT.dark, 0.30));
-  g.addColorStop(1, far ? hexLerp(SUIT.dark, '#05080F', 0.25) : hexLerp(SUIT.lit, SUIT.dark, 0.66));
+  // review fix #8 — the old contrast (near 0.30→0.66, far 0.58→0.25 against
+  // #05080F) read as sewn elbow/knee PATCHES at host scale. The stops now sit
+  // closer to the bone gradient so the cap reads as cloth shading, not a disc.
+  g.addColorStop(0, far ? hexLerp(SUIT.lit, SUIT.dark, 0.50) : hexLerp(SUIT.lit, SUIT.dark, 0.22));
+  g.addColorStop(1, far ? hexLerp(SUIT.dark, '#05080F', 0.12) : hexLerp(SUIT.lit, SUIT.dark, 0.52));
   ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.arc(x, y, r * 0.92, 0, Math.PI * 2);
   ctx.fillStyle = g;
   ctx.fill();
 }
@@ -458,12 +466,18 @@ export function poseAt(
 ): Pose {
   const p = basePose();
   const h = sentenceHash(sentenceId);
+  // U3 (review fix #3b) — per-sentence gesture re-strike: the pick hash adds a
+  // parity salt on odd sentence indexes, so consecutive sentences alternate the
+  // pool pick more often and the anticipation() counter-move fires on real
+  // gesture CHANGES instead of rare hash collisions.
+  const tail = /(\d+)$/.exec(sentenceId);
+  const hg = sentenceHash(sentenceId + (tail && Number(tail[1]) % 2 === 1 ? '~alt' : ''));
   // AUDIT R-04 — script-level gesture beats the hash pick: when the playing
   // sentence carries a `gestures` entry naming a pool gesture, the body
   // MEANS the sentence instead of decorating it. Unknown names fall through
   // to the sentenceHash pick, so old behaviour is the default.
   const oi = gestureOverride ? GESTURES.findIndex((x) => x.name === gestureOverride) : -1;
-  const g = oi >= 0 ? GESTURES[oi] : GESTURES[Math.floor(h * GESTURES.length) % GESTURES.length];
+  const g = oi >= 0 ? GESTURES[oi] : GESTURES[Math.floor(hg * GESTURES.length) % GESTURES.length];
   const gPrev = prevSentenceId ? GESTURES[Math.floor(sentenceHash(prevSentenceId) * GESTURES.length) % GESTURES.length] : g;
 
   // gesture spring per channel (150ms behind sentence start handled by spring time)
@@ -505,15 +519,20 @@ export function poseAt(
   p.lid += Math.max(0, acc) * 0.18;
 
   // idle life
+  // U3 (review fix #3) — idle amplitudes raised into the perceptual band: the
+  // old ±1.6/2.4px root shift, ±0.6° torso and ±1.1° head were sub-perceptual
+  // at 1080p, so the stopped stance read as a talking slide. Breath (2400ms),
+  // slower weight (4600ms) and sway (5100/6200ms) channels are unchanged —
+  // only amplitude rises so stopped frames visibly differ every ~2s.
   const br = Math.sin(t / 2400);
-  p.torsoTilt += br * 0.6;
-  p.rootY = Math.sin(t / 2400 + 1.2) * 1.6 + Math.sin(t / 4600) * 2.4; // weight shift
-  p.lean += Math.sin(t / 6200) * 0.9;
-  p.headTilt += Math.sin(t / 5100 + 1.7) * 1.1;
-  p.rAU += Math.sin(t / 3100 + 0.5) * 1.6;
-  p.lAU -= Math.sin(t / 3400 + 1.9) * 1.6;
-  p.rAL += Math.sin(t / 2900) * 2;
-  p.lAL += Math.sin(t / 3300 + 2) * 2;
+  p.torsoTilt += br * 1.1;
+  p.rootY = Math.sin(t / 2400 + 1.2) * 3.4 + Math.sin(t / 4600) * 5.2; // weight shift
+  p.lean += Math.sin(t / 6200) * 1.4;
+  p.headTilt += Math.sin(t / 5100 + 1.7) * 2.0;
+  p.rAU += Math.sin(t / 3100 + 0.5) * 3.0;
+  p.lAU -= Math.sin(t / 3400 + 1.9) * 3.0;
+  p.rAL += Math.sin(t / 2900) * 3.4;
+  p.lAL += Math.sin(t / 3300 + 2) * 3.4;
   // shoulder counter-motion
   p.shoulderTilt -= p.lean * 0.5;
 
@@ -678,7 +697,10 @@ function drawFace(
     ctx.moveTo(-R * 0.97, R * 0.28);
     ctx.quadraticCurveTo(-R * 1.18, -R * 0.24, -R * 0.86, -R * 0.94);
     // crown — asymmetric quiff, peak left of the parting
-    ctx.quadraticCurveTo(-R * 0.58, -R * 1.26, -R * 0.16, -R * 1.21);
+    // review fix #7 — the old peak control (-0.58R, -1.26R) spiked into a point
+    // that read as a beret tip. The peak is lowered and widened into a rounded
+    // crest; the silhouette keeps its three notches and the nape mass.
+    ctx.quadraticCurveTo(-R * 0.62, -R * 1.19, -R * 0.16, -R * 1.18);
     ctx.quadraticCurveTo(R * 0.32, -R * 1.23, R * 0.60, -R * 1.06);   // notch 1
     ctx.quadraticCurveTo(R * 0.86, -R * 1.12, R * 1.00, -R * 0.84);   // notch 2
     ctx.quadraticCurveTo(R * 1.14, -R * 0.50, R * 1.00, -R * 0.28);   // notch 3 dip
@@ -740,6 +762,15 @@ function drawFace(
       ctx.quadraticCurveTo(R * cx, R * cy, R * x1, R * y1);
       ctx.stroke();
     }
+    // review fix #7 — a broad low-alpha crown band over the strand group: the
+    // interior gains a third value so the hair stops reading as a flat helmet
+    // shell at host scale ( Kurzgesagt-style two-light material read).
+    ctx.strokeStyle = rgba('#DDE4EF', 0.16);
+    ctx.lineWidth = sw(5.5);
+    ctx.beginPath();
+    ctx.moveTo(R * 0.42, R * -0.86);
+    ctx.quadraticCurveTo(R * 0.02, R * -1.04, R * -0.44, R * -0.78);
+    ctx.stroke();
     ctx.restore();
   }
   ctx.restore(); // hair transform
@@ -775,17 +806,24 @@ function drawFace(
   }
 
   // eyes — confident, subtle iris, glint
-  const gaze = look * 2.6;
+  // U2 (review fix #2) — the gaze gain rises 2.6 → 9 local units: the old gain
+  // produced a ~7px pupil shift on screen — sub-perceptual, so the figure read
+  // as staring at the camera while pointing at data. At 9 the shift is ~24px
+  // at host/data scales: a visible glance that LEADS the hand to the datum.
+  const gaze = look * 9;
   for (const s of [-1, 1]) {
     const ex = s * eyeX + gaze * 0.6;
-    const openH = R * 0.155 * (1 - lid * 0.92) * (1 + surprise * 0.5);
+    // review fix #6 — calm eyes at 'lo' detail: the old fixed 0.155R open height
+    // with a small iris read as a startled stare at data-scene scale. The 'lo'
+    // pass now draws the calmer 0.128R aperture with a slightly larger iris.
+    const openH = R * (lo ? 0.128 : 0.155) * (1 - lid * 0.92) * (1 + surprise * 0.5);
     ctx.beginPath();
     ctx.ellipse(ex, eyeY, R * 0.165, Math.max(0.6, openH), 0, 0, Math.PI * 2);
     ctx.fillStyle = '#F4F2EC';
     ctx.fill();
     if (lid < 0.85) {
       ctx.beginPath();
-      ctx.arc(ex + gaze, eyeY, R * 0.085 * (1 + surprise * 0.25), 0, Math.PI * 2);
+      ctx.arc(ex + gaze, eyeY, R * 0.085 * (lo ? 1.18 : 1) * (1 + surprise * 0.25), 0, Math.PI * 2);
       ctx.fillStyle = '#2E3B55';
       ctx.fill();
       ctx.beginPath();
@@ -1610,7 +1648,9 @@ export function drawStickman(
     // under-shadow so it carries weight — not a 2.1px needle the eye reads as
     // an artifact line.
     if (near && (p.hand ?? 'open') === 'point') {
-      const pLen = clamp(190 / scale, 70, 140);
+      // U1 — the drawn rod length EQUALS the IK-solve rod length (ROD_LEN_LOCAL),
+      // so the solved tip, the drawn tip and the sight-line origin agree.
+      const pLen = ROD_LEN_LOCAL;
       const rodAng = handAng + 3; // carriage droop
       const tipP = pt(wrist.x, wrist.y, rodAng, pLen);
       const buttP = pt(wrist.x, wrist.y, rodAng, -6);
@@ -1927,7 +1967,7 @@ function arcTarget(key: string, tx: number, ty: number): { x: number; y: number 
 export function companionArm(
   pose: Pose, px: number, groundY: number, rigScale: number,
   target: { x: number; y: number }, mode: 'point' | 'present' = 'point',
-  opts: { fullExtend?: boolean; tipLen?: number } = {}
+  opts: { fullExtend?: boolean; tipLen?: number; instance?: string } = {}
 ): void {
   const shx = px + Math.sin((pose.lean + pose.torsoTilt) * D2R) * TORSO * rigScale;
   const shy = groundY + (-(U_LEG + L_LEG) + pose.rootY - TORSO) * rigScale;
@@ -1936,7 +1976,9 @@ export function companionArm(
   // FIX M4 — gesture arcs: the IK target interpolates along a quadratic
   // control point (mid-target offset outward-down ≈ 40-60px on screen) so
   // wrists travel on curves, never the straight chord between angle targets.
-  const at = arcTarget(`R_${Math.round(px)}_${Math.round(groundY)}_${rigScale.toFixed(2)}`, dx, dy);
+  // review fix #64 — the arc key carries an optional instance id so two rig
+  // instances sharing an anchor can never share arc state (latent-safe).
+  const at = arcTarget(`R_${Math.round(px)}_${Math.round(groundY)}_${rigScale.toFixed(2)}_${opts.instance ?? ''}`, dx, dy);
   // FIX D1 — solve the wrist target so the ROD TIP lands on the datum
   let tx = at.x, ty = at.y;
   const tipLen = opts.tipLen ?? 0;
@@ -1961,8 +2003,12 @@ export function companionArm(
   pose.rAL = ik.aL;
   pose.hand = mode === 'point' ? 'point' : 'open';
   // the eyes and head lead the hand to the prop
+  // U2 (review fix #2b) — the head YAWS toward the datum (±6°, scaled by the
+  // horizontal offset): with the 9-unit gaze gain this makes look-then-reach
+  // actually visible at scene scales instead of a 7px pupil nudge.
   pose.look = clamp((target.x - px) / 420, -1, 1);
   pose.headTilt += clamp((target.y - shy * rigScale) / 900, -2, 2);
+  pose.headTilt += clamp((target.x - px) / 60, -6, 6);
 }
 
 /** U3.1 — the weigh contract: the FAR arm joins the scene. Mirrored 2-bone IK
@@ -1970,13 +2016,13 @@ export function companionArm(
 export function companionArmL(
   pose: Pose, px: number, groundY: number, rigScale: number,
   target: { x: number; y: number }, mode: 'point' | 'present' = 'present',
-  opts: { fullExtend?: boolean } = {}
+  opts: { fullExtend?: boolean; instance?: string } = {}
 ): void {
   const shx = px + Math.sin((pose.lean + pose.torsoTilt) * D2R) * TORSO * rigScale;
   const shy = groundY + (-(U_LEG + L_LEG) + pose.rootY - TORSO) * rigScale;
   const dx = (target.x - shx) / rigScale;
   const dy = (target.y - shy) / rigScale;
-  const at = arcTarget(`L_${Math.round(px)}_${Math.round(groundY)}_${rigScale.toFixed(2)}`, -dx, dy);
+  const at = arcTarget(`L_${Math.round(px)}_${Math.round(groundY)}_${rigScale.toFixed(2)}_${opts.instance ?? ''}`, -dx, dy);
   const ik = armIk(0, 0, at.x, at.y, U_ARM, L_ARM, 1, opts);
   pose.lAU = -ik.aU;
   pose.lAL = -ik.aL;
