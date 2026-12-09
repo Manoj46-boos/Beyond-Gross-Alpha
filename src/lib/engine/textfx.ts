@@ -447,6 +447,19 @@ export function statementAnchor(
     ctx.fillText(num, W - m - 24, H * 0.58);
     ctx.textAlign = 'left';
     ctx.restore();
+    // S17 fix (review report) — the bare "07" ghost read as an EPISODE number.
+    // A small gold "PART 07" kicker sits above the numeral (the chapter-card
+    // convention), so the marker identifies itself as a chapter.
+    ctx.save();
+    ctx.globalAlpha = a * Math.min(1, ghostA * 1.8);
+    setFont(ctx, 22, 800, FONT_UI);
+    try { (ctx as any).letterSpacing = '6px'; } catch { /* noop */ }
+    ctx.fillStyle = rgba(PALETTE.gold, 0.75);
+    ctx.textAlign = 'right';
+    ctx.fillText(`PART ${num}`, W - m - 24, H * 0.24);
+    try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
+    ctx.textAlign = 'left';
+    ctx.restore();
   }
   // the single gold object — a breathing diamond above the text zone, now
   // carrying a soft halo so it reads as lit, not stamped (L-04)

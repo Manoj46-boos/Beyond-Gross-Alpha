@@ -320,13 +320,29 @@ export function barRow(ctx: CanvasRenderingContext2D, o: BarRowOpts): number {
     ctx.textAlign = 'right';
     ctx.fillText(vText, bx + bw - 14, y + h * 0.5 + 12);
     ctx.textAlign = 'left';
+  } else if (bx + fw + 16 + vw > bx + bw - 8) {
+    // A10 fix (review report) — mid-length fills whose value would butt
+    // against the track end (the "57%" half-inside-the-fill jam): the value
+    // right-aligns in the D4 fixed column instead of hugging the tip.
+    const colW = Math.min(vw + 44, bw);
+    const cg = ctx.createLinearGradient(bx + bw - colW, 0, bx + bw, 0);
+    cg.addColorStop(0, 'rgba(10,14,26,0)');
+    cg.addColorStop(1, 'rgba(10,14,26,0.55)');
+    roundRect(ctx, bx + bw - colW, y + h * 0.18, colW, h * 0.64, 8);
+    ctx.fillStyle = cg;
+    ctx.fill();
+    ctx.fillStyle = 'rgba(246,241,230,0.96)';
+    ctx.textAlign = 'right';
+    ctx.fillText(vText, bx + bw - 14, y + h * 0.5 + 12);
+    ctx.textAlign = 'left';
   } else {
     ctx.fillStyle = PALETTE.ink;
     ctx.fillText(vText, Math.min(bx + fw + 16, bx + bw - vw - 8), y + h * 0.5 + 12);
   }
   if (o.sub) {
     setFont(ctx, 28, 600, FONT_UI);
-    ctx.fillStyle = PALETTE.inkFaint;
+    // A10/T-07 — narration-critical sub labels hold the inkMuted floor
+    ctx.fillStyle = PALETTE.inkMuted;
     ctx.fillText(o.sub, bx, y + h + 26);
   }
   if (o.tag) {
@@ -559,13 +575,28 @@ export function statCard(ctx: CanvasRenderingContext2D, o: StatCardOpts): void {
   // S-06 — the value no longer crowds the left border (padding 44 → 56) and
   // the label's shrink floor rises 13 → 18 so it stays legible on phones
   const ix = o.x + 56, iy = o.y + 66;
-  // label — through the existing fitText() with maxW matched to the new inset
-  // (U1.3): type shrinks to fit, so the plate label can never run past the edge
-  // (review fix #21 — the shrink floor rises 18 → 22 and the start size 24 → 26:
-  // plate labels are narration-critical text and must hold the phone floor)
-  fitText(ctx, o.label.toUpperCase(), ix, iy, o.w - 104, 26, 700, FONT_UI, PALETTE.inkFaint, 22, '4px');
+  // label — UP-6 (review report): the label wraps at the 30px phone floor
+  // (max 2 lines; 26px fallback when the card is short) instead of
+  // single-line fitText shrinking to the old 22px floor. The value's baseline
+  // shifts down by the extra line so label and numeral can never share a band.
+  const labelUp = o.label.toUpperCase();
+  let labLines = wrapText(ctx, labelUp, o.w - 104, 30, 700, FONT_UI);
+  let labSize = 30;
+  if (labLines.length > 2) {
+    labSize = 26;
+    labLines = wrapText(ctx, labelUp, o.w - 104, 26, 700, FONT_UI).slice(0, 2);
+  }
+  labLines.forEach((ln, li) => {
+    setFont(ctx, labSize, 700, FONT_UI);
+    ctx.fillStyle = PALETTE.inkFaint;
+    try { (ctx as any).letterSpacing = '4px'; } catch { /* noop */ }
+    ctx.fillText(ln, ix, iy + li * (labSize + 8));
+    try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
+  });
+  const labDrop = (labLines.length - 1) * (labSize + 8);
   const countP = clamp01((o.p - 0.18) / 0.5);
   const bigSize = o.bigSize ?? 120;
+  const bigBase = iy + labDrop + bigSize * 0.86;
   // count-up for numeric-looking values
   const m = o.big.match(/^[$€]?([\d,]+(?:\.\d+)?)\s*([%MBK]?)$/);
   if (m && countP < 1) {
@@ -573,15 +604,15 @@ export function statCard(ctx: CanvasRenderingContext2D, o: StatCardOpts): void {
     const dec = (m[1].split('.')[1] || '').length;
     const cur = target * countP;
     const shown = `${m[0][0] === '$' ? '$' : ''}${cur.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec })}${m[2]}`;
-    goldFillText(ctx, shown, ix, iy + bigSize * 0.86, bigSize, 800);
+    goldFillText(ctx, shown, ix, bigBase, bigSize, 800);
   } else {
-    goldFillText(ctx, o.big, ix, iy + bigSize * 0.86, bigSize, 800);
+    goldFillText(ctx, o.big, ix, bigBase, bigSize, 800);
   }
   if (o.sub) {
     setFont(ctx, 28, 600, FONT_UI);
     ctx.fillStyle = PALETTE.inkSoft;
     wrapText(ctx, o.sub, o.w - 104, 26, 600, FONT_UI).forEach((ln, i) => {
-      ctx.fillText(ln, ix, iy + bigSize * 1.12 + 14 + i * 34);
+      ctx.fillText(ln, ix, bigBase + bigSize * 0.26 + 14 + i * 34);
     });
   }
   if (o.tag) chip(ctx, o.tag, ix, o.y + o.h - 58, { size: 28, gold: o.tone === 'gold' });

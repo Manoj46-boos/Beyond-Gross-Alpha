@@ -199,9 +199,19 @@ export function drawFrame(
   // single composition.
   let camEff = cam;
   let cutPunch = 1;
+  let revealPunch = 1;
   if (group && beat && gdur > 12000) {
     const sceneType = beat.beat.scene.type;
     const live = ['host', 'coldOpen', 'titleCard', 'chapterCard', 'endScreen', 'quietBeat'].includes(sceneType);
+    // UP-4.7 (review report) — the reveal punch: in 12s+ data scenes every
+    // sentence boundary fires a felt 2% micro-zoom (160ms) — motion change
+    // every 3-5s is what defends the 55%-in-60s retention window.
+    if (!live) {
+      for (const sen of beat.sentences) {
+        const bl = sen.startMs - group.startMs;
+        if (bl > 0) revealPunch = Math.max(revealPunch, scalePunch(gt - bl, 160, 0.02));
+      }
+    }
     if (!live) {
       const k = Math.floor(gt / 8000);
       if (k % 2 === 1) {
@@ -242,7 +252,7 @@ export function drawFrame(
   }
   const punchAge = group ? t - group.startMs : 9999;
   // FIX M3 — the beat-entrance punch raised to 3.6% (was 2.2%), same hold
-  const punch = scalePunch(punchAge, 240, 0.036) * cutPunch;
+  const punch = scalePunch(punchAge, 240, 0.036) * cutPunch * revealPunch;
   setCamState(camEff.dx, camEff.dy, camEff.scale * punch);
   ctx.translate(W / 2 + camEff.dx, H / 2 + camEff.dy);
   ctx.scale(camEff.scale * punch, camEff.scale * punch);
@@ -326,7 +336,19 @@ export function drawFrame(
 
     const drawer = SCENES[type];
     if (drawer) {
-      try { drawer(g); } catch (e) { console.error('scene error', type, e); }
+      try { drawer(g); } catch (e) {
+        console.error('scene error', type, e);
+        // A8 fix (review report) — a swallowed scene error used to ship as a
+        // bare room for the whole beat. In headless/QA builds the marker is
+        // VISIBLE, so the QA contact sheet can never pass a broken scene.
+        if (typeof window === 'undefined') {
+          ctx.save();
+          ctx.fillStyle = '#E5484D';
+          ctx.font = '700 26px Manrope, Arial, sans-serif';
+          ctx.fillText(`SCENE ERROR: ${type}`, 60, 60);
+          ctx.restore();
+        }
+      }
     } else {
       hostScene(g);
     }

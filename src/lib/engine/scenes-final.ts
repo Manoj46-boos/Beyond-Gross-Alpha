@@ -137,6 +137,36 @@ export function hierarchyScene(g: SceneCtx): void {
       chip(ctx, tr.verdict, lx + w - 320, ly + h / 2 - 26, { size: 28, gold: tr.tone === 'gold' });
       ctx.restore();
     });
+  } else {
+    // S44 fix (review report) — the benchmark phase kept the frame to the
+    // footer while the tier CARDS vanished (the "screenshot this" save asset
+    // dissolved at exactly the moment the narration says "hold that
+    // thought"). The tiers stay on screen at the 0.72 recede floor behind the
+    // footer, so the save asset is complete for the whole 8s hold.
+    TIERS.forEach((tr, i) => {
+      ctx.save();
+      ctx.globalAlpha = 0.72;
+      const x = W * 0.10, y = 292 + i * 156, w = W * 0.80, h = 138;
+      const lx = -w / 2, ly = -h / 2;
+      glassCard(ctx, lx, ly, w, h, {
+        r: 16,
+        alpha: 0.72,
+        goldEdge: tr.tone === 'gold',
+        border: tr.tone === 'up' ? rgba(PALETTE.up, 0.4) : tr.tone === 'platinum' ? rgba(PALETTE.steel, 0.35) : undefined,
+      });
+      diamond(ctx, lx + 56, ly + h / 2, 15, tr.tone === 'gold' ? PALETTE.goldBright : tr.tone === 'up' ? PALETTE.up : PALETTE.steel);
+      setFont(ctx, 28, 800, FONT_UI);
+      ctx.fillStyle = PALETTE.inkFaint;
+      ctx.fillText(tr.tier, lx + 92, ly + 44);
+      setFont(ctx, 36, 700, FONT_DISPLAY);
+      ctx.fillStyle = PALETTE.ink;
+      ctx.fillText(tr.title, lx + 92, ly + 88);
+      setFont(ctx, 28, 500, FONT_UI);
+      ctx.fillStyle = PALETTE.inkFaint;
+      ctx.fillText(tr.sub, lx + 92, ly + 120);
+      chip(ctx, tr.verdict, lx + w - 320, ly + h / 2 - 26, { size: 28, gold: tr.tone === 'gold' });
+      ctx.restore();
+    });
   }
   // FIX F2 — the footer no longer shares the title band. The title's RIGHT
   // edge is measured at runtime; the footer becomes a corner block whose left
@@ -199,8 +229,12 @@ export function fiveQuestionsScene(g: SceneCtx): void {
     // FIX F1 (frame audit) — recede floor 0.45→0.55: text-bearing cards never
     // drop below the 0.55 legibility floor on the navy room.
     ctx.globalAlpha = ent * (asked && !hot && qIdx >= 0 ? 0.55 : 1);
-    // S-05 — question cards shift right of the figure margin (461..1727)
-    const x = W * 0.24, y = 320 + i * 110, w = W * 0.66, h = 92;
+    // S-05 — question cards sit right of the figure margin.
+    // UP-6 (review report) — question text 24→28px; the card grows 92→96 and
+    // the stack re-pitches to 96 starting at y=296 so FIVE cards still end at
+    // 776 — ABOVE the caption guard (786): 104px cards would have pushed Q5
+    // to 868, behind the caption pill (K-02 law). Documented deviation.
+    const x = W * 0.24, y = 296 + i * 96, w = W * 0.66, h = 96;
     glassCard(ctx, x, y, w, h, {
       r: 14,
       shadow: false,
@@ -215,20 +249,22 @@ export function fiveQuestionsScene(g: SceneCtx): void {
     // inkFaint vanished on phones, inkMuted holds the contrast floor
     ctx.fillStyle = hot ? PALETTE.goldBright : PALETTE.inkMuted;
     ctx.fillText(String(i + 1), x + 88, y + h / 2 + 10);
-    // review fix #55 — the questions WRAP to two lines instead of truncating:
-    // the old slice-to-ellipsis cut Q4/Q5 mid-sentence on the film's most
-    // pinned save asset. 24px through wrapText, vertically centred.
-    setFont(ctx, 24, 600, FONT_UI);
+    // review fix #55 + UP-6 — the questions WRAP to two lines instead of
+    // truncating; 28px through wrapText, vertically centred.
+    setFont(ctx, 28, 600, FONT_UI);
     ctx.fillStyle = hot ? PALETTE.ink : PALETTE.inkSoft;
-    const qlines = wrapText(ctx, q, w - 260, 24, 600, FONT_UI);
+    const qlines = wrapText(ctx, q, w - 260, 28, 600, FONT_UI);
     qlines.forEach((ln, li) => {
-      const yoff = qlines.length === 1 ? 9 : (li - (qlines.length - 1) / 2) * 28 + 9;
+      const yoff = qlines.length === 1 ? 9 : (li - (qlines.length - 1) / 2) * 32 + 9;
       ctx.fillText(ln, x + 130, y + h / 2 + yoff);
     });
     ctx.restore();
-    // U3.3 — focus ping on the question being asked
+    // U3.3 + A9/UP-6 fix — focus ping on the question being asked: radius
+    // 130→96, and (reviewer occlusion pass) the ring moves to the QUESTION
+    // NUMBER zone (x+88) so it frames the datum instead of floating over its
+    // own sentence text.
     if (asksNow && (g.sentenceT ?? 9999) < 340) {
-      focusPing(ctx, x + w * 0.5, y + h / 2, g.sentenceT, 130);
+      focusPing(ctx, x + 76, y + h / 2, g.sentenceT, 56);
     }
   });
   // S-05 — the Principal presents each question as it is asked (report §6.4):
@@ -239,10 +275,11 @@ export function fiveQuestionsScene(g: SceneCtx): void {
     focal: (si) => {
       const q = si - 2;
       if (q < 0 || q > 4) return null;
-      return { x: W * 0.24 + 70, y: 320 + q * 110 + 46 };
+      return { x: W * 0.24 + 70, y: 296 + q * 96 + 48 };
     },
   });
-  // footer (top-right, never behind the caption pill) — arrives after Q5
+  // footer (top-right, above the re-pitched question stack; never behind the
+  // caption pill) — arrives after Q5
   const fa = g.sentenceIdx != null
     ? ((g.sentenceIdx ?? 0) >= 7 ? clamp01((g.sentenceT ?? 0) / 500) : 0)
     : clamp01((t - 700 - 5 * 800) / 600);
@@ -252,8 +289,8 @@ export function fiveQuestionsScene(g: SceneCtx): void {
     setFont(ctx, 28, 600, FONT_DISPLAY);
     ctx.fillStyle = PALETTE.inkSoft;
     ctx.textAlign = 'right';
-    ctx.fillText('A good advisor answers all five.', W - 120, 300);
-    ctx.fillText('A great one already did.', W - 120, 340);
+    ctx.fillText('A good advisor answers all five.', W - 120, 200);
+    ctx.fillText('A great one already did.', W - 120, 240);
     ctx.textAlign = 'left';
     ctx.restore();
   }

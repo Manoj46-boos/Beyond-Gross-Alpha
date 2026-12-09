@@ -11,6 +11,7 @@ import { goldDust, impactRing, softBloom, microShake, spinToken, floatY, focusPi
 import { drawStatement, statementAnchor } from './textfx';
 import { panelTitle, barRow } from './charts';
 import { paintStage } from './stage';
+import { dataSceneFigure } from './scenes-figure';
 
 // ── G1 — the split statement (cold open + full-circle close) ────────────────
 function splitStatement(
@@ -223,13 +224,14 @@ export function coldOpenScene(g: SceneCtx): void {
     // the payoff across the hairline — the beat's second composition.
     const tb2 = g.beat as unknown as { startMs?: number; endMs?: number };
     const bd2 = Math.max(9000, (tb2.endMs ?? 16000) - (tb2.startMs ?? 0));
-    // review fix #10 — the second composition now arrives with the sentence
-    // "It never left through the front door" (idx ≥2, fallback 45% of the beat):
-    // the old idx ≥3 / 62% gates left the first ~9 seconds of the film's
-    // highest-retention beat as two static numerals (an 8-second-law violation).
-    const restage = g.sentenceIdx != null && g.sentenceIdx >= 2
+    // review fix #10 + S2 fix (review report) — the second composition now
+    // arrives with the SECOND sentence ("Five point one million…", idx ≥1,
+    // fallback 35% of the beat): the report flagged the 2.1s→~8s static window
+    // (two numerals + caption only) as an 8-second-law miss; the restage now
+    // lands ~5.6s on the beat clock and immediately on sentence 2 in QA.
+    const restage = g.sentenceIdx != null && g.sentenceIdx >= 1
       ? clamp01((g.sentenceT ?? 0) / 600)
-      : clamp01((beatT - bd2 * 0.45) / 600);
+      : clamp01((beatT - bd2 * 0.35) / 600);
     ctx.save();
     if (restage > 0) {
       ctx.fillStyle = `rgba(5,8,15,${0.42 * restage})`;
@@ -343,7 +345,9 @@ export function gapBarsScene(g: SceneCtx): void {
   // AUDIT K-04 — the tracks used to end at x=1460 (w = W−700), leaving the
   // right third of the frame empty on the most-watched scene in the film.
   // w = 1560 runs the tracks to x≈1800: edge-to-edge composition, no dead third.
-  const x = 240, w = 1560, y = 400, rh = 130;
+  // Reviewer fix (occlusion pass) — the block shifts right of the figure
+  // margin (380): at x=240 the row labels sat under the presenter's head.
+  const x = 380, w = 1420, y = 400, rh = 130;
   // D17/U4.1 cadence: sentence 0-1 land the two bars, sentence 2 brings the
   // survey chip, sentence 3 draws the gap annotation, later sentences keep a
   // live gold edge on whichever bar is being talked about.
@@ -416,6 +420,17 @@ export function gapBarsScene(g: SceneCtx): void {
     focusPing(ctx, x + w * 0.545, y + rh + 44, g.sentenceT, 100);
   }
   void fmtMoney;
+
+  // UP-3 (review report) — the Principal presents the film's #2 hook: the
+  // index finger rides the FILLED TIP of the bar the sentence is narrating.
+  dataSceneFigure(g, 1.8, {
+    seed: 30,
+    mood: 'reveal',
+    mode: 'point',
+    focal: (si) => (si <= 1
+      ? { x: x + w * (si === 0 ? 0.92 : 0.17) + 30, y: si === 0 ? 465 : 665 }
+      : { x: x + w * 0.545, y: 585 }),
+  });
 }
 
 // ── minimal title card ───────────────────────────────────────────────────────
@@ -627,11 +642,14 @@ export function circleBackScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
   if ((s.mode ?? 'comments') === 'comments') {
     panelTitle(ctx, 'Ask question one. Report back.', W / 2 - 520, 220, 1040, t / 2400, { kickerText: 'Your turn' });
-    // floating comment bubbles
+    // UP-7 (review report) — trust & integrity: the three bubbles no longer
+    // present INVENTED viewer praise as real comments (a credibility risk the
+    // report flagged for distribution). They are now the beat's own prompts —
+    // a sent question, an advisor checking, and a typing cursor on the third.
     const bubbles = [
-      { text: 'My advisor sent the after-tax report in an hour.', x: W * 0.30, tone: 'gold' },
-      { text: '“What distributions cost me?” — he had to check.', x: W * 0.62, tone: 'platinum' },
-      { text: 'Question 5: $412K embedded gains. Plan made.', x: W * 0.44, tone: 'up' },
+      { text: 'Q1 sent — “after-tax return for the last three years?”', x: W * 0.30, tone: 'gold', typing: false },
+      { text: '“What did distributions cost me last year?” — sending this one too', x: W * 0.62, tone: 'platinum', typing: false },
+      { text: 'Q5 — typing', x: W * 0.44, tone: 'up', typing: true },
     ];
     bubbles.forEach((b, i) => {
       const ent = clamp01((t - 300 - i * 420) / 600);
@@ -643,9 +661,18 @@ export function circleBackScene(g: SceneCtx): void {
       glassCard(ctx, b.x - bw / 2, 380 + i * 150, bw, bh, { r: 60, goldEdge: b.tone === 'gold' });
       setFont(ctx, 28, 600, FONT_UI);
       ctx.fillStyle = PALETTE.inkSoft;
-      wrapText(ctx, b.text, bw - 80, 26, 600, FONT_UI).forEach((ln, li) => {
-        ctx.fillText(ln, b.x - bw / 2 + 44, 380 + i * 150 + 52 + li * 34);
-      });
+      if (b.typing) {
+        ctx.fillText(b.text, b.x - bw / 2 + 44, 380 + i * 150 + 52);
+        // the typing cursor — a blinking bar (deterministic: 530ms period)
+        if (Math.floor(t / 530) % 2 === 0) {
+          ctx.fillStyle = PALETTE.goldBright;
+          ctx.fillRect(b.x - bw / 2 + 44 + 96, 380 + i * 150 + 30, 2.6, 28);
+        }
+      } else {
+        wrapText(ctx, b.text, bw - 80, 26, 600, FONT_UI).forEach((ln, li) => {
+          ctx.fillText(ln, b.x - bw / 2 + 44, 380 + i * 150 + 52 + li * 34);
+        });
+      }
       ctx.restore();
     });
   } else {

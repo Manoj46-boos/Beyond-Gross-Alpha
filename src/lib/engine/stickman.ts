@@ -293,7 +293,8 @@ function sleeveCap(ctx: CanvasRenderingContext2D, sx: number, sy: number, angDeg
 function clothCrease(ctx: CanvasRenderingContext2D, x: number, y: number, axisDeg: number, r: number): void {
   ctx.beginPath();
   ctx.arc(x, y, r, (90 - axisDeg - 38) * D2R, (90 - axisDeg + 38) * D2R);
-  ctx.strokeStyle = 'rgba(5,8,16,0.30)';
+  // UP-2.6 (review report) — alpha 0.30 → 0.18: a crease, not a pin ring.
+  ctx.strokeStyle = 'rgba(5,8,16,0.18)';
   ctx.lineWidth = 1.5;
   ctx.lineCap = 'round';
   ctx.stroke();
@@ -305,13 +306,13 @@ function clothCrease(ctx: CanvasRenderingContext2D, x: number, y: number, axisDe
  *  drawn smaller, INSIDE the covered joint). */
 function jointCap(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, far: boolean): void {
   const g = ctx.createRadialGradient(x - r * 0.4, y - r * 0.4, r * 0.15, x, y, r);
-  // review fix #8 — the old contrast (near 0.30→0.66, far 0.58→0.25 against
-  // #05080F) read as sewn elbow/knee PATCHES at host scale. The stops now sit
-  // closer to the bone gradient so the cap reads as cloth shading, not a disc.
-  g.addColorStop(0, far ? hexLerp(SUIT.lit, SUIT.dark, 0.50) : hexLerp(SUIT.lit, SUIT.dark, 0.22));
-  g.addColorStop(1, far ? hexLerp(SUIT.dark, '#05080F', 0.12) : hexLerp(SUIT.lit, SUIT.dark, 0.52));
+  // UP-2.6 (review report) — the cap fills from the SAME bone-gradient family
+  // (lit→mid only, no dark stop), so the elbow/knee reads as continuous cloth
+  // instead of a sewn-on disc; the radius covers the full width step.
+  g.addColorStop(0, far ? hexLerp(SUIT.lit, SUIT.mid, 0.42) : hexLerp(SUIT.lit, SUIT.mid, 0.18));
+  g.addColorStop(1, far ? hexLerp(SUIT.mid, SUIT.dark, 0.35) : hexLerp(SUIT.mid, SUIT.dark, 0.22));
   ctx.beginPath();
-  ctx.arc(x, y, r * 0.92, 0, Math.PI * 2);
+  ctx.arc(x, y, r * 0.98, 0, Math.PI * 2);
   ctx.fillStyle = g;
   ctx.fill();
 }
@@ -585,7 +586,9 @@ export function walkPose(phase: number, speed: number): Pose {
   // AUDIT C-09 — the hip drop at contact registers the weight-shift at 1080p;
   // U3 — drop 6px→8px + a visible head-bob nod at contact
   const contact = Math.max(0, -Math.cos(pp * 2));
-  p.rootY = (-8 * (0.5 + 0.5 * Math.cos(pp * 2)) + 8 * contact) * speed;
+  // UP-5.2 (review report) — the bob doubles: the 8px drop was sub-perceptual
+  // in the walk filmstrip; 12.8px at rig 2.6 registers the weight shift.
+  p.rootY = (-12.8 * (0.5 + 0.5 * Math.cos(pp * 2)) + 12.8 * contact) * speed;
   p.headNod = contact * 2.2 * speed; // the contact nod — weight you can see
   p.lean = 1.5 * speed;
   p.torsoTilt = 1.5 * speed;
@@ -692,25 +695,27 @@ function drawFace(
   hg.addColorStop(1, HAIR.dark);
   const hairPath = (): void => {
     ctx.beginPath();
-    // nape — REAL mass behind the head: the old silhouette hugged the skull in
-    // a parallel egg (the swim-cap read). This back volume breaks the parallel.
-    ctx.moveTo(-R * 0.97, R * 0.28);
-    ctx.quadraticCurveTo(-R * 1.18, -R * 0.24, -R * 0.86, -R * 0.94);
+    // nape — REAL mass behind the head (UP-2.5 review report: the first vertex
+    // pushes to −1.06R and the crown control to −1.30R so the back volume and
+    // the crown clearly break the skull's parallel — no swim-cap read).
+    ctx.moveTo(-R * 1.06, R * 0.30);
+    ctx.quadraticCurveTo(-R * 1.24, -R * 0.24, -R * 0.90, -R * 0.98);
     // crown — asymmetric quiff, peak left of the parting
     // review fix #7 — the old peak control (-0.58R, -1.26R) spiked into a point
     // that read as a beret tip. The peak is lowered and widened into a rounded
     // crest; the silhouette keeps its three notches and the nape mass.
-    ctx.quadraticCurveTo(-R * 0.62, -R * 1.19, -R * 0.16, -R * 1.18);
-    ctx.quadraticCurveTo(R * 0.32, -R * 1.23, R * 0.60, -R * 1.06);   // notch 1
-    ctx.quadraticCurveTo(R * 0.86, -R * 1.12, R * 1.00, -R * 0.84);   // notch 2
+    ctx.quadraticCurveTo(-R * 0.66, -R * 1.30, -R * 0.16, -R * 1.24);
+    ctx.quadraticCurveTo(R * 0.32, -R * 1.29, R * 0.60, -R * 1.08);   // notch 1
+    ctx.quadraticCurveTo(R * 0.86, -R * 1.14, R * 1.00, -R * 0.84);   // notch 2
     ctx.quadraticCurveTo(R * 1.14, -R * 0.50, R * 1.00, -R * 0.28);   // notch 3 dip
     ctx.quadraticCurveTo(R * 1.10, -R * 0.10, R * 0.94, R * 0.06);    // temple taper
     // front hairline — a compact band ~0.05-0.14R above the brow line
-    // (eyeY -0.18R, brows ≈ -0.46R): a tight deliberate forehead, not a recede
-    ctx.quadraticCurveTo(R * 0.74, -R * 0.40, R * 0.42, -R * 0.52);
-    ctx.quadraticCurveTo(R * 0.06, -R * 0.60, -R * 0.36, -R * 0.54);  // parting dip
-    ctx.quadraticCurveTo(-R * 0.70, -R * 0.46, -R * 0.88, -R * 0.12);
-    ctx.quadraticCurveTo(-R * 0.96, R * 0.10, -R * 0.97, R * 0.28);   // nape close
+    // (eyeY -0.18R, brows ≈ -0.46R): a tight deliberate forehead, not a recede.
+    // UP-2.5 — the front dip raises to −0.62R: more forehead, less helmet.
+    ctx.quadraticCurveTo(R * 0.74, -R * 0.40, R * 0.42, -R * 0.56);
+    ctx.quadraticCurveTo(R * 0.06, -R * 0.62, -R * 0.36, -R * 0.56);  // parting dip
+    ctx.quadraticCurveTo(-R * 0.72, -R * 0.46, -R * 0.92, -R * 0.12);
+    ctx.quadraticCurveTo(-R * 1.00, R * 0.10, -R * 1.06, R * 0.30);   // nape close
     ctx.closePath();
   };
   ctx.fillStyle = hg;
@@ -813,21 +818,24 @@ function drawFace(
   const gaze = look * 9;
   for (const s of [-1, 1]) {
     const ex = s * eyeX + gaze * 0.6;
-    // review fix #6 — calm eyes at 'lo' detail: the old fixed 0.155R open height
-    // with a small iris read as a startled stare at data-scene scale. The 'lo'
-    // pass now draws the calmer 0.128R aperture with a slightly larger iris.
-    const openH = R * (lo ? 0.128 : 0.155) * (1 - lid * 0.92) * (1 + surprise * 0.5);
+    // review fix #6 + UP-2 (review report) — calm eyes at 'lo' detail: the
+    // 0.128R aperture with a small iris still read as a startled stare at
+    // data-scene scale. The 'lo' pass now floors a 0.10 lid (half-lidded,
+    // composed) and draws the 0.112R aperture with the larger iris.
+    const lidEff = lo ? Math.max(lid, 0.10) : lid;
+    const openH = R * (lo ? 0.112 : 0.150) * (1 - lidEff * 0.92) * (1 + surprise * 0.5);
     ctx.beginPath();
     ctx.ellipse(ex, eyeY, R * 0.165, Math.max(0.6, openH), 0, 0, Math.PI * 2);
     ctx.fillStyle = '#F4F2EC';
     ctx.fill();
-    if (lid < 0.85) {
-      ctx.beginPath();
-      ctx.arc(ex + gaze, eyeY, R * 0.085 * (lo ? 1.18 : 1) * (1 + surprise * 0.25), 0, Math.PI * 2);
-      ctx.fillStyle = '#2E3B55';
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(ex + gaze, eyeY, R * 0.038, 0, Math.PI * 2);
+    if (lidEff < 0.85) {
+    const irisR = R * 0.085 * (lo ? 1.18 : 1) * (1 + surprise * 0.25);
+    ctx.beginPath();
+    ctx.arc(ex + gaze, eyeY, irisR, 0, Math.PI * 2);
+    ctx.fillStyle = '#2E3B55';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(ex + gaze, eyeY, R * 0.038, 0, Math.PI * 2);
       ctx.fillStyle = '#0C1220';
       ctx.fill();
       ctx.beginPath();
@@ -1184,9 +1192,10 @@ export function drawStickman(
     if (p.walkPhase >= 0) {
       const wph = p.walkPhase * Math.PI * 2 + (side === 1 ? 0 : Math.PI);
       const sp = ((wph / (Math.PI * 2)) % 1 + 1) % 1;
-      // FIX M1 — thigh swing cut to ±22° (was ±26°): with the wider hips the
-      // stride stays natural while the legs keep clear of each other.
-      thighAng = Math.sin(wph) * 22 * p.walkSpeed + (near ? 0.5 : -0.5);
+      // UP-5.1 (review report) — thigh swing ±22°→±28°: with the wider hips the
+      // stride stays natural, the visible stride LENGTHENS (2·sin28°·122 local),
+      // and the walk reads at presenter pace once walkMs stretches (call sites).
+      thighAng = Math.sin(wph) * 28 * p.walkSpeed + (near ? 0.5 : -0.5);
       // knee: deep flexion mid-swing (foot clears the floor), STRAIGHT support
       // through stance — knee bend → ~0 at the pass position (U2.5; the old
       // formula was inverted: the stance leg bent 46° while the swing leg
@@ -1210,7 +1219,9 @@ export function drawStickman(
     const knee = pt(hipX, hipY, thighAng, U_LEG);
     const knee2 = pt(knee.x, knee.y, thighAng + kneeBend, L_LEG);
     const foot = pt(knee2.x, knee2.y, thighAng + kneeBend + 90 + ankleAng, 7.5);
-    const W = near ? 15.6 : 13.3; // AUDIT C-06 — thigh width +15%: legs read as trousered limbs, not 2px sticks
+    // UP-2.7 (review report) — thigh 15.6→17.4 (far 13.3→14.8): legs read as
+    // trousered limbs with mass, not tubes; shin widens at the break.
+    const W = near ? 17.4 : 14.8;
     // FIX M1 — the far leg keeps a 3-4px LIGHTER value than the near leg
     // (shade 0.24 vs the shared 0.34 darkening): at the pass position the two
     // legs read as two limbs, not one merged mass.
@@ -1220,17 +1231,30 @@ export function drawStickman(
     const kSx = knee.x - Math.sin(thighAng * D2R) * 2.5, kSy = knee.y - Math.cos(thighAng * D2R) * 2.5;
     // FIX C4/M1 leg widths — shin widens at the break (W*0.6→W*0.68) so the
     // trouser hem MEETS the shoe instead of ending above it (the 'socks' read)
-    bone(ctx, kSx, kSy, knee2.x, knee2.y, 2, { w0: W * 0.8, w1: W * 0.68, lit: SUIT.lit, dark: SUIT.dark, rim: near ? rim * 0.5 : 0, far: !near, ink: inkW, shade: 0.24 });
+    // FIX C4/M1 leg widths + UP-2.7 — shin widens at the break (w1 → W*0.74)
+    // so the trouser hem MEETS the shoe instead of ending above it.
+    bone(ctx, kSx, kSy, knee2.x, knee2.y, 2, { w0: W * 0.86, w1: W * 0.74, lit: SUIT.lit, dark: SUIT.dark, rim: near ? rim * 0.5 : 0, far: !near, ink: inkW, shade: 0.24 });
+    // UP-2.7 — trouser centre crease on the near leg: a 1px dark line knee→ankle
+    // turns the shin tube into tailored cloth.
+    if (near) {
+      ctx.strokeStyle = 'rgba(5,8,16,0.35)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(kSx, kSy);
+      ctx.lineTo(knee2.x, knee2.y);
+      ctx.stroke();
+    }
     // FIX C7 — rounded joint cap bridges the bone width step, then a smaller
     // crease reads as trouser cloth INSIDE the covered joint
     jointCap(ctx, knee.x, knee.y, W * 0.38, !near);
-    clothCrease(ctx, knee.x + Math.sin((thighAng + kneeBend) * D2R) * 2.0, knee.y + Math.cos((thighAng + kneeBend) * D2R) * 2.0, thighAng + kneeBend - 90, W * 0.34);
-    // shoe — tailored profile (FIX C5, frame audit): lengthened 21→~29 local
-    // units so a 340px figure stops reading 'socks', a visible stacked heel
-    // block, and the instep raised so the trouser hem breaks ON the shoe.
+    clothCrease(ctx, knee.x + Math.sin((thighAng + kneeBend) * D2R) * 2.0, knee.y + Math.cos((thighAng + kneeBend) * D2R) * 2.0, thighAng + kneeBend - 90, W * 0.22);
+    // shoe — tailored profile (FIX C5) — UP-2.8: the whole shoe scales ×1.35
+    // about the ankle (length ~29 → ~39 local units ⇒ ~39 px at rig 1.8), so
+    // the foot stops reading as a sock sliver under a stilt leg.
     ctx.save();
     ctx.translate(knee2.x + side * 1.1, knee2.y);
     ctx.rotate(Math.atan2(foot.y - knee2.y, foot.x - knee2.x));
+    ctx.scale(1.35, 1.35);
     const sg = ctx.createLinearGradient(0, -5, 12, 5);
     sg.addColorStop(0, SHOE.lit);
     sg.addColorStop(1, SHOE.dark);
@@ -1316,10 +1340,14 @@ export function drawStickman(
   // straight-cut sides — tailoring, not a corset (D7)
   // C-06 — tailored hem: straight cut with a 2px centre drop and two vent
   // lines; no skirt flare over the pelvis
+  // UP-2.1 (review report) — JACKET_H: the hem drops 20-22 units BELOW the hip
+  // line (was +7..9, crotch height — the romper read). A mid-hip hem with a
+  // straight cut turns the silhouette back into a tailored jacket.
+  const JACKET_H = TORSO * 0.72; // 69 local units of jacket below the shoulder line
   ctx.lineTo(shW * 0.86, shY + (hipY - shY) * 0.52);
-  ctx.lineTo(HIP_HW + 10, hipY + 7);
-  ctx.lineTo(5, hipY + 9);
-  ctx.lineTo(-HIP_HW - 10, hipY + 7);
+  ctx.lineTo(HIP_HW + 14, hipY + 20);
+  ctx.lineTo(5, hipY + 22);
+  ctx.lineTo(-HIP_HW - 14, hipY + 20);
   ctx.lineTo(-shW * 0.86, shY + (hipY - shY) * 0.52);
   ctx.closePath();
   ctx.fillStyle = tg;
@@ -1330,13 +1358,14 @@ export function drawStickman(
   ctx.lineJoin = 'round';
   ctx.stroke();
 
-  // hem vents — two short darker cuts (tailoring read, C-06)
+  // hem vents — two short darker cuts (tailoring read, C-06) — follow the
+  // UP-2.1 hem down to hipY+20
   ctx.strokeStyle = 'rgba(5,8,16,0.45)';
   ctx.lineWidth = 1.4;
   for (const s of [-1, 1]) {
     ctx.beginPath();
-    ctx.moveTo(s * (HIP_HW + 2), hipY + 7.5);
-    ctx.lineTo(s * (HIP_HW * 0.55), hipY - 2);
+    ctx.moveTo(s * (HIP_HW + 4), hipY + 20.5);
+    ctx.lineTo(s * (HIP_HW * 0.55), hipY + 6);
     ctx.stroke();
   }
 
@@ -1354,7 +1383,7 @@ export function drawStickman(
     ); // U3 — strike gain 3.2→5.0, clamp ±7→±10 degrees
     for (const s of [-1, 1]) {
       ctx.save();
-      ctx.translate(s * (HIP_HW + 5), hipY + 6);
+      ctx.translate(s * (HIP_HW + 5), hipY + 19); // UP-2.1 — flaps hang from the new hem
       ctx.rotate(flap * D2R * s);
       ctx.beginPath();
       ctx.moveTo(-3.2, 0);
@@ -1462,10 +1491,11 @@ export function drawStickman(
   ctx.beginPath();
   ctx.moveTo(10, shY - 12); ctx.lineTo(3, shY - 8); ctx.lineTo(6.5, shY - 2); ctx.closePath();
   ctx.fill();
-  // C-05 — pocket square: a stitched pocket slit with a small silk triangle
-  // peeking from it (no more floating name-badge parallelogram)
+  // C-05 + UP-2.3 (review report) — pocket square: the slit drops from the
+  // sternum (shY+18) to the actual chest pocket (shY+34), so the ivory triangle
+  // stops reading as a floating name badge and sits where a pocket square lives.
   ctx.save();
-  ctx.translate(shW * 0.38, shY + 18);
+  ctx.translate(shW * 0.42, shY + 34);
   ctx.rotate(-0.06 + tieSwayDeg * 0.35 * D2R); // M-04 — pocket-square lag 3.5×
   // pocket slit
   ctx.strokeStyle = 'rgba(5,8,16,0.55)';
@@ -1500,21 +1530,21 @@ export function drawStickman(
   // highlight edge on the lit side. The old 12 stroked rings rendered as a
   // bead necklace at rig scale — the ribbon reads as gold watch chain.
   ctx.save();
-  ctx.translate(-shW * 0.42, shY + 16);
+  ctx.translate(-shW * 0.42, shY + 22);
   ctx.rotate(tieSwayDeg * 0.4 * D2R);
-  // FIX C3 (frame audit) — the chain is a DISCOVERED detail, not a silhouette
-  // element: drape 46→24 local units, ribbon half-width 2.0→1.3, whole layer
-  // at alpha 0.8, fob medallion 3.2→2.4. The pocket square carries the chest.
-  ctx.globalAlpha = 0.8;
-  const cx2 = 8, cy2 = 24;  // watch pocket (short drape — barely visible)
-  const sagCX = 11, sagCY = 13; // catenary control — a quiet outward drape
+  // FIX C3 + UP-2.4 (review report) — the chain is a DISCOVERED detail: drape
+  // shortens again (24→18 local), the whole layer drops to alpha 0.55 so it
+  // reads as a glint on pause, never a silhouette wire.
+  ctx.globalAlpha = 0.55;
+  const cx2 = 6, cy2 = 18;  // watch pocket (short drape — barely visible)
+  const sagCX = 8, sagCY = 10; // catenary control — a quiet outward drape
   const CHN = 14;
   const chPts: Array<{ x: number; y: number }> = [];
   for (let i = 0; i <= CHN; i++) {
     const q = i / CHN;
     chPts.push({ x: quadPt(0, sagCX, cx2, q), y: quadPt(0, sagCY, cy2, q) });
   }
-  const chainHalfW = (q: number): number => 1.3 - 0.5 * q; // tapers toward the pocket
+  const chainHalfW = (q: number): number => 1.55 - 0.5 * q; // tapers toward the pocket
   const chainNorm = (i: number): { x: number; y: number } => {
     const a = chPts[Math.max(0, i - 1)], b = chPts[Math.min(CHN, i + 1)];
     const dx = b.x - a.x, dy = b.y - a.y;
@@ -1569,20 +1599,21 @@ export function drawStickman(
   ctx.restore();
   ctx.restore(); // torso detail
 
-  // lapels — the suit's tailoring signature (D7) — AUDIT C-05: fill 0.5→0.75,
-  // edge brightened to the ivory family at 0.35, panels extended to the button
-  // stance so the lapels read as cut cloth instead of dark smudges
+  // lapels — the suit's tailoring signature (D7) — UP-2.2 (review report):
+  // FILLED CLOTH PANELS, not thin stripes: darker-than-jacket fill with a soft
+  // ivory edge, extended to the button stance, so the chest reads as a jacket
+  // opening instead of two suspender straps.
   const lapel = (s: -1 | 1) => {
     ctx.beginPath();
-    ctx.moveTo(s * 10, shY - 11);
-    ctx.lineTo(s * (shW * 0.46), shY - 4);
-    ctx.lineTo(s * (shW * 0.30), shY + 44);
-    ctx.lineTo(s * 5.5, shY + 6);
+    ctx.moveTo(s * 11, shY - 11);
+    ctx.lineTo(s * (shW * 0.52), shY - 2);
+    ctx.lineTo(s * (shW * 0.34), shY + JACKET_H * 0.52);
+    ctx.lineTo(s * 7, shY + 8);
     ctx.closePath();
-    ctx.fillStyle = 'rgba(13,19,36,0.75)';
+    ctx.fillStyle = 'rgba(16,23,42,0.9)';      // darker than the jacket → reads as fold
     ctx.fill();
-    ctx.strokeStyle = 'rgba(244,229,191,0.35)';
-    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = 'rgba(244,229,191,0.28)';
+    ctx.lineWidth = 1.0;
     ctx.stroke();
   };
   lapel(-1);
@@ -1613,7 +1644,7 @@ export function drawStickman(
     // FIX C7 — rounded joint cap bridges the bone width step, then a smaller
     // crease reads as sleeve cloth INSIDE the covered joint
     jointCap(ctx, elbow.x, elbow.y, W * 0.38, !near);
-    clothCrease(ctx, elbow.x + Math.sin((aU + aL) * D2R) * 2.0, elbow.y + Math.cos((aU + aL) * D2R) * 2.0, aU + aL - Math.sign(aL || 1) * 90, W * 0.30);
+    clothCrease(ctx, elbow.x + Math.sin((aU + aL) * D2R) * 2.0, elbow.y + Math.cos((aU + aL) * D2R) * 2.0, aU + aL - Math.sign(aL || 1) * 90, W * 0.22);
     // FIX C6 — the shirt cuff is drawn HERE, in the forearm's frame at the
     // wrist: the hand's follow-through rotation can never detach it from the
     // sleeve again (the old cuff was parented to the hand transform).
@@ -1641,7 +1672,9 @@ export function drawStickman(
     // AUDIT C-02 + FIX C4 (frame audit) — hands: 10.0/8.4 still merged the
     // finger capsules into a cream mitten at scene scales. 12.5/10.5 plus the
     // two-value finger pass in drawHand keeps fingers as fingers.
-    drawHand(ctx, wrist.x, wrist.y, handAng, near ? 12.5 : 10.5, near, p.hand ?? 'open', W, inkW);
+    // UP-2.9 (review report) — below ~11px of hand on screen the 4-finger fan
+    // collapses into a claw; drawHand switches to a two-segment mitten + thumb.
+    drawHand(ctx, wrist.x, wrist.y, handAng, near ? 12.5 : 10.5, near, p.hand ?? 'open', W, inkW, (near ? 12.5 : 10.5) * scale < 33);
     // FIX C11 — the presentation pointer is a REAL PROP: a presenter's baton
     // with an ink shaft 7-9px wide on screen at any rig scale, a gold pommel,
     // ferrule and tip with a rim-light catch, a 3° carriage droop, and a soft
@@ -1650,8 +1683,12 @@ export function drawStickman(
     if (near && (p.hand ?? 'open') === 'point') {
       // U1 — the drawn rod length EQUALS the IK-solve rod length (ROD_LEN_LOCAL),
       // so the solved tip, the drawn tip and the sight-line origin agree.
+      // UP-5.3 (review report) — baton FOLLOW-THROUGH: the tip lags the wrist
+      // by 25% of the forearm's angular velocity (capped ±6°) — the cheapest
+      // "alive" tell on the film's most-drawn prop. rodTipScreen() mirrors
+      // this exact axis so the sight line stays tip-true.
       const pLen = ROD_LEN_LOCAL;
-      const rodAng = handAng + 3; // carriage droop
+      const rodAng = handAng + 3 + clamp((r.vel?.rAL ?? 0) * 0.25, -6, 6); // carriage droop + tip lag
       const tipP = pt(wrist.x, wrist.y, rodAng, pLen);
       const buttP = pt(wrist.x, wrist.y, rodAng, -6);
       const rodW = clamp(8 / scale, 2.6, 5.2);
@@ -1771,7 +1808,8 @@ export function drawStickman(
  *  figure can actually touch what it narrates. */
 function drawHand(
   ctx: CanvasRenderingContext2D, x: number, y: number, angDeg: number,
-  size: number, near: boolean, mode: 'open' | 'point' | 'cup' = 'open', sleeveW = 12, ink = 0
+  size: number, near: boolean, mode: 'open' | 'point' | 'cup' = 'open', sleeveW = 12, ink = 0,
+  small = false
 ): void {
   ctx.save();
   ctx.translate(x, y);
@@ -1821,17 +1859,30 @@ function drawHand(
     ctx.stroke();
   };
   ctx.strokeStyle = fk;
-  if (mode === 'cup') {
+  if (mode === 'cup' || (small && mode !== 'point')) {
     // S-04 — fingers curled UP under the object: the cradling palm. Tips pull
     // back toward the palm line so a resting prop reads as held, not hovered.
-    const fingersC: Array<[number, number]> = [
-      [-0.34, 0.62], [-0.1, 0.72], [0.14, 0.76], [0.38, 0.64],
-    ];
-    for (const [fy, fl] of fingersC) {
-      twoTone(size * 0.5, fy * size * 0.9,
-        size * (0.5 + fl * 0.9), fy * size * 1.02,
-        size * (0.5 + fl * 0.5), fy * size * 0.22,
-        size * (0.26 + fl * 0.06));
+    // UP-2.9 — at small screen sizes the open hand ALSO takes this two-capsule
+    // mitten read (four fanned capsules turn into a rake below ~11px); the
+    // cup mode is unchanged at every scale.
+    if (mode === 'cup' && !small) {
+      const fingersC: Array<[number, number]> = [
+        [-0.34, 0.62], [-0.1, 0.72], [0.14, 0.76], [0.38, 0.64],
+      ];
+      for (const [fy, fl] of fingersC) {
+        twoTone(size * 0.5, fy * size * 0.9,
+          size * (0.5 + fl * 0.9), fy * size * 1.02,
+          size * (0.5 + fl * 0.5), fy * size * 0.22,
+          size * (0.26 + fl * 0.06));
+      }
+    } else {
+      // the mitten: two soft capsules (index mass + folded trio) — reads as a
+      // hand, never a rake, at data-scene scale
+      twoTone(size * 0.5, -size * 0.05, size * 0.95, size * 0.02, size * 1.3, size * 0.1, size * 0.42);
+      ctx.fillStyle = fk;
+      ctx.beginPath();
+      ctx.ellipse(size * 0.38, size * 0.24, size * 0.34, size * 0.28, 0, 0, Math.PI * 2);
+      ctx.fill();
     }
     // thumb wraps across the near edge (AUDIT C-02 — thickened so the wrap
     // reads as a gripping thumb at phone size)
@@ -1913,9 +1964,10 @@ export function walkIn(
   const p = clamp01(t / durMs);
   const ease = p < 0.22 ? easeInOutSine(p / 0.22) * 0.22 : p > 0.8 ? 0.22 + easeInOutSine((p - 0.8) / 0.2) * 0.78 : 0.22 + (p - 0.22) / 0.58 * 0.78;
   const dist = Math.abs(toX - fromX);
-  // FIX M1 — stride re-locked to the new ±22° thigh swing so the phase-lock
-  // keeps the feet tracking the ground exactly after the M1 geometry change
-  const stride = 2 * Math.sin(22 * D2R) * (U_LEG + L_LEG) * rigScale;
+  // FIX M1 + UP-5.1 (review report) — stride re-locked to the new ±28° thigh
+  // swing so the phase-lock keeps the feet tracking the ground exactly after
+  // the swing change (longer stride = fewer strides = presenter pace).
+  const stride = 2 * Math.sin(28 * D2R) * (U_LEG + L_LEG) * rigScale;
   const walking = p > 0.02 && p < 0.985 && dist > 4;
   const speed = walking ? clamp01(dist / 320 + 0.55) : 0;
   const phase = ((ease * dist) / stride) % 1;
@@ -1924,33 +1976,52 @@ export function walkIn(
   return { x, pose, walking, phase };
 }
 
-// ── FIX M4 — the arc system ─────────────────────────────────────────────────
+// ── FIX M4 + A8 (review report) — the arc system ────────────────────────────
 /** Gesture-arc state per rig instance: the drawn IK target chases the real
  *  target and is sampled along a quadratic whose control point sits at the
  *  mid-target offset OUTWARD-DOWN (~40-60px on screen at rig scales 1.4-2.3),
  *  so wrists travel on classical arcs instead of the straight chord. The
- *  cursor easing is a fixed per-frame step (deterministic at 30fps renders). */
-interface ArcState { x: number; y: number; fx: number; fy: number; tx: number; ty: number; }
+ *  cursor easing is a fixed per-frame step (deterministic at 30fps renders).
+ *  A8 FIX — entries now carry the caller's timeline-local timestamp and EXPIRE
+ *  after 450ms: a re-render pass that jumps mid-timeline (QA harness, studio
+ *  scrub, chunked Kaggle render) can no longer inherit a STALE arc origin from
+ *  a different part of the timeline — the pointer snaps to the live target
+ *  instead of swinging from a position that was true 30 seconds ago. The map
+ *  is also size-capped, so long renders stay memory-bounded. */
+interface ArcState { x: number; y: number; fx: number; fy: number; tx: number; ty: number; moveT: number; }
 const ARCS = new Map<string, ArcState>();
-function arcTarget(key: string, tx: number, ty: number): { x: number; y: number } {
+const ARC_TTL_MS = 450;
+const ARC_MAX_ENTRIES = 64;
+const ARC_TRAVEL_MS = 260;
+function arcTarget(key: string, tx: number, ty: number, now = 0): { x: number; y: number } {
   let s = ARCS.get(key);
+  if (s && now - s.moveT > ARC_TTL_MS + ARC_TRAVEL_MS) s = undefined; // stale from another pass — snap
   if (!s) {
-    s = { x: tx, y: ty, fx: tx, fy: ty, tx, ty };
+    s = { x: tx, y: ty, fx: tx, fy: ty, tx, ty, moveT: now };
     ARCS.set(key, s);
-  } else if (Math.hypot(tx - s.tx, ty - s.ty) > 3) {
-    // new target: re-anchor the arc (from = wherever the wrist is now)
-    s.fx = s.x; s.fy = s.y; s.tx = tx; s.ty = ty;
+  } else {
+    // A8 — re-anchor ONLY on a real datum move (>14px), never on the ±7px
+    // idle-life shoulder sway. The arc progress is a PURE function of
+    // (now − moveT), so once the 260ms travel elapses the drawn target is
+    // EXACTLY the live target — a standalone re-render of frame N reproduces
+    // a sequential render of frame N bit-for-bit (no render-history left).
+    if (Math.hypot(tx - s.tx, ty - s.ty) > 14) {
+      s.fx = s.x; s.fy = s.y; s.moveT = now;
+    }
+    s.tx = tx; s.ty = ty;
+  }
+  if (ARCS.size > ARC_MAX_ENTRIES) {
+    // evict the least-recently-moved entry (bounds memory on 44k-frame runs)
+    let oldestKey = ''; let oldest = Infinity;
+    for (const [k, v] of ARCS) { if (v.moveT < oldest) { oldest = v.moveT; oldestKey = k; } }
+    if (oldestKey) ARCS.delete(oldestKey);
   }
   const tot = Math.hypot(s.tx - s.fx, s.ty - s.fy);
-  s.x += (s.tx - s.x) * 0.17;
-  s.y += (s.ty - s.y) * 0.17;
-  if (tot < 2) return { x: s.tx, y: s.ty };
-  const rem = Math.hypot(s.tx - s.x, s.ty - s.y);
-  const e = easeInOutSine(clamp01(1 - rem / tot));
-  // quadratic control point: mid-target, offset outward-down (M4: 40-60px)
-  const cx = (s.fx + s.tx) / 2 + Math.sign(s.tx - s.fx || 1) * 14;
-  const cy = (s.fy + s.ty) / 2 + 42;
-  return { x: quadPt(s.fx, cx, s.tx, e), y: quadPt(s.fy, cy, s.ty, e) };
+  if (tot < 2) { s.x = s.tx; s.y = s.ty; return { x: s.tx, y: s.ty }; }
+  const e = easeInOutSine(clamp01((now - s.moveT) / ARC_TRAVEL_MS));
+  s.x = quadPt(s.fx, (s.fx + s.tx) / 2 + Math.sign(s.tx - s.fx || 1) * 14, s.tx, e);
+  s.y = quadPt(s.fy, (s.fy + s.ty) / 2 + 42, s.ty, e);
+  return { x: s.x, y: s.y };
 }
 
 // ── D1: the companion contract ───────────────────────────────────────────────
@@ -1967,7 +2038,7 @@ function arcTarget(key: string, tx: number, ty: number): { x: number; y: number 
 export function companionArm(
   pose: Pose, px: number, groundY: number, rigScale: number,
   target: { x: number; y: number }, mode: 'point' | 'present' = 'point',
-  opts: { fullExtend?: boolean; tipLen?: number; instance?: string } = {}
+  opts: { fullExtend?: boolean; tipLen?: number; instance?: string; now?: number } = {}
 ): void {
   const shx = px + Math.sin((pose.lean + pose.torsoTilt) * D2R) * TORSO * rigScale;
   const shy = groundY + (-(U_LEG + L_LEG) + pose.rootY - TORSO) * rigScale;
@@ -1978,7 +2049,9 @@ export function companionArm(
   // wrists travel on curves, never the straight chord between angle targets.
   // review fix #64 — the arc key carries an optional instance id so two rig
   // instances sharing an anchor can never share arc state (latent-safe).
-  const at = arcTarget(`R_${Math.round(px)}_${Math.round(groundY)}_${rigScale.toFixed(2)}_${opts.instance ?? ''}`, dx, dy);
+  // A8 — the caller's timeline-local timestamp rides in `now` so stale arcs
+  // from another render pass expire (see arcTarget).
+  const at = arcTarget(`R_${Math.round(px)}_${Math.round(groundY)}_${rigScale.toFixed(2)}_${opts.instance ?? ''}`, dx, dy, opts.now ?? 0);
   // FIX D1 — solve the wrist target so the ROD TIP lands on the datum
   let tx = at.x, ty = at.y;
   const tipLen = opts.tipLen ?? 0;
@@ -2007,22 +2080,29 @@ export function companionArm(
   // horizontal offset): with the 9-unit gaze gain this makes look-then-reach
   // actually visible at scene scales instead of a 7px pupil nudge.
   pose.look = clamp((target.x - px) / 420, -1, 1);
-  pose.headTilt += clamp((target.y - shy * rigScale) / 900, -2, 2);
+  // UP-1.3 (review report) — BUG FIX: `shy` is already SCREEN-space (it was
+  // computed from groundY/rigScale above); the old `shy * rigScale` double-
+  // scaled it, so the vertical head-aim constant tilted the head ~4× too far.
+  pose.headTilt += clamp((target.y - shy) / 900, -2, 2);
   pose.headTilt += clamp((target.x - px) / 60, -6, 6);
 }
 
 /** U3.1 — the weigh contract: the FAR arm joins the scene. Mirrored 2-bone IK
- *  through the same armIk(), angles negated for the left side. */
+ *  through the same armIk(), angles negated for the left side. (Verified
+ *  numerically: negating the TARGET dx and the solved angles is exactly a
+ *  bend=−1 solve on the true target — the drawn hand lands ON (dx,dy) with the
+ *  mirrored elbow carriage. The eraBars "hand in the void" was the SCENE
+ *  passing a clamp-mangled target, fixed there — not here.) */
 export function companionArmL(
   pose: Pose, px: number, groundY: number, rigScale: number,
   target: { x: number; y: number }, mode: 'point' | 'present' = 'present',
-  opts: { fullExtend?: boolean; instance?: string } = {}
+  opts: { fullExtend?: boolean; instance?: string; now?: number } = {}
 ): void {
   const shx = px + Math.sin((pose.lean + pose.torsoTilt) * D2R) * TORSO * rigScale;
   const shy = groundY + (-(U_LEG + L_LEG) + pose.rootY - TORSO) * rigScale;
   const dx = (target.x - shx) / rigScale;
   const dy = (target.y - shy) / rigScale;
-  const at = arcTarget(`L_${Math.round(px)}_${Math.round(groundY)}_${rigScale.toFixed(2)}_${opts.instance ?? ''}`, -dx, dy);
+  const at = arcTarget(`L_${Math.round(px)}_${Math.round(groundY)}_${rigScale.toFixed(2)}_${opts.instance ?? ''}`, -dx, dy, opts.now ?? 0);
   const ik = armIk(0, 0, at.x, at.y, U_ARM, L_ARM, 1, opts);
   pose.lAU = -ik.aU;
   pose.lAL = -ik.aL;
@@ -2051,6 +2131,41 @@ export function palmPosition(
   // the palm centre rides ~5 local units past the wrist along the hand axis
   const palm = pt(wrist.x, wrist.y, aU + aL, 5 + extra);
   return { x: cx + palm.x * scale, y: groundY + palm.y * scale };
+}
+
+// ── UP-1.1 (review report) — ONE rod axis for solve, draw and sight line ────
+/** The drawn baton's axis, in degrees: forearm angle − 0.9·vel (wrist
+ *  follow-through) − 8° pointing cock + 3° carriage droop + the 25% tip lag
+ *  (UP-5.3). drawStickman's 'point' branch and rodTipScreen() share this
+ *  exact expression — the beam now departs from the visible gold tip ball. */
+export function rodAxisDeg(pose: Pose, velRAL?: number, mode: string = 'point'): number {
+  const handAng = pose.rAU + pose.rAL
+    - (mode === 'point' ? (velRAL ?? 0) * 0.9 : 0)
+    + (mode === 'point' ? -8 : 0);
+  return handAng + 3 + (mode === 'point' ? clamp((velRAL ?? 0) * 0.25, -6, 6) : 0);
+}
+/** Screen-space position of the drawn pointer's tip (mode 'point') or the
+ *  open palm (mode 'present'). This is the sight-line ORIGIN: scenes-figure
+ *  routes the presenter laser from here, so baton, beam and datum form one
+ *  continuous line. */
+export function rodTipScreen(
+  pose: Pose, cx: number, groundY: number, scale: number,
+  velRAL?: number, mode: string = 'point',
+  rodLenLocal: number = ROD_LEN_LOCAL
+): { x: number; y: number } {
+  const hipY = -(U_LEG + L_LEG) + pose.rootY;
+  const leanR = pose.lean * D2R, tiltR = pose.torsoTilt * D2R;
+  const shX = Math.sin(leanR + tiltR) * TORSO + SHOULDER_HW * 0.74;
+  const shY = hipY - Math.cos(leanR + tiltR) * TORSO + 2;
+  const elbow = pt(shX, shY, pose.rAU, U_ARM);
+  const wrist = pt(elbow.x, elbow.y, pose.rAU + pose.rAL, L_ARM);
+  if (mode !== 'point' || rodLenLocal <= 0) {
+    const palm = pt(wrist.x, wrist.y, pose.rAU + pose.rAL, 5);
+    return { x: cx + palm.x * scale, y: groundY + palm.y * scale };
+  }
+  const a = rodAxisDeg(pose, velRAL, mode);
+  const tip = pt(wrist.x, wrist.y, a, rodLenLocal);
+  return { x: cx + tip.x * scale, y: groundY + tip.y * scale };
 }
 
 // ── AUDIT C-01 — reach-contract helpers ─────────────────────────────────────

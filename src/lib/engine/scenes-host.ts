@@ -31,9 +31,12 @@ export function hostScene(g: SceneCtx): void {
   let px = W * 0.215;
   let pose;
   const entrance = s.entrance;
-  const walking = entrance === 'walk' && t < (s.walkMs ?? 1600);
+  // UP-5.1 (review report) — the host walk stretches 1600→2100ms: with the
+  // ±28° stride the walk reads at presenter pace instead of a 3.7-strides/s
+  // scurry (the filmstrip finding).
+  const walking = entrance === 'walk' && t < (s.walkMs ?? 2100);
   if (walking) {
-    const w = walkIn(t, -140, px, s.walkMs ?? 1600, rigScale, 3);
+    const w = walkIn(t, -140, px, s.walkMs ?? 2100, rigScale, 3);
     px = w.x;
     pose = w.pose;
   } else {
@@ -53,6 +56,12 @@ export function hostScene(g: SceneCtx): void {
     if (s.gesture === 'present') { pose.rAU = 44; pose.rAL = 24; }
     if (s.gesture === 'open') { pose.rAU = 24; pose.rAL = 16; pose.lAU = -24; pose.lAL = -14; }
     if (s.gesture === 'count') { pose.rAU = 52; pose.rAL = 66; }
+    // UP-5.4 (review report) — the two SIGNATURE pool gestures the override
+    // block used to ignore (the mapper emits them; the host bypassed them):
+    // 'behind' = the hand-behind-back quiet stance, 'pointcount' = the
+    // enumerated-list index tap.
+    if (s.gesture === 'behind') { pose.rAU = -14; pose.rAL = -20; pose.lAU = -10; pose.lAL = 12; }
+    if (s.gesture === 'pointcount') { pose.rAU = 55; pose.rAL = 60; pose.lAU = -8; pose.lAL = 10; }
     // gaze toward the headline when it first appears
     if (t < 2400) pose.look = Math.min(0.5, (2400 - t) / 2400);
   }
@@ -68,14 +77,14 @@ export function hostScene(g: SceneCtx): void {
   const headX = W * 0.44;
   const headMaxW = W * 0.47;
   // stat plate anchored inside the arm's reach envelope: left edge 160px right
-  // of the figure — FIX D2 (frame audit): the plate and every palm-present
-  // target move to CHEST height (plateY 508→478, palm at plateY+42 = 520).
-  // The old palm targets sat at plateY+110 = 618 — hip height — so the coin,
-  // the statement card, the weigh pair and the $5.1M catch all presented at
-  // his thighs (audit Figures 1-2). 478 clears the headline descender block
-  // (2-line baselines 356/452 + descenders ≈474) and the caption zone (786).
+  // of the figure — FIX D2 + S7 fix (review report): the plate and every palm-
+  // present target move to TRUE chest height (plateY 478→430, palm at
+  // plateY+42 = 472). The old 478 top put the 190px card's CENTER at y≈573 —
+  // just above the hip line (611) — so the render still read waist-level.
+  // 430 centers the card at ≈525, under the headline descenders (~474) and
+  // clear of the caption zone (786).
   const plateX = px + 160;
-  const plateY = 478;
+  const plateY = 430;
   // S-06 — the palm aims just OUTSIDE the plate's left edge (was 14px INSIDE
   // the box): the hand presents the plate without ever entering it
   const palmR = { x: plateX - 42, y: plateY + 42 };  // right palm — chest present height
@@ -83,11 +92,15 @@ export function hostScene(g: SceneCtx): void {
   const pointTip = { x: headX + 60, y: 382 };        // pointing fingertip
   const companionOn = !walking && s.gesture !== 'leanIn' && s.gesture !== 'count';
   if (companionOn) {
+    // A8 — the arc chase carries the scene-group timestamp (opts.now) so a
+    // standalone re-render converges to the live target like the sequential
+    // render does; host targets only move at sentence changes, so the visible
+    // behaviour is unchanged — only render-history dependence is removed.
     if (s.stat) {
-      companionArm(pose, px, groundY, rigScale, palmR, 'present');
+      companionArm(pose, px, groundY, rigScale, palmR, 'present', { now: t });
     } else if (comp?.kind === 'weigh') {
-      companionArm(pose, px, groundY, rigScale, palmR, 'present');
-      companionArmL(pose, px, groundY, rigScale, palmL, 'present');
+      companionArm(pose, px, groundY, rigScale, palmR, 'present', { now: t });
+      companionArmL(pose, px, groundY, rigScale, palmL, 'present', { now: t });
       // AUDIT C-07 — the cradling palm: fingers curl UP under the plate edges
       // and the thumb wraps the near rim, so the plates rest IN the hands
       // instead of being stapled to their corners
@@ -98,15 +111,15 @@ export function hostScene(g: SceneCtx): void {
       // catch: right palm up, square under the drop zone
       // review fix #5 — the receiving hand CUPS under the bar (the old flat
       // open palm read as a plank stapled to the chest, not a catch)
-      companionArm(pose, px, groundY, rigScale, { x: palmR.x + 55, y: palmR.y - 6 }, 'present');
+      companionArm(pose, px, groundY, rigScale, { x: palmR.x + 55, y: palmR.y - 6 }, 'present', { now: t });
       pose.hand = 'cup';
     } else if (comp?.kind === 'coin') {
-      companionArm(pose, px, groundY, rigScale, palmR, 'present');
+      companionArm(pose, px, groundY, rigScale, palmR, 'present', { now: t });
       pose.hand = 'cup'; // S-04 — the fingers close under the token
     } else if (comp?.kind === 'statement') {
-      companionArm(pose, px, groundY, rigScale, palmR, 'present');
+      companionArm(pose, px, groundY, rigScale, palmR, 'present', { now: t });
     } else {
-      companionArm(pose, px, groundY, rigScale, pointTip, 'point');
+      companionArm(pose, px, groundY, rigScale, pointTip, 'point', { now: t });
     }
   }
 
@@ -428,23 +441,30 @@ export function drawChapterWalkOn(
     pose.lAL = 11;
     pose.look = clamp((W * 0.5 - homeX) / 420, -1, 1);
   } else {
-    // L-08 — exits right THROUGH the light blade: the blade sweeps with him
-    // over the exit window, so it reads as a door he walks out of.
-    // FIX M6 — the stride window floors at 2.6s (was 1.95s): the cadence now
-    // reads as a stride, not a shuffle, against the 1.5s entrance walk.
-    const exitDur = Math.max(2600, durMs - EXIT_AT);
-    const w = walkIn(tMs - EXIT_AT, homeX, W + 160, exitDur, rigScale, index + 9);
-    px = w.x;
-    pose = w.pose;
-    drawStickman(ctx, px, groundY, rigScale, tMs, {
-      pose,
-      flip: false,
-      faceScale: 1.5,
-      reflection: true,
-      rimBoost: 0.06,
-      vel: { lean: 0, rootY: 0, rAL: 0, rAU: 0 },
-    }, 2);
-    lightBlade(ctx, W, H, clamp01((tMs - EXIT_AT) / (exitDur * 0.62)));
+    // UP-4.1 (review report) — the walk-across exit is RETIRED: the figure
+    // STOPS at his mark, the light blade crosses HIM (0.5s) and the card cuts.
+    // Eight identical full-frame walks become one blade beat, and the exit no
+    // longer walks the far arm's cuff across the chest (A7's mid-stride read).
+    const exitAge = tMs - EXIT_AT;
+    pose = poseAt(`chapter-${index}`, EXIT_AT - 1500 + exitAge, tMs, [], []);
+    applyMood(pose, 'calm');
+    companionArm(pose, homeX, groundY, rigScale, { x: W * 0.5, y: H * 0.42 }, 'point', { fullExtend: true });
+    pose.lAU = -13;
+    pose.lAL = 11;
+    pose.look = clamp((W * 0.5 - homeX) / 420, -1, 1);
+    const fade = 1 - clamp01((exitAge - 80) / 420);
+    if (fade > 0.01) {
+      drawStickman(ctx, homeX, groundY, rigScale, tMs, {
+        pose,
+        flipScale: 1,
+        faceScale: 1.5,
+        reflection: true,
+        rimBoost: 0.06,
+        alpha: fade,
+        vel: { lean: 0, rootY: 0, rAL: 0, rAU: 0 },
+      }, 2);
+    }
+    lightBlade(ctx, W, H, clamp01(exitAge / 500));
     return;
   }
   // AUDIT C-08 — the paper turn: the mirror scale animates CONTINUOUSLY from

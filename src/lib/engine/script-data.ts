@@ -528,6 +528,21 @@ const FIGURE_SCENE_TYPES = new Set([
   'host', 'growthCurves', 'signatureCurve', 'locationMap', 'trapTile', 'iraSplit',
   'bpsCompare', 'waterfall', 'vendorCompare', 'wealthfrontCase', 'secCase',
   'distribBars', 'benchmarkBar', 'pitchDeck', 'exchangeFund', 'fiveQuestions', 'gapBars',
+  // UP-3/UP-5.4 (review report) — every figure-bearing scene, so the script
+  // gesture mapper is the ONLY pose source on narrated speech (the sentenceHash
+  // pick no longer decides what the body means).
+  'heartbeat', 'taxRates', 'turnoverBars', 'characterMatrix', 'stepUp', 'decayCurve',
+  'diMosaic', 'diDecay', 'washSale', 'tlhMechanic', 'plumbing', 'longShort',
+  'elmVerdict', 'brokerageStatement', 'feeChips', 'memoCard',
+]);
+
+// UP-3 (review report) — the DECLARED figure-less family: statement/type beats
+// where the Principal is absent BY RULE, not by accident, so the identity
+// reads as a design law rather than a patchwork. Anything outside this set
+// and FIGURE_SCENE_TYPES is a wiring bug.
+export const STATEMENT_FAMILY = new Set([
+  'coldOpen', 'statement', 'turnCard', 'policyRisk', 'quietBeat', 'rehook',
+  'titleCard', 'finalLines', 'circleBack', 'stampCard', 'endScreen',
 ]);
 
 function gestureFor(text: string, idx: number, sceneType: string): string {

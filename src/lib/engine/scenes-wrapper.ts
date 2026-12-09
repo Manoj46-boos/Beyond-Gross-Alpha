@@ -6,13 +6,18 @@
 
 import { SceneCtx } from './scene-context';
 import { PALETTE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, FONT_DISPLAY, FONT_UI, kicker, chip, hexLerp, fitText, dimRect, tagGraphic } from './theme';
-import { clamp01, easeOutCubic, easeInOutCubic, springTo, hash01 } from './easing';
+import { clamp01, clamp, easeOutCubic, easeInOutCubic, springTo, hash01 } from './easing';
 import { goldDust, impactRing, softBloom, glowLine, spinToken, floatY, microShake, focusPing } from './fx';
 import { panelTitle, barRow, statCard, lineChart } from './charts';
 import { paintStage } from './stage';
 import { dataSceneFigure } from './scenes-figure';
 
 // ── plumbing: mutual fund redemption vs ETF in-kind ──────────────────────────
+/** quadratic point (UP-4.5 spray arcs) */
+function quadPt2(a: number, c: number, b: number, t: number): number {
+  const mt = 1 - t;
+  return mt * mt * a + 2 * mt * t * c + t * t * b;
+}
 export function plumbingScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
   paintStage(ctx, W, H, t, {});
@@ -75,6 +80,37 @@ export function plumbingScene(g: SceneCtx): void {
       ctx.fillText('Buy in December → owe taxes on gains realized in March, before you owned a share.', x + 40, y + 320);
       ctx.restore();
     }
+    // UP-4.5 (review report) — the spray is an EVENT: 8 gold motes fly from the
+    // last box to a fan of holder dots along the card's right edge, staggered
+    // 60ms, so the "gains sprayed to ALL holders" trap happens on screen.
+    const sa = clamp01((t - 1900) / 400);
+    if (sa > 0) {
+      const sprayX = x + w * 0.66 + 170, sprayY = y + 165;
+      for (let k = 0; k < 8; k++) {
+        const ka = clamp01((t - 1900 - k * 60) / 420);
+        if (ka <= 0) continue;
+        const holderY = y + 90 + k * 28;
+        const holderX = x + w - 28;
+        const pxk = quadPt2(sprayX, sprayX + 60, holderX, ka);
+        const pyk = quadPt2(sprayY, sprayY - 46, holderY, ka);
+        ctx.save();
+        ctx.globalAlpha = sa * Math.sin(Math.PI * clamp01(ka)) * 0.9;
+        ctx.beginPath();
+        ctx.arc(pxk, pyk, 3.4, 0, Math.PI * 2);
+        ctx.fillStyle = rgba(PALETTE.goldBright, 0.9);
+        ctx.fill();
+        ctx.restore();
+        if (ka >= 1) {
+          ctx.save();
+          ctx.globalAlpha = 0.8;
+          ctx.beginPath();
+          ctx.arc(holderX, holderY, 5, 0, Math.PI * 2);
+          ctx.fillStyle = rgba(PALETTE.gold, 0.7);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+    }
   } else {
     // ETF: in-kind basket swap — no sale
     glassCard(ctx, x, y, w, h, { r: 18, goldEdge: true });
@@ -123,6 +159,18 @@ export function plumbingScene(g: SceneCtx): void {
     ctx.fillText('The five questions — ready to send.', rx + 32, ry + 70);
     ctx.restore();
   }
+
+  // UP-3 (review report) — the Principal presents the wrapper diagram: palm at
+  // the flow band's near edge (the sentence's box) in either branch.
+  dataSceneFigure(g, 1.8, {
+    seed: 45,
+    mood: 'neutral',
+    mode: 'present',
+    focal: (si) => {
+      const step = ((si % 3) + 3) % 3;
+      return { x: x + [60, w * 0.38, w * 0.66][step] - 8, y: 540 };
+    },
+  });
 }
 
 // ── heartbeat + $48B token ───────────────────────────────────────────────────
@@ -179,7 +227,9 @@ export function heartbeatScene(g: SceneCtx): void {
     ctx.fillText('the top 1% collect most of the benefit', CARD_X + 40, 525);
     ctx.restore();
     if (hi === 1) focusPing(ctx, CARD_X + 320, 470, g.sentenceT, 110);
-    impactRing(ctx, CARD_X + 320, 490, t, 1600, 180, 1, PALETTE.gold);
+    // A9 fix (review report) — the impact ring moves to the card's TOP EDGE
+    // (the side facing the figure): it used to park ON the $48B numeral.
+    impactRing(ctx, CARD_X + 320, 310, t, 1600, 150, 1, PALETTE.gold);
   }
   // L-02 — "File that away…" renders INSIDE the $48B card (was baseline
   // y=800, half-hidden under the caption pill whose top sits at ≈796)
@@ -196,10 +246,13 @@ export function heartbeatScene(g: SceneCtx): void {
   }
   // U6 — the Principal presents the quiet machinery: palm open at the token
   // during the pulse sentences, at the $48B card afterwards.
+  // UP-1.5 — the $48B hero card is a beam obstacle: the sight line hops OVER
+  // the card instead of slicing the numeral it protects.
   dataSceneFigure(g, 1.8, {
     seed: 41,
     mood: 'neutral',
     mode: 'present',
+    beamObstacles: [{ x: W * 0.62, y: 310, w: 640, h: 260 }],
     focal: (si) => (si <= 2 ? { x: TOKEN_X - 40, y: H * 0.52 - 60 } : { x: CARD_X + 320, y: 470 }),
   });
 }
@@ -217,9 +270,10 @@ export function distribBarsScene(g: SceneCtx): void {
   const hotZone = siDB < 0 ? -1 : siDB === 0 ? 0 : siDB === 1 ? 1 : siDB === 2 ? 3 : 2;
   const fresh = g.sentenceT != null ? clamp01(1 - g.sentenceT / 900) : 0;
   // S-05 — bars shift right of the figure margin (figure spans x≈90..330)
-  // review fix #42 — the track narrows to 0.30W: the old 0.42W track rendered
-  // the 6% punchline as a 40px stub lost in 800px of empty track.
-  const x = W * 0.30, w = W * 0.30;
+  // UP-6 (review report) — the track WIDENS back to 0.42W (the 0.30W narrow
+  // track was the 6%-stub-in-a-void read) and the verdict moves UNDER the ETF
+  // bar in its own gold-edged card, killing the dead right half.
+  const x = W * 0.30, w = W * 0.42;
   ctx.save();
   ctx.globalAlpha = hotZone === 1 || hotZone === 2 ? 0.55 : 1;
   barRow(ctx, { x, y: 345, w, h: 120, label: 'Equity mutual funds', value: 57, maxV: 100, p: clamp01((t - 300) / 900), t, landT: 1250, tone: 'down', valueText: '57%' });
@@ -239,9 +293,12 @@ export function distribBarsScene(g: SceneCtx): void {
   if (ma > 0) {
     ctx.save();
     ctx.globalAlpha = ma * (hotZone === 0 || hotZone === 1 ? 0.55 : 1);
-    setFont(ctx, 40, 800, FONT_DISPLAY);
+    // UP-6 — the verdict sits in a gold-edged card UNDER the ETF bar (was a
+    // dim line floating in the dead right half of the frame).
+    glassCard(ctx, x - 16, 668, w + 32, 76, { r: 14, goldEdge: true, alpha: 1 });
+    setFont(ctx, 34, 800, FONT_DISPLAY);
     ctx.fillStyle = PALETTE.goldBright;
-    ctx.fillText('A structural moat.', x + w + 60, 660);
+    ctx.fillText('A structural moat.', x + 24, 716);
     ctx.restore();
     // FIX F3 — the eye-landing ring frames the 6% BAR TIP (the datum the
     // moat is made of), never the middle of the verdict words it points at.
@@ -255,12 +312,24 @@ export function distribBarsScene(g: SceneCtx): void {
   // FIX F3 — during the punchline sentences the focal moves OFF the "A
   // structural moat." block onto the empty track beside the 6% tip: the
   // pointing arm marks the datum instead of crossing the words.
-  dataSceneFigure(g, 1.8, {
-    seed: 41,
-    mode: 'present',
-    impactT: t >= 2250 ? 2250 : t >= 1250 ? 1250 : undefined,
-    focal: (si) => (si <= 1 ? { x: x + w - 70, y: si === 0 ? 460 : 650 } : { x: tipEtf + 150, y: 640 }),
-  });
+  // UP-5.5 (review report) — the body answers a bar landing ONLY when it
+  // stands within 140px of the landing tip (the honest-impact rule).
+  {
+    const ROD_PX = 216; // ROD_LEN_LOCAL 120 × rigScale 1.8
+    const labelW = 286;
+    const tipMut = x + labelW + (w - labelW) * 0.57;
+    const tipE = x + labelW + (w - labelW) * 0.06;
+    dataSceneFigure(g, 1.8, {
+      seed: 41,
+      mode: 'present',
+      beamObstacles: [{ x, y: 345, w, h: 120 }, { x, y: 535, w, h: 120 }],
+      impactNear: (px: number) => {
+        const near = Math.min(Math.abs(px + ROD_PX - tipMut), Math.abs(px + ROD_PX - tipE)) < 140;
+        return near ? (t >= 2250 ? 2250 : t >= 1250 ? 1250 : undefined) : undefined;
+      },
+      focal: (si) => (si <= 1 ? { x: x + w - 70, y: si === 0 ? 460 : 650 } : { x: tipEtf + 150, y: 640 }),
+    });
+  }
 }
 
 // ── tax-managed funds (7.16 vs 6.76) ─────────────────────────────────────────
@@ -346,6 +415,10 @@ export function taxManagedScene(g: SceneCtx): void {
     seed: 43,
     mood: 'neutral',
     mode: 'point',
+    // Reviewer fix (occlusion pass) — the two bar rows are beam obstacles:
+    // the sight line used to cut through the "Tax-managed small-cap" row
+    // label en route to the verdict card.
+    beamObstacles: [{ x, y: 345, w, h: 150 }, { x, y: 555, w, h: 150 }],
     focal: (si) => {
       const zone = si < 0 ? 0 : si === 0 ? 0 : si === 1 ? 1 : 2;
       if (zone === 0) return { x: x + w * 0.72, y: 420 };
@@ -380,23 +453,27 @@ export function pitchDeckScene(g: SceneCtx): void {
     setFont(ctx, 40, 700, FONT_DISPLAY);
     ctx.fillStyle = PALETTE.ink;
     ctx.fillText(it, x + 48, y + 130);
-    // review fix #45 — ghost deck bullets under the title: the old tiles were
-    // two text lines in a 520×300 card (three near-empty boxes for 19s); the
-    // mock "slide content" lines give the tile the read of a real deck page.
-    ctx.strokeStyle = rgba(PALETTE.inkSoft, 0.30);
-    ctx.lineWidth = 2;
-    for (let li = 0; li < 3; li++) {
-      const lw = 300 - li * 62;
-      ctx.globalAlpha = ent * (0.5 - li * 0.12);
-      ctx.beginPath();
-      ctx.moveTo(x + 48, y + 212 + li * 26);
-      ctx.lineTo(x + 48 + lw, y + 212 + li * 26);
-      ctx.stroke();
-    }
+    // UP-4.4 (review report) — the tiles carry the three REAL deck claims the
+    // narration debunks, each struck through as its sentence lands: the stub
+    // slide becomes an argument the viewer watches lose.
+    const claims = ['harvest 50 losers/yr', 'no tax event ever', '2× alpha, small fee'];
+    const struck = (g.sentenceIdx ?? -1) >= i + 1;
     ctx.globalAlpha = ent;
     setFont(ctx, 28, 600, FONT_UI);
     ctx.fillStyle = PALETTE.inkFaint;
     ctx.fillText(['screenshot slide 04', 'slide 11 · confidential', 'slide 17 · draft'][i], x + 48, y + 180);
+    const claimY = y + 226;
+    ctx.fillStyle = PALETTE.inkSoft;
+    ctx.fillText(claims[i], x + 48, claimY);
+    if (struck) {
+      const cw = ctx.measureText(claims[i]).width;
+      ctx.strokeStyle = rgba(PALETTE.down, 0.9);
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(x + 44, claimY - 9);
+      ctx.lineTo(x + 52 + cw, claimY - 3);
+      ctx.stroke();
+    }
     ctx.restore();
   });
   // red pen swoosh (U1.4): routed BENEATH the cards, curving through the
@@ -419,6 +496,18 @@ export function pitchDeckScene(g: SceneCtx): void {
     ctx.stroke();
     ctx.restore();
   }
+
+  // UP-3 + UP-4.4 (review report) — the Principal WALKS the deck tile-to-tile
+  // as the narration debunks each claim (planStandPx's ≤260px walks).
+  dataSceneFigure(g, 1.8, {
+    seed: 46,
+    mood: 'neutral',
+    mode: 'point',
+    focal: (si) => {
+      const tile = clamp(si, 0, 2);
+      return { x: W * 0.10 + tile * 580 + 260, y: 560 };
+    },
+  });
 }
 
 // ── direct indexing mosaic (one block → hundreds of stocks) ──────────────────
@@ -609,21 +698,24 @@ export function exchangeFundScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
   paintStage(ctx, W, H, t, {});
   panelTitle(ctx, 'Deferral with handcuffs', W * 0.10, 210, W * 0.7, t / 2400, { kickerText: 'Lever 4 · Exchange funds' });
+  // U11 (review fix #60) — the 49.3s hold splits into a pool phase and a
+  // lockup phase (script-data sceneKeys 'c7-xfund-pool' / 'c7-xfund-lock'):
+  // each phase is a hard cut with a fresh entrance clock.
+  const phaseXF = (s.phase ?? 'both') as 'pool' | 'lock' | 'both';
+  // S39 fix (review report) — the lock phase is a FRESH composition: the $1T
+  // stat card no longer re-enters behind the padlock (the old lock phase
+  // re-showed phase 1's card, so the "fresh cut" was not fresh).
+  const sa = phaseXF === 'lock' ? 0 : clamp01((t - 300) / 700);
   // $1T stat (S-05 — shifted right of the figure margin)
   // review fix #48 — the card widens to 520 so the BlackRock label holds ~24px
   // (the old 470px card shrank it to the 18px floor); the pool shifts right
   // to keep the 8px gutter.
-  const sa = clamp01((t - 300) / 700);
   if (sa > 0) {
     ctx.save();
     ctx.globalAlpha = sa;
     statCard(ctx, { x: W * 0.185, y: 300, w: 520, h: 250, big: '$1T+', label: 'US wealth in low-basis single stock (BlackRock)', p: sa, tone: 'gold', bigSize: 88 });
     ctx.restore();
   }
-  // U11 (review fix #60) — the 49.3s hold splits into a pool phase and a
-  // lockup phase (script-data sceneKeys 'c7-xfund-pool' / 'c7-xfund-lock'):
-  // each phase is a hard cut with a fresh entrance clock.
-  const phaseXF = (s.phase ?? 'both') as 'pool' | 'lock' | 'both';
   // pool diagram: concentrated shares in → diversified basket out
   const pa = clamp01((t - (phaseXF === 'lock' ? 200 : 1100)) / 700);
   if (pa > 0 && phaseXF !== 'lock') {
@@ -814,6 +906,17 @@ export function longShortScene(g: SceneCtx): void {
       focusPing(ctx, x + w + 90 + 190, siLS % 2 === 0 ? 470 : 636, g.sentenceT, 88);
     }
   }
+
+  // UP-3 (review report) — the Principal presents the pair: palm at the hot
+  // chart's edge, then the FAJ verdict card once it is the hot zone.
+  dataSceneFigure(g, 1.8, {
+    seed: 47,
+    mood: 'neutral',
+    mode: 'present',
+    focal: (si) => (si >= 3
+      ? { x: x + w + 50 - 6, y: 540 }
+      : { x: x + w - 16, y: si % 2 === 0 ? 424 : 640 }),
+  });
 }
 
 // ── Elm Wealth verdict (the strongest counterpoint) ──────────────────────────
@@ -854,18 +957,19 @@ export function elmVerdictScene(g: SceneCtx): void {
   });
   ctx.restore();
   // coin flip verdict — emphasized in the final stage
+  // UP-4.3 (review report) — the coin FLIPS: the medallion alternates the
+  // SELL/FUND faces every half-spin (the metaphor becomes legible motion, not
+  // an unlabeled gold ball), and a small label names the two faces.
   const ca = clamp01((t - 2200) / 600) * emA(2);
   if (ca > 0) {
     ctx.save();
     ctx.globalAlpha *= ca;
-    ctx.beginPath();
-    // H2 — the medallion IS the '?' glyph's backdrop (owned)
-    // review fix #50 — the medallion moves to the card's bottom-right corner
-    // (was y=300, top edge 254, which sat UNDER the mechanics paragraph's
-    // wrapped lines that run to x≈1322): bottom-right is the one corner the
-    // text rows never reach.
-    tagGraphic('band', () => ctx.arc(w - 150, 368, 44, 0, Math.PI * 2));
-    const cg = ctx.createLinearGradient(w - 190, 330, w - 110, 406);
+    const coinX = w - 150, coinY = 368;
+    const spin = (t / 900) % 2; // full cycle: front→back→front
+    const squash = Math.abs(Math.cos(spin * Math.PI)); // 1 at face-on, 0 edge-on
+    const face = Math.floor(spin) % 2 === 0 ? 'SELL' : 'FUND';
+    tagGraphic('band', () => ctx.ellipse(coinX, coinY, Math.max(6, 44 * squash), 44, 0, 0, Math.PI * 2));
+    const cg = ctx.createLinearGradient(coinX - 44, coinY - 44, coinX + 44, coinY + 44);
     cg.addColorStop(0, '#F6E7BD');
     cg.addColorStop(1, PALETTE.goldDeep);
     ctx.fillStyle = cg;
@@ -873,15 +977,32 @@ export function elmVerdictScene(g: SceneCtx): void {
     ctx.strokeStyle = rgba(PALETTE.gold, 0.9);
     ctx.lineWidth = 3;
     ctx.stroke();
-    ctx.fillStyle = '#5A4512';
-    setFont(ctx, 30, 800, FONT_UI);
-    ctx.textAlign = 'center';
-    ctx.fillText('?', w - 150, 380);
-    ctx.textAlign = 'left';
+    if (squash > 0.34) {
+      ctx.fillStyle = '#5A4512';
+      setFont(ctx, 22, 800, FONT_UI);
+      ctx.textAlign = 'center';
+      ctx.save();
+      ctx.translate(coinX, coinY + 1);
+      ctx.scale(Math.max(0.12, squash), 1);
+      ctx.fillText(face, 0, 8);
+      ctx.restore();
+      ctx.textAlign = 'left';
+    }
     setFont(ctx, 34, 700, FONT_UI);
     ctx.fillStyle = PALETTE.goldBright;
     ctx.fillText('Even granting 0.5% of alpha: roughly a coin flip.', 60, 380);
     ctx.restore();
   }
   ctx.restore();
+
+  // UP-3 (review report) — the Principal presents the counterpoint: palm at
+  // the card's near edge, laser bridging to the coin once it lands.
+  dataSceneFigure(g, 1.8, {
+    seed: 48,
+    mood: 'calm',
+    mode: 'present',
+    focal: (si) => (si >= 2
+      ? { x: x + w - 216, y: 368 }
+      : { x: x - 6, y: 460 }),
+  });
 }

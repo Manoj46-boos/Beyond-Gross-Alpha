@@ -19,7 +19,7 @@
  * by a presenter-laser read: dark casing + gold core + landing pulse + dot.
  */
 import { SceneCtx } from './scene-context';
-import { poseAt, drawStickman, applyMood, companionArm, companionArmL, palmPosition, shoulderScreen, armReachPx, walkIn, ROD_LEN_LOCAL, type Pose } from './stickman';
+import { poseAt, drawStickman, applyMood, companionArm, companionArmL, rodTipScreen, shoulderScreen, armReachPx, walkIn, ROD_LEN_LOCAL, type Pose } from './stickman';
 import { PALETTE, rgba, tagGraphic } from './theme';
 import { clamp01, clamp, easeOutCubic } from './easing';
 
@@ -38,6 +38,30 @@ export interface FigureOpts {
   /** AUDIT R-04 — hard gesture override (a pool name); defaults to the
    *  script's beat.gestures[sentenceIdx] when the scene doesn't set one. */
   gesture?: string;
+  /** UP-1.5 (review report) — beam discipline: rects the sight line must
+   *  NEVER cross (stat plates, hero numerals, bar rows). The router bends the
+   *  beam over the first intersecting obstacle instead of slicing it. */
+  beamObstacles?: Array<{ x: number; y: number; w: number; h: number }>;
+  /** UP-5.5 (review report) — honest body impact: given the figure's resolved
+   *  stance px, return an impactT ONLY when the body stands within 140px of
+   *  the landing datum; undefined = the chart lands without a body squash. */
+  impactNear?: (px: number) => number | undefined;
+}
+
+/** UP-1.5 — 2-segment beam router: hop OVER a declared obstacle (waypoint
+ *  26px above its top edge) instead of crossing the text it protects. */
+function beamWaypoints(
+  tip: { x: number; y: number }, datum: { x: number; y: number },
+  obs: Array<{ x: number; y: number; w: number; h: number }> = []
+): Array<{ x: number; y: number }> {
+  for (const o of obs) {
+    const xHit = Math.max(tip.x, datum.x) >= o.x && Math.min(tip.x, datum.x) <= o.x + o.w;
+    const yHit = Math.max(tip.y, datum.y) >= o.y && Math.min(tip.y, datum.y) <= o.y + o.h;
+    if (xHit && yHit) {
+      return [tip, { x: (tip.x + datum.x) / 2, y: o.y - 26 }, datum];
+    }
+  }
+  return [tip, datum];
 }
 
 /** planning helper — where the figure must STAND so the datum is reachable.
@@ -116,10 +140,16 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     // rides the same lead via vel's head-lag channel)
     const lookTgt = clamp((focal.x - px) / 520, -1, 1);
     pose.look = pose.look + (lookTgt - pose.look) * easeOutCubic(clamp01((sentenceT ?? t) / 80));
-    companionArm(pose, px, groundY, rigScale, armFocal, opts.mode ?? 'point', { tipLen: tipLenLocal, instance: `d${g.chapterIdx}` });
+    // A8 — the arc chase now carries the scene-group timestamp so stale arc
+    // state from another render pass expires (deterministic re-renders)
+    companionArm(pose, px, groundY, rigScale, armFocal, opts.mode ?? 'point', { tipLen: tipLenLocal, instance: `d${g.chapterIdx}`, now: t });
     if (opts.weigh) {
+      // UP-1.4 / A3 (review report) — the far palm presents the NEIGHBOURING
+      // element at a clean target (90px under its cap), never a clamp-mangled
+      // point on the far side of the body: the companionArmL solve lands the
+      // hand ON the given target, so the scene's job is to pass a real one.
       const next = opts.focal(si + 1) ?? focal;
-      companionArmL(pose, px, groundY, rigScale, { x: Math.max(px - 175, next.x - 260), y: next.y }, 'present', { instance: `d${g.chapterIdx}` });
+      companionArmL(pose, px, groundY, rigScale, { x: next.x, y: next.y + 90 }, 'present', { instance: `d${g.chapterIdx}`, now: t });
     }
   }
 
@@ -132,14 +162,18 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     rAU: pose.rAU - (walking ? walking.pose.rAU : posePrev.rAU),
   };
 
-  drawStickman(ctx, px, groundY, rigScale, t, {
+  // Phase 2.3 law (report §6.4) — the figure owns the left margin and may
+  // slightly overlap a scene's label column: overlap creates depth. The draw
+  // is tagged OWNED so the QA text gate reads figure/label proximity as the
+  // designed layering it is (the same law class as the landing ring).
+  tagGraphic('figure', () => drawStickman(ctx, px, groundY, rigScale, t, {
     pose: walking ? walking.pose : pose,
     faceScale: 1.5, // C-02 — same mobile face floor as the host scenes
     reflection: true,
     rimBoost: 0.05,
     vel,
-    impactT: opts.impactT,
-  }, opts.seed ?? 11);
+    impactT: opts.impactNear ? opts.impactNear(px) : opts.impactT,
+  }, opts.seed ?? 11));
 
   // U1 — the presenter laser: when the focal lies beyond arm + pointer, the
   // bridge is a DARK-CASED gold beam (5px casing under a 2.4px gold core at
@@ -152,41 +186,61 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     const reach = armReachPx(rigScale, pointerPx);
     const dist = Math.hypot(armFocal.x - sh.x, armFocal.y - sh.y);
     if (dist > reach) {
-      const tip = palmPosition(pose, 1, px, groundY, rigScale, 5 + tipLenLocal);
+      // UP-1.1/UP-1.2 (review report) — the beam departs from the DRAWN tip:
+      // rodTipScreen shares drawStickman's exact rod axis (wrist cock + vel
+      // follow-through + droop), so baton, beam and datum are one line. In
+      // 'present' mode the origin is the palm (rodTipScreen returns it).
+      const tip = rodTipScreen(
+        pose, px, groundY, rigScale, vel.rAL,
+        opts.mode === 'present' ? 'present' : 'point',
+        opts.mode === 'present' ? 0 : ROD_LEN_LOCAL,
+      );
       const a = clamp01((sentenceT ?? 0) / 160) * (speaking ? 0.95 : 0.5);
       if (a > 0.02) {
-        const dx = armFocal.x - tip.x, dy = armFocal.y - tip.y;
-        const l = Math.hypot(dx, dy) || 1;
-        const endX = armFocal.x - (dx / l) * 14;
-        const endY = armFocal.y - (dy / l) * 14;
+        const pts = beamWaypoints(tip, armFocal, opts.beamObstacles);
+        const endX = armFocal.x, endY = armFocal.y;
         ctx.save();
         ctx.lineCap = 'round';
-        // 1) dark casing — separates the beam from the chart glow it crosses
-        ctx.strokeStyle = `rgba(10,14,26,${0.55 * a})`;
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        ctx.moveTo(tip.x, tip.y);
-        ctx.lineTo(endX, endY);
-        ctx.stroke();
-        // 2) gold core at constant alpha along the beam
-        ctx.strokeStyle = rgba(PALETTE.goldBright, a);
-        ctx.lineWidth = 2.4;
-        ctx.beginPath();
-        ctx.moveTo(tip.x, tip.y);
-        ctx.lineTo(endX, endY);
-        ctx.stroke();
+        const drawSeg = (from: { x: number; y: number }, to: { x: number; y: number }, shrink: number): void => {
+          const dx = to.x - from.x, dy = to.y - from.y;
+          const l = Math.hypot(dx, dy) || 1;
+          const ex = to.x - (dx / l) * shrink, ey = to.y - (dy / l) * shrink;
+          // 1) dark casing — separates the beam from the chart glow it crosses
+          ctx.strokeStyle = `rgba(10,14,26,${0.55 * a})`;
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.moveTo(from.x, from.y);
+          ctx.lineTo(ex, ey);
+          ctx.stroke();
+          // 2) gold core at constant alpha along the beam
+          ctx.strokeStyle = rgba(PALETTE.goldBright, a);
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(from.x, from.y);
+          ctx.lineTo(ex, ey);
+          ctx.stroke();
+        };
+        // last segment ends 14px short of the datum; intermediates connect
+        pts.forEach((p2, i) => {
+          if (i === 0) return;
+          drawSeg(pts[i - 1], p2, i === pts.length - 1 ? 14 : 0);
+        });
         // 3) ON-datum landing — a pulsing ring + the contact dot.
-        // H2 ownership — the ring circles its own datum by design (the same
-        // law class as impactRing): tagged so the proximity rule reads the
-        // dot-on-the-number contact as the DESIGNED device it is.
+        // UP-1.6 — ring radius drops to 9+18·rp (the old 10+26 outshouted the
+        // datum) and a 10px dark backing disc under the 4.6px gold dot so the
+        // marker survives ANY fill it lands on (kills the ring-over-text class).
         const age = (sentenceT ?? 0) % 1200;
         const rp = clamp01(age / 1200);
         tagGraphic('ring', () => {
           ctx.strokeStyle = rgba(PALETTE.goldPale, a * (1 - rp) * 0.9);
           ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.arc(armFocal.x, armFocal.y, 10 + 26 * rp, 0, Math.PI * 2);
+          ctx.arc(armFocal.x, armFocal.y, 9 + 18 * rp, 0, Math.PI * 2);
           ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(armFocal.x, armFocal.y, 10, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(8,12,22,0.78)';
+          ctx.fill();
           ctx.beginPath();
           ctx.arc(focal.x, focal.y, 4.6, 0, Math.PI * 2);
           ctx.fillStyle = rgba(PALETTE.goldPale, Math.min(1, a * 1.6));

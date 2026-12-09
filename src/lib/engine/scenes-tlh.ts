@@ -88,6 +88,15 @@ export function locationMapScene(g: SceneCtx): void {
     ctx.restore();
     if (i === hotIdx) focusPing(ctx, x + colW / 2, y - 16, g.sentenceT, 92);
   });
+
+  // UP-3 (review report) — the Principal presents the location map: open palm
+  // at the hot column's near edge (the narration walks the three columns).
+  dataSceneFigure(g, 1.8, {
+    seed: 31,
+    mood: 'neutral',
+    mode: 'present',
+    focal: (si) => ({ x: x0 + (((si % 3) + 3) % 3) * 580 + 40, y: 560 }),
+  });
 }
 
 // ── trap tile (muni in IRA) ──────────────────────────────────────────────────
@@ -174,6 +183,17 @@ export function trapTileScene(g: SceneCtx): void {
 
   // FIX G1 — bottom device: the beat's takeaway anchors the dead bottom band (baseline 740, inside CAPTION_SAFE_TOP 786)
   takeaway(ctx, W * 0.10, 740, W * 0.80, 'A muni in an IRA shelters income that was already tax-free.', clamp01((t - 2400) / 600));
+
+  // UP-3 (review report) — the Principal presents the trap: the index finger
+  // rides the conversion-flow row (the sentence's subject), verdict later.
+  dataSceneFigure(g, 1.8, {
+    seed: 33,
+    mood: 'neutral',
+    mode: 'point',
+    focal: (si) => (si <= 1
+      ? { x: W * 0.12 + W * 0.76 * 0.5, y: 480 }
+      : { x: W * 0.12 + W * 0.76 * 0.5, y: 590 }),
+  });
 }
 
 // ── IRA reality donut ($700k yours / $300k theirs) ───────────────────────────
@@ -290,7 +310,18 @@ export function bpsCompareScene(g: SceneCtx): void {
   // FIX G1 — bottom device (review fix #29 — the takeaway was quoting the TLH
   // rule "$3,000 cap" on the ASSET-LOCATION beat; it now carries this beat's
   // own conclusion, so the screenshot line matches the narration)
-  takeaway(ctx, W * 0.10, 740, W * 0.80, 'Real money — but capped by your tax-advantaged space.', clamp01((t - 2400) / 600), 30);
+  takeaway(ctx, W * 0.165, 740, W * 0.80, 'Real money — but capped by your tax-advantaged space.', clamp01((t - 2400) / 600), 30);
+
+  // UP-3 (review report) — the Principal presents the two bars: open palm at
+  // the hot bar's fill tip (Vanguard 30bps / Goldman 45bps per sentence).
+  dataSceneFigure(g, 1.8, {
+    seed: 34,
+    mood: 'neutral',
+    mode: 'present',
+    focal: (si) => (si === 1
+      ? { x: x + w * 0.52, y: 430 }
+      : { x: x + w * 0.78, y: 610 }),
+  });
 }
 
 // ── TLH mechanic (sell red → gold token → replacement) ───────────────────────
@@ -380,19 +411,19 @@ export function tlhMechanicScene(g: SceneCtx): void {
       ctx.textAlign = 'left';
       ctx.restore();
     }
-    // slot 2: the stage label — reserved baseline y+196
+    // slot 2: the stage label — reserved baseline y+196 (UP-6: +6px air)
     setFont(ctx, 28, 700, FONT_UI);
     ctx.fillStyle = PALETTE.ink;
     ctx.textAlign = 'center';
-    ctx.fillText(st.label, cx, y + 196);
+    ctx.fillText(st.label, cx, y + 202);
     ctx.textAlign = 'left';
-    // slot 3: two reserved sub lines, y+226 / y+256, ≥34px above the card foot
-    // FIX F3 (frame audit) — 20px inkFaint is below the engine's own phone
-    // legibility floor: narration-critical sub-labels floor at 26px inkMuted.
+    // slot 3: two reserved sub lines — UP-6 (review report): the gaps widen by
+    // 12px (y+240 / y+272) so the TAX ASSET tag, stage label and wrapped subs
+    // stop stacking within 70px on the film's namesake card.
     setFont(ctx, 26, 500, FONT_UI);
     ctx.fillStyle = PALETTE.inkMuted;
     wrapText(ctx, st.sub, stepW - 60, 26, 500, FONT_UI).forEach((ln, li) => {
-      ctx.fillText(ln, x + 30, y + 226 + li * 30);
+      ctx.fillText(ln, x + 30, y + 240 + li * 32);
     });
     ctx.restore();
     // connector — rides the visual row
@@ -413,6 +444,19 @@ export function tlhMechanicScene(g: SceneCtx): void {
       ctx.fill();
       ctx.restore();
     }
+  });
+
+  // UP-3 (review report) — the Principal WALKS the three steps: this is the
+  // film's namesake mechanic, so the figure moves card-to-card with the
+  // narration (planStandPx handles the ≤260px bounded walks).
+  dataSceneFigure(g, 1.8, {
+    seed: 35,
+    mood: 'neutral',
+    mode: 'point',
+    focal: (si) => {
+      const step = ((si % 3) + 3) % 3;
+      return { x: [W * 0.16, W * 0.44, W * 0.72][step] + W * 0.13, y: 546 };
+    },
   });
 }
 
@@ -640,7 +684,9 @@ export function vendorCompareScene(g: SceneCtx): void {
   paintStage(ctx, W, g.H, t, {});
   panelTitle(ctx, 'Both are real. Only one is disinterested.', W * 0.10, 220, W * 0.8, t / 2400, { kickerText: 'Lever 2 · Read the footnote' });
   const cards = [
-    { x: W * 0.10, big: '0.8–1.0%', label: 'independent research', sub: 'FAJ — wash-sale compliant, after costs', tone: 'gold' },
+    // Reviewer fix (occlusion pass) — the independent plate shifts right of
+    // the figure margin (0.10W→0.155W): its 0.8–1.0% value sat under his head.
+    { x: W * 0.155, big: '0.8–1.0%', label: 'independent research', sub: 'FAJ — wash-sale compliant, after costs', tone: 'gold' },
     { x: W * 0.54, big: '2.3%', label: 'vendor research', sub: 'Aperio — sells direct indexing; needs short-term gains to offset', tone: 'platinum' },
   ];
   // AUDIT R-02 — D17 sentence-cadence wiring: sentences 0/3 light the vendor
@@ -667,7 +713,19 @@ export function vendorCompareScene(g: SceneCtx): void {
   // FIX G1 — bottom device (review fix #34 — the old line quoted a 9bps FEE
   // comparison the narration never makes on this beat; the replacement stays
   // inside the beat's own claim)
-  takeaway(ctx, W * 0.10, 740, W * 0.80, 'Vendor alpha is a marketing number until it is audited after tax.', clamp01((t - 2400) / 600), 30);
+  takeaway(ctx, W * 0.165, 740, W * 0.80, 'Vendor alpha is a marketing number until it is audited after tax.', clamp01((t - 2400) / 600), 30);
+
+  // UP-3 (review report) — the Principal presents the two plates: palm at the
+  // hot plate's near edge per sentence (independent ↔ vendor).
+  dataSceneFigure(g, 1.8, {
+    seed: 36,
+    mood: 'neutral',
+    mode: 'present',
+    focal: (si) => {
+      const hot = si < 0 ? 0 : (si === 0 || si === 3 ? 1 : si === 2 || si === 5 ? 0 : si % 2);
+      return { x: (hot === 1 ? W * 0.54 : W * 0.155) - 6, y: 545 };
+    },
+  });
 }
 
 // ── Wealthfront production case ──────────────────────────────────────────────
@@ -724,7 +782,18 @@ export function wealthfrontCaseScene(g: SceneCtx): void {
   }
 
   // FIX G1 — bottom device: the beat's takeaway anchors the dead bottom band (baseline 740, inside CAPTION_SAFE_TOP 786)
-  takeaway(ctx, W * 0.10, 740, W * 0.80, 'Published results are gross until taxed — ask for the after-tax column.', clamp01((t - 2400) / 600));
+  takeaway(ctx, W * 0.165, 740, W * 0.80, 'Published results are gross until taxed — ask for the after-tax column.', clamp01((t - 2400) / 600));
+
+  // UP-3 (review report) — the Principal presents the production case: palm at
+  // the $161M plate's near edge, then the 3-day tariff card's edge.
+  dataSceneFigure(g, 1.8, {
+    seed: 37,
+    mood: 'neutral',
+    mode: 'present',
+    focal: (si) => (si >= 2
+      ? { x: W * 0.54 - 6, y: 480 }
+      : { x: W * 0.10 - 6, y: 480 }),
+  });
 }
 
 // ── decay curve (tax alpha decays) ───────────────────────────────────────────

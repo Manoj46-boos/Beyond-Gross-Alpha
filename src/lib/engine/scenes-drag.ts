@@ -102,6 +102,15 @@ export function brokerageStatementScene(g: SceneCtx): void {
     }
   });
   ctx.restore();
+
+  // UP-3 (review report) — the Principal presents the statement: open palm at
+  // the card's near (left) edge, so the film's key document has a presenter.
+  dataSceneFigure(g, 1.8, {
+    seed: 20,
+    mood: 'calm',
+    mode: 'present',
+    focal: () => ({ x: W * 0.62 - 390 - 6, y: H * 0.5 + 60 }),
+  });
 }
 
 // ── fee compression chips (Cerulli) ──────────────────────────────────────────
@@ -118,11 +127,13 @@ export function feeChipsScene(g: SceneCtx): void {
   // hero stat: 83% (FIX F6 — the plate recedes via its OWN alpha when another
   // zone is narrated; the value text is never washed under a dim overlay)
   statCard(ctx, {
-    x: W * 0.10, y: 350, w: 560, h: 380,
+    // Reviewer fix (occlusion pass) — the plate shifts right of the figure
+    // margin (x 0.10W→0.165W): at 0.10W the 83% numeral sat under his head.
+    x: W * 0.165, y: 350, w: 560, h: 380,
     big: '83%', label: 'advisors charging <1% on $5M+ clients by 2026', sub: 'average fees → ⅔ of a point (Cerulli)', p: clamp01((t - 300) / 900), tone: 'gold', bigSize: 130,
     alpha: hotIdx >= 0 && hotIdx !== 0 ? 0.62 : 1,
   });
-  if (hotIdx === 0) focusPing(ctx, W * 0.10 + 280, 540, g.sentenceT, 96);
+  if (hotIdx === 0) focusPing(ctx, W * 0.165 + 280, 540, g.sentenceT, 96);
   // the squeeze visual: fee arrow down, tax work fading
   const x2 = W * 0.58, y2 = 380;
   const ent2 = clamp01((t - 1100) / 700);
@@ -133,19 +144,26 @@ export function feeChipsScene(g: SceneCtx): void {
     // review fix #19 — the squeeze visual grows (640×340 card, 470×190 chart):
     // the old 440×170 chart inside 620×320 left the frame's data area undersized.
     glassCard(ctx, x2, y2, 640, 340, { r: 18, alpha: dimSqueeze ? 0.55 : 1 });
-    // fee line descending
-    const pts: [number, number][] = [];
-    for (let i = 0; i <= 8; i++) pts.push([i / 8, 1.0 - (i / 8) * 0.62]);
+    // UP-4.2 (review report) — the empty hairline becomes the DIVERGENCE CHART
+    // the claim actually makes: advisory fees fall (gold) while tax-management
+    // hours fall FASTER (violet, dashed) — two crossing series, grid + axes.
+    const squeezePts: [number, number][] = [[0, 100], [25, 88], [50, 76], [75, 70], [100, 66]];
     lineChart(ctx, {
-      x: x2 + 90, y: y2 + 74, w: 470, h: 190,
-      series: [{ tone: 'gold', points: pts.map(([a, b]) => [a * 100, b * 100]) }],
-      p: clamp01((t - 1300) / 1200), t,
-      yFormat: () => '', gridLines: 3, showAxis: false,
-      annotations: [{ at: 1, label: '→ 0.66%', tone: 'gold' }],
+      x: x2 + 90, y: y2 + 84, w: 470, h: 200,
+      series: [
+        { tone: 'gold', points: squeezePts, width: 5 },
+        { tone: 'violet', points: squeezePts.map(([xx, yy]) => [xx, yy * 1.9 - 55]), width: 4.2, dashed: true },
+      ],
+      p: clamp01((t - 1300) / 1400), t,
+      yFormat: (v: number) => `${Math.round(v)}`, gridLines: 3,
+      annotations: [
+        { at: 1, label: 'fee → 0.66%', tone: 'gold' },
+        { at: 0.62, label: 'tax work → 0', tone: 'violet' },
+      ],
     });
     setFont(ctx, 28, 600, FONT_UI);
     ctx.fillStyle = PALETTE.inkFaint;
-    ctx.fillText('average advisory fee', x2 + 90, y2 + 64);
+    ctx.fillText('fee ↓   ·   tax-management hours ↓↓', x2 + 90, y2 + 64);
     // "tax management: invisible" chip — AUDIT T-01: fitText guard so the
     // 55-char pill fits to x=1880 instead of being guillotined at 1920.
     // R-02 — the chip is the third cadence element: it pops when its
@@ -168,7 +186,18 @@ export function feeChipsScene(g: SceneCtx): void {
   // FIX G1 — bottom device: the beat's takeaway anchors the dead bottom band
   // (review fix #19 — 34px: the old 28px inkMuted line left the bottom-left
   // quadrant reading empty at a glance)
-  takeaway(ctx, W * 0.10, 742, W * 0.80, 'The fee you can see is not the fee you pay.', clamp01((t - 2400) / 600), 34);
+  takeaway(ctx, W * 0.165, 742, W * 0.80, 'The fee you can see is not the fee you pay.', clamp01((t - 2400) / 600), 34);
+
+  // UP-3 (review report) — the Principal presents the beat: palm at the 83%
+  // plate's near edge, squeeze chart narrated by the laser when it is hot.
+  dataSceneFigure(g, 1.8, {
+    seed: 23,
+    mood: 'calm',
+    mode: 'present',
+    focal: (si) => (si % 3 === 1 || si % 3 === 2
+      ? { x: W * 0.58 - 6, y: 550 }
+      : { x: W * 0.165 - 6, y: 540 }),
+  });
 }
 
 // ── compliance memo (redactions + E&O stamp) ────────────────────────────────
@@ -270,15 +299,26 @@ export function memoCardScene(g: SceneCtx): void {
   if (humanA > 0) {
     ctx.save();
     ctx.globalAlpha = humanA;
-    // review fix #20b — the left paragraph is quieter (38px, 440px wrap): the
-    // memo card owns the frame while the human aside stays a caption.
+    // review fix #20b — the left paragraph is quieter (38px): the memo card
+    // owns the frame while the human aside stays a caption.
+    // Reviewer fix (occlusion pass) — the paragraph indents to x=300 with a
+    // 330px wrap: at x=120 its last lines ran under the presenter's head.
     setFont(ctx, 38, 600, FONT_DISPLAY);
     ctx.fillStyle = PALETTE.ink;
-    wrapText(ctx, 'Advisors are people. Loss aversion makes selling a loser feel like failure — even when it’s a win.', 440, 38, 600, FONT_DISPLAY).forEach((ln, i) => {
-      ctx.fillText(ln, 120, 310 + i * 54);
+    wrapText(ctx, 'Advisors are people. Loss aversion makes selling a loser feel like failure — even when it’s a win.', 330, 38, 600, FONT_DISPLAY).forEach((ln, i) => {
+      ctx.fillText(ln, 300, 310 + i * 46);
     });
     ctx.restore();
   }
+
+  // UP-3 (review report) — the Principal presents the memo: palm at the
+  // document's near (left) edge; the hot redacted line rides the laser.
+  dataSceneFigure(g, 1.8, {
+    seed: 25,
+    mood: 'calm',
+    mode: 'present',
+    focal: () => ({ x: W * 0.56 - 430 - 6, y: H * 0.47 + 40 }),
+  });
 }
 
 // ── Schwab rate plates ───────────────────────────────────────────────────────
@@ -319,16 +359,21 @@ export function taxRatesScene(g: SceneCtx): void {
     ctx.save();
     ctx.globalAlpha = fa * 0.85;
     setFont(ctx, 28, 500, FONT_UI);
-    ctx.fillStyle = PALETTE.inkFaint;
+    // UP-6 (review report) — assumption footnote inkFaint → inkMuted: the
+    // #5D6C85 model line was near-invisible at phone brightness.
+    ctx.fillStyle = PALETTE.inkMuted;
     ctx.fillText('Model: 30 years · 6% capital-gains return · 0% dividends · 2026 top federal rates · excludes state tax', W * 0.27, 776);
     ctx.restore();
   }
   // U6 (review fix #61) — the Principal presents the three rates: the near
   // hand points at the HOT plate's value for the playing sentence.
+  // UP-1.5 — the sight line must never slice a receded plate: the three
+  // plates are declared beam obstacles and the beam hops over them.
   dataSceneFigure(g, 1.8, {
     seed: 21,
     mood: 'neutral',
     mode: 'point',
+    beamObstacles: [0, 1, 2].map((i) => ({ x: W * 0.27 + i * 464, y: 330, w: 430, h: 400 })),
     focal: (si) => {
       const idx = ((si % 3) + 3) % 3;
       return { x: W * 0.27 + idx * 464 + 215, y: 470 };
@@ -521,8 +566,10 @@ export function characterMatrixScene(g: SceneCtx): void {
     }
     ctx.restore();
   });
-  // U3.3 — the eye lands on the row being narrated
-  if (hotIdx >= 0) focusPing(ctx, W * 0.30 + 70, 300 + hotIdx * 88 + 8, g.sentenceT, 76);
+  // U3.3 + A9 fix (review report) — the eye lands on the row being narrated:
+  // the ping moves to the row's NOTE column (x + w·0.72), clear of the LABEL
+  // text it used to cross ("REIT distributions" read through the ring).
+  if (hotIdx >= 0) focusPing(ctx, W * 0.30 + W * 0.60 * 0.72, 300 + hotIdx * 88 + 36, g.sentenceT, 76);
   // U6 — the Principal presents the matrix; the hand points at the HOT row
   dataSceneFigure(g, 1.8, {
     seed: 24,
@@ -739,6 +786,17 @@ export function benchmarkBarScene(g: SceneCtx): void {
 
   // FIX G1 — bottom device: the beat's takeaway anchors the dead bottom band (baseline 742, inside CAPTION_SAFE_TOP 786)
   takeaway(ctx, W * 0.30, 742, W * 0.60, 'The floor is after-tax: beat it before you buy complexity.', clamp01((t - 2400) / 600), 30);
+
+  // UP-3 (review report) — the Principal presents the floor: index finger at
+  // the benchmark bar's value zone, then the verdict card once it is hot.
+  dataSceneFigure(g, 1.8, {
+    seed: 44,
+    mood: 'neutral',
+    mode: 'point',
+    focal: (si) => (si <= 2
+      ? { x: x + w * 0.72, y: 435 }
+      : { x: x + 160, y: 596 }),
+  });
 }
 
 export { spinToken, hash01, fmtComma, hexLerp, floatY };
