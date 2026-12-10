@@ -52,10 +52,11 @@ def main():
     # the shipped script (14 violations incl. an off-canvas save asset) while
     # the render path never ran it. The gate now runs BEFORE the multi-hour
     # frame render: a red gate aborts here, not after 7.5 hours of frames.
+    # GATE C1 (BGA visual review) — the 25 fixed timestamps were a smoke test
+    # (with real TTS durations they land on different scenes). Full sweep:
+    # one frame every 5s ≈ 293 frames ≈ 4 min on 4 vCPU — complete coverage.
     sh(['node', 'tools/render-frames.mjs', '--out', 'qa-gate', '--check-text',
-        '--times', '8000,27000,48000,70000,110000,138000,180000,215000,250000,'
-        '295000,420000,460000,577000,652000,705000,802000,896000,928000,'
-        '1056000,1215000,1310000,1363000,1398000,1415000,1440000'])
+        '--step', '5'])
 
     # 3) parallel chunks (Kaggle: 4 vCPU → 4 workers; each writes its own dir)
     per = math.ceil(total / args.workers)

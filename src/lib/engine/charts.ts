@@ -458,8 +458,11 @@ export function waterfall(
     // keeps them readable on a phone at 60% brightness
     ctx.fillStyle = PALETTE.inkMuted;
     ctx.textAlign = 'center';
-    wrapText(ctx, s.label, stepW * 0.94, 22, 600, FONT_UI).forEach((ln, li) => {
-      ctx.fillText(ln, cx, y + h + 26 + li * 24);
+    // FLAW A7 (BGA visual review) — narration-critical step labels 22 → 28px
+    // (the repo's own U6/UP-6 phone floor; panel round 1 still read 26 as
+    // small against the 62px numerals above). Pitch 24 → 32.
+    wrapText(ctx, s.label, stepW * 0.94, 28, 600, FONT_UI).forEach((ln, li) => {
+      ctx.fillText(ln, cx, y + h + 26 + li * 32);
     });
     ctx.textAlign = 'left';
     // connector to next

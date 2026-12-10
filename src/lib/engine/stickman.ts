@@ -294,7 +294,9 @@ function clothCrease(ctx: CanvasRenderingContext2D, x: number, y: number, axisDe
   ctx.beginPath();
   ctx.arc(x, y, r, (90 - axisDeg - 38) * D2R, (90 - axisDeg + 38) * D2R);
   // UP-2.6 (review report) — alpha 0.30 → 0.18: a crease, not a pin ring.
-  ctx.strokeStyle = 'rgba(5,8,16,0.18)';
+  // FLAW A2 (BGA visual review) — back up to 0.26: with the smaller, darker
+  // joint cap the crease must carry the bend read again.
+  ctx.strokeStyle = 'rgba(5,8,16,0.26)';
   ctx.lineWidth = 1.5;
   ctx.lineCap = 'round';
   ctx.stroke();
@@ -306,13 +308,17 @@ function clothCrease(ctx: CanvasRenderingContext2D, x: number, y: number, axisDe
  *  drawn smaller, INSIDE the covered joint). */
 function jointCap(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, far: boolean): void {
   const g = ctx.createRadialGradient(x - r * 0.4, y - r * 0.4, r * 0.15, x, y, r);
-  // UP-2.6 (review report) — the cap fills from the SAME bone-gradient family
-  // (lit→mid only, no dark stop), so the elbow/knee reads as continuous cloth
-  // instead of a sewn-on disc; the radius covers the full width step.
-  g.addColorStop(0, far ? hexLerp(SUIT.lit, SUIT.mid, 0.42) : hexLerp(SUIT.lit, SUIT.mid, 0.18));
-  g.addColorStop(1, far ? hexLerp(SUIT.mid, SUIT.dark, 0.35) : hexLerp(SUIT.mid, SUIT.dark, 0.22));
+  // FLAW A2 (BGA visual review) — the cap previously filled LIGHTER than the
+  // surrounding bone (lit-heavy stops at r*0.98), which rendered the classic
+  // wooden-mannequin ball joint at every elbow and knee. The cap now fills
+  // from the MID bone tone (never lighter than the limb) and shrinks to 0.80r
+  // so it hides under the cloth: the joint reads as a sleeve bend, not a disc.
+  // (Benchmark: premium-character silhouette law — designed shapes, no
+  // articulated-dummy tells; verified on host 64s + wash-sale 598s crops.)
+  g.addColorStop(0, far ? SUIT.mid : hexLerp(SUIT.mid, SUIT.lit, 0.18));
+  g.addColorStop(1, far ? SUIT.dark : SUIT.mid);
   ctx.beginPath();
-  ctx.arc(x, y, r * 0.98, 0, Math.PI * 2);
+  ctx.arc(x, y, r * 0.80, 0, Math.PI * 2);
   ctx.fillStyle = g;
   ctx.fill();
 }
@@ -441,9 +447,13 @@ function accentEnv(t: number, wordTimes: number[], words: string[]): number {
  * release window is now RISE 104ms → HOLD 100ms (two+ frames at the extreme —
  * the classic animator's beat) → release, and the magnitude cap is 18°.
  * Applied ONLY to the shoulder and elbow channels — hips and torso sway stay
- * quiet, or the figure reads as nervous rather than intentional. */
-function anticipation(from: number, to: number, st: number, mag = 18): number {
-  const WINDOW = 204, HOLD = 100;
+ * quiet, or the figure reads as nervous rather than intentional.
+ * FLAW A6 (BGA visual review) — the 204ms window and 18° cap sat below the
+ * perception threshold at 30fps (no anticipation was discernible on the
+ * filmstrips). Window 204 → 320ms, cap 18 → 26°: the counter-move now
+ * occupies ~10 frames and reads as intent, not jitter. */
+function anticipation(from: number, to: number, st: number, mag = 26): number {
+  const WINDOW = 320, HOLD = 100;
   const d = to - from;
   const amp = Math.min(mag, Math.abs(d) * 0.45);
   if (amp < 0.35 || st < 0) return 0;
@@ -519,17 +529,43 @@ export function poseAt(
   p.browAsym = Math.max(0, acc) * 0.4;
   p.lid += Math.max(0, acc) * 0.18;
 
-  // idle life
-  // U3 (review fix #3) — idle amplitudes raised into the perceptual band: the
-  // old ±1.6/2.4px root shift, ±0.6° torso and ±1.1° head were sub-perceptual
-  // at 1080p, so the stopped stance read as a talking slide. Breath (2400ms),
-  // slower weight (4600ms) and sway (5100/6200ms) channels are unchanged —
-  // only amplitude rises so stopped frames visibly differ every ~2s.
+  // ── idle life ──
+  // FLAW A3 (BGA visual review) — micro-gesture scheduler. The breath channels
+  // stay, but a DETERMINISTIC pose event now fires every 2.9–3.8s: weight
+  // shift, head turn, arm re-carriage or a prop glance, rising and falling on
+  // a 620ms ease. The old ±3–5px sine channels computed to a sub-perceptual
+  // shimmer — stopped frames were near-identical across 2s+ holds (verified on
+  // the 53–57s filmstrip). (Benchmark: high-retention explainers re-focus the
+  // eye with a visible body event every 2–4s; the repo's own claim "stopped
+  // frames visibly differ every ~2s" is now actually met on screen.)
   const br = Math.sin(t / 2400);
   p.torsoTilt += br * 1.1;
   p.rootY = Math.sin(t / 2400 + 1.2) * 3.4 + Math.sin(t / 4600) * 5.2; // weight shift
   p.lean += Math.sin(t / 6200) * 1.4;
   p.headTilt += Math.sin(t / 5100 + 1.7) * 2.0;
+  const cyc = 2900 + (h % 900);                    // 2.9–3.8s per event
+  const local = t % cyc;
+  const evI = Math.floor(t / cyc);
+  const ev = hash01(evI + h);                      // which micro-gesture
+  const kEv = easeInOutSine(clamp01(local / 620)) * (1 - easeInOutSine(clamp01((local - cyc * 0.55) / 620)));
+  let lookKick = 0;
+  if (ev < 0.34) {
+    // weight shift + counter-lean
+    p.rootY += 9 * kEv * (hash01(evI + h + 9) > 0.5 ? 1 : -1);
+    p.lean += 2.2 * kEv;
+    p.pelvisTilt += 2 * kEv;
+  } else if (ev < 0.62) {
+    // head turn (kicks the gaze after the saccade block below) + tilt
+    lookKick = (hash01(evI + h + 3) - 0.5) * 1.2;
+    p.headTilt += 3.2 * kEv;
+  } else if (ev < 0.84) {
+    // arm re-carriage (both hands, small)
+    p.rAU += 7 * kEv; p.rAL += 9 * kEv; p.lAU -= 6 * kEv;
+  } else {
+    // prop glance: chin dips toward the hand
+    p.headNod = Math.max(p.headNod, 0.5 * kEv);
+    p.headTilt += 2.4 * kEv;
+  }
   p.rAU += Math.sin(t / 3100 + 0.5) * 3.0;
   p.lAU -= Math.sin(t / 3400 + 1.9) * 3.0;
   p.rAL += Math.sin(t / 2900) * 3.4;
@@ -552,6 +588,9 @@ export function poseAt(
   const segAge = (t + gazeOff) % 3400;
   const gazeTgt = (hash01(seg * 7.31 + h * 3.7) - 0.5) * 1.1;
   p.look = gazeTgt * easeOutCubic(clamp01(segAge / 80)) + Math.sin(segAge / 900) * 0.05;
+  // A3 — the scheduler's head-turn event kicks the gaze too (added after the
+  // saccade block so the event survives it; hostScene overrides still win)
+  p.look = clamp(p.look + lookKick, -1, 1);
 
   p.mouth = talkAt(t, wordTimes);
   return p;
@@ -568,12 +607,14 @@ export function walkPose(phase: number, speed: number): Pose {
   const s = Math.sin(pp);
   const s2 = Math.sin(pp + Math.PI); // other leg
   // arm carriage: swing with the stride, elbows easing as the arm passes the body
-  // M-01 — arm counter-swing with a REAL elbow flex of 8–26° across the
-  // cycle (speed-independent — the old 14..30·speed read as straight tubes)
-  // U3 — swing amplitude +25% (±30°→±37.5°): the carriage must read at 1080p
-  p.rAU = 8 + s * 37.5 * speed;
+  // M-01 — arm counter-swing with a REAL elbow flex of 8–26° across the cycle
+  // (speed-independent — the old 14..30·speed read as straight tubes)
+  // FLAW A4 (BGA visual review) — swing ±37.5° → ±26°: with ±28° thighs the old
+  // carriage swung wider than the legs (scissor lunges). Now matched to the leg
+  // swing so the carriage reads, not lurches.
+  p.rAU = 8 + s * 26 * speed;
   p.rAL = 26 - 18 * (0.5 + 0.5 * s);
-  p.lAU = -8 + s2 * 37.5 * speed;
+  p.lAU = -8 + s2 * 26 * speed;
   p.lAL = 26 - 18 * (0.5 + 0.5 * s2);
   // (legs are driven from walkPhase inside legDraw — same phase, same source of truth)
   // swing = fraction of the cycle this leg is OFF the ground (cos < 0); the
@@ -695,27 +736,28 @@ function drawFace(
   hg.addColorStop(1, HAIR.dark);
   const hairPath = (): void => {
     ctx.beginPath();
-    // nape — REAL mass behind the head (UP-2.5 review report: the first vertex
-    // pushes to −1.06R and the crown control to −1.30R so the back volume and
-    // the crown clearly break the skull's parallel — no swim-cap read).
-    ctx.moveTo(-R * 1.06, R * 0.30);
-    ctx.quadraticCurveTo(-R * 1.24, -R * 0.24, -R * 0.90, -R * 0.98);
-    // crown — asymmetric quiff, peak left of the parting
-    // review fix #7 — the old peak control (-0.58R, -1.26R) spiked into a point
-    // that read as a beret tip. The peak is lowered and widened into a rounded
-    // crest; the silhouette keeps its three notches and the nape mass.
-    ctx.quadraticCurveTo(-R * 0.66, -R * 1.30, -R * 0.16, -R * 1.24);
-    ctx.quadraticCurveTo(R * 0.32, -R * 1.29, R * 0.60, -R * 1.08);   // notch 1
-    ctx.quadraticCurveTo(R * 0.86, -R * 1.14, R * 1.00, -R * 0.84);   // notch 2
-    ctx.quadraticCurveTo(R * 1.14, -R * 0.50, R * 1.00, -R * 0.28);   // notch 3 dip
-    ctx.quadraticCurveTo(R * 1.10, -R * 0.10, R * 0.94, R * 0.06);    // temple taper
-    // front hairline — a compact band ~0.05-0.14R above the brow line
-    // (eyeY -0.18R, brows ≈ -0.46R): a tight deliberate forehead, not a recede.
-    // UP-2.5 — the front dip raises to −0.62R: more forehead, less helmet.
-    ctx.quadraticCurveTo(R * 0.74, -R * 0.40, R * 0.42, -R * 0.56);
-    ctx.quadraticCurveTo(R * 0.06, -R * 0.62, -R * 0.36, -R * 0.56);  // parting dip
-    ctx.quadraticCurveTo(-R * 0.72, -R * 0.46, -R * 0.92, -R * 0.12);
-    ctx.quadraticCurveTo(-R * 1.00, R * 0.10, -R * 1.06, R * 0.30);   // nape close
+    // FLAW A1 (BGA visual review) — the previous mass reached −1.30R crown /
+    // −1.24R nape and read as a silver swim-cap ≈ 40% of the head's area at
+    // host scale. This rebuild cuts the mass ~40%: crown ≤ −1.10R, nape
+    // ≤ −0.92R, three sharper silhouette notches, a visible temple taper and
+    // the same 0.05–0.14R forehead band. The seam + strands (below) now carry
+    // the grooming read instead of the blob. (Benchmark: the code's own
+    // CHARACTER LAW acceptance — "the T4 thumbnail at 320px reads as the
+    // Beyond Gross Alpha gentleman"; verified on the rendered T4/T5.)
+    // nape — breaks the skull just enough to read as hair, not a helmet
+    ctx.moveTo(-R * 0.94, R * 0.26);
+    ctx.quadraticCurveTo(-R * 1.06, -R * 0.30, -R * 0.82, -R * 0.92);
+    // crown — low asymmetric crest, no beanie dome
+    ctx.quadraticCurveTo(-R * 0.58, -R * 1.10, -R * 0.10, -R * 1.05);
+    ctx.quadraticCurveTo(R * 0.36, -R * 1.09, R * 0.62, -R * 0.92);   // notch 1
+    ctx.quadraticCurveTo(R * 0.84, -R * 0.96, R * 0.94, -R * 0.66);   // notch 2
+    ctx.quadraticCurveTo(R * 1.02, -R * 0.38, R * 0.92, -R * 0.18);   // notch 3 dip
+    ctx.quadraticCurveTo(R * 1.00, -R * 0.06, R * 0.88, R * 0.08);    // temple
+    // front hairline — the forehead band stays hair-to-brow clear
+    ctx.quadraticCurveTo(R * 0.70, -R * 0.38, R * 0.40, -R * 0.54);
+    ctx.quadraticCurveTo(R * 0.04, -R * 0.60, -R * 0.36, -R * 0.54);  // parting dip
+    ctx.quadraticCurveTo(-R * 0.66, -R * 0.44, -R * 0.84, -R * 0.10);
+    ctx.quadraticCurveTo(-R * 0.92, R * 0.08, -R * 0.94, R * 0.26);   // nape close
     ctx.closePath();
   };
   ctx.fillStyle = hg;
@@ -730,8 +772,8 @@ function drawFace(
   }
   // FIX C1 — the part: a darker seam along the parting fall so the sweep has
   // a drawn origin — hair reads as styled, not moulded onto the skull
-  ctx.strokeStyle = rgba('#333B4C', 0.55);
-  ctx.lineWidth = Math.max(1.2, 1.4 * k);
+  ctx.strokeStyle = rgba('#333B4C', 0.65);
+  ctx.lineWidth = Math.max(1.4, 1.8 * k);
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(-R * 0.34, -R * 0.55);
@@ -753,7 +795,9 @@ function drawFace(
     ctx.save();
     hairPath();
     ctx.clip();
-    ctx.strokeStyle = rgba('#DDE4EF', 0.40);
+    // FLAW A1 (BGA visual review) — strands drop 0.40 → 0.28: with the smaller
+    // silhouette the silver reads as sheen on groomed hair, not as a pale cap.
+    ctx.strokeStyle = rgba('#DDE4EF', 0.28);
     ctx.lineWidth = sw(1.3);
     ctx.lineCap = 'round';
     const strands: Array<[number, number, number, number, number, number]> = [
@@ -1153,24 +1197,24 @@ export function drawStickman(
   // (push-off) is vy < 0 → stretch, downward motion (landing) → squash
   const vyPS = (r.vel?.rootY ?? 0) * (1000 / 90);
   sy += clamp(-0.0009 * vyPS, -0.05, 0.05);
-  // M-03 + AUDIT C-09 — impact squash at FILM-visible amplitude. FIX M3 —
-  // raised into the perception band: a 2-frame rise to 12%, a 2-frame
-  // overshoot to 13.5%, then a damped recoil (stretch up to 6%) into settle.
-  // The clamp moves to 0.86..1.10 so the compress actually reaches the screen
-  // (the old floor clipped the 9% event before it landed).
+  // M-03 + AUDIT C-09 — impact squash at FILM-visible amplitude.
+  // FLAW A6 (BGA visual review) — the 12% peak over 66ms was below perception
+  // at 30fps; the compress now rises to 16% over 100ms (3 frames), overshoots
+  // to 17.5%, then a damped recoil (stretch up to 6%) into settle. The clamp
+  // floor moves to 0.82 so the compress reaches the screen.
   let impactAmp = 0;
   if (r.impactT != null) {
     const age = t - r.impactT;
     if (age >= 0 && age < 900) {
       let a: number;
-      if (age < 66) a = 0.12 * (age / 66);                       // rise to 12%
-      else if (age < 100) a = 0.12 + 0.015 * ((age - 66) / 34);  // overshoot 13.5%
-      else a = 0.135 * Math.exp(-(age - 100) / 210) * Math.cos((age - 100) / 160);
+      if (age < 100) a = 0.16 * (age / 100);                      // rise to 16%
+      else if (age < 140) a = 0.16 + 0.015 * ((age - 100) / 40);  // overshoot 17.5%
+      else a = 0.175 * Math.exp(-(age - 140) / 210) * Math.cos((age - 140) / 160);
       impactAmp = Math.max(0, a);
       sy -= Math.max(-0.06, a);
     }
   }
-  sy = clamp(sy, 0.86, 1.10);
+  sy = clamp(sy, 0.82, 1.10);
   const sx = 1 - (sy - 1) * 0.6;
   ctx.scale(sx, sy);
 
@@ -1192,10 +1236,11 @@ export function drawStickman(
     if (p.walkPhase >= 0) {
       const wph = p.walkPhase * Math.PI * 2 + (side === 1 ? 0 : Math.PI);
       const sp = ((wph / (Math.PI * 2)) % 1 + 1) % 1;
-      // UP-5.1 (review report) — thigh swing ±22°→±28°: with the wider hips the
-      // stride stays natural, the visible stride LENGTHENS (2·sin28°·122 local),
-      // and the walk reads at presenter pace once walkMs stretches (call sites).
-      thighAng = Math.sin(wph) * 28 * p.walkSpeed + (near ? 0.5 : -0.5);
+      // FLAW A4 (BGA visual review) — thigh swing ±28° → ±20°: the ±28° lunge
+      // read as split strides on the walk filmstrips; ±20° with the stride
+      // re-lock (walkIn) and longer clocks gives a presenter stride with zero
+      // slide (stride ≈ 84·rigScale px of foot travel per cycle).
+      thighAng = Math.sin(wph) * 20 * p.walkSpeed + (near ? 0.5 : -0.5);
       // knee: deep flexion mid-swing (foot clears the floor), STRAIGHT support
       // through stance — knee bend → ~0 at the pass position (U2.5; the old
       // formula was inverted: the stance leg bent 46° while the swing leg
@@ -1246,7 +1291,8 @@ export function drawStickman(
     }
     // FIX C7 — rounded joint cap bridges the bone width step, then a smaller
     // crease reads as trouser cloth INSIDE the covered joint
-    jointCap(ctx, knee.x, knee.y, W * 0.38, !near);
+    // FLAW A2 (BGA visual review) — cap radius W*0.38 → W*0.30 (under-cloth)
+    jointCap(ctx, knee.x, knee.y, W * 0.30, !near);
     clothCrease(ctx, knee.x + Math.sin((thighAng + kneeBend) * D2R) * 2.0, knee.y + Math.cos((thighAng + kneeBend) * D2R) * 2.0, thighAng + kneeBend - 90, W * 0.22);
     // shoe — tailored profile (FIX C5) — UP-2.8: the whole shoe scales ×1.35
     // about the ankle (length ~29 → ~39 local units ⇒ ~39 px at rig 1.8), so
@@ -1378,9 +1424,9 @@ export function drawStickman(
     const accM5 = r.wordTimes && r.wordTexts ? accentEnv(r.beatT ?? t, r.wordTimes, r.wordTexts) : 0;
     const flap = clamp(
       (p.walkPhase >= 0 ? -Math.sin(p.walkPhase * Math.PI * 2 + 0.9) * 2.6 * Math.max(0.62, p.walkSpeed) : 0)
-      + accM5 * 5.0 + Math.sin(t / 2400) * 0.5,
-      -10, 10,
-    ); // U3 — strike gain 3.2→5.0, clamp ±7→±10 degrees
+      + accM5 * 8.0 + Math.sin(t / 2400) * 0.5,
+      -14, 14,
+    ); // U3 — strike gain 3.2→5.0; FLAW A6 (BGA visual review): 5.0→8.0, clamp ±10→±14 so the hem registers on film
     for (const s of [-1, 1]) {
       ctx.save();
       ctx.translate(s * (HIP_HW + 5), hipY + 19); // UP-2.1 — flaps hang from the new hem
@@ -1436,8 +1482,10 @@ export function drawStickman(
   const velLean = r.vel?.lean ?? 0;
   const velBob = r.vel?.rootY ?? 0;
   const accTie = r.wordTimes && r.wordTexts ? accentEnv(r.beatT ?? t, r.wordTimes, r.wordTexts) : 0;
-  const tieSwayDeg = clamp(velLean * -5.0 + velBob * -1.8 + accTie * 6.5, -24, 24); // U3 — lean gain 3.2→5.0
-  const tieBendDeg = clamp(tieSwayDeg * 0.45 + velBob * -1.2 + accTie * 2.4, -14, 14);
+  // FLAW A6 (BGA visual review) — the tie never registered on film (a static
+  // red blade in every sampled frame): accent gain 6.5 → 11, clamp ±24 → ±30.
+  const tieSwayDeg = clamp(velLean * -5.0 + velBob * -1.8 + accTie * 11, -30, 30); // U3 — lean gain 3.2→5.0
+  const tieBendDeg = clamp(tieSwayDeg * 0.45 + velBob * -1.2 + accTie * 4.0, -16, 16);
   // Phase 1 — burgundy silk: gold is reserved for the pocket-watch chain,
   // the one signature accessory of the gentleman arbitrageur
   // FIX C2 (frame audit) — the blade length ends at the button stance:
@@ -1496,7 +1544,7 @@ export function drawStickman(
   // stops reading as a floating name badge and sits where a pocket square lives.
   ctx.save();
   ctx.translate(shW * 0.42, shY + 34);
-  ctx.rotate(-0.06 + tieSwayDeg * 0.35 * D2R); // M-04 — pocket-square lag 3.5×
+  ctx.rotate(-0.06 + tieSwayDeg * 0.6 * D2R); // M-04 — pocket-square lag; A6: 3.5× → 6× so it registers
   // pocket slit
   ctx.strokeStyle = 'rgba(5,8,16,0.55)';
   ctx.lineWidth = 1.6;
@@ -1643,7 +1691,8 @@ export function drawStickman(
     bone(ctx, eSx, eSy, wrist.x, wrist.y, 1.6, { w0: W * 0.78, w1: W * 0.52, lit: SUIT.lit, dark: SUIT.dark, rim: near ? rim * 0.5 : 0, far: !near, ink: inkW });
     // FIX C7 — rounded joint cap bridges the bone width step, then a smaller
     // crease reads as sleeve cloth INSIDE the covered joint
-    jointCap(ctx, elbow.x, elbow.y, W * 0.38, !near);
+    // FLAW A2 (BGA visual review) — cap radius W*0.38 → W*0.30 (under-cloth)
+    jointCap(ctx, elbow.x, elbow.y, W * 0.30, !near);
     clothCrease(ctx, elbow.x + Math.sin((aU + aL) * D2R) * 2.0, elbow.y + Math.cos((aU + aL) * D2R) * 2.0, aU + aL - Math.sign(aL || 1) * 90, W * 0.22);
     // FIX C6 — the shirt cuff is drawn HERE, in the forearm's frame at the
     // wrist: the hand's follow-through rotation can never detach it from the
@@ -1835,7 +1884,26 @@ function drawHand(
     ctx.lineWidth = ink;
     ctx.stroke();
   }
-  // FIX C8 + FIX C4 (frame audit) — the far hand drops further toward the
+  // FLAW A2c (BGA visual review) — knuckle ridge: four 1px ticks where the
+  // fingers meet the palm. The old palm was a bare rounded slab (the mitten
+  // read); the ridge breaks the silhouette into palm + finger mass at every
+  // scale, cup and point alike. (Benchmark: premium-character hands — designed
+  // silhouette over capsule blob; verified on host 64s full-res crop.)
+  {
+    const kr = ctx.createLinearGradient(0, -size * 0.5, 0, -size * 0.2);
+    kr.addColorStop(0, rgba('#8A745C', 0.55));
+    kr.addColorStop(1, rgba('#8A745C', 0.15));
+    ctx.strokeStyle = kr;
+    ctx.lineWidth = Math.max(0.8, ink * 0.5);
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 4; i++) {
+      const kx = size * (0.18 + i * 0.14);
+      ctx.beginPath();
+      ctx.moveTo(kx, -size * 0.36);
+      ctx.lineTo(kx + size * 0.04, -size * 0.5);
+      ctx.stroke();
+    }
+  }
   // suit value (0.42→0.55): a bright cream blob beside a dark torso read as
   // a rubber glove; now it stays subordinate to the near hand.
   const fk = hexLerp(SKIN.lit, SKIN.dark, near ? 0.3 : 0.55);
@@ -1962,12 +2030,16 @@ export function walkIn(
   rigScale = 1, seed = 0
 ): { x: number; pose: Pose; walking: boolean; phase: number } {
   const p = clamp01(t / durMs);
-  const ease = p < 0.22 ? easeInOutSine(p / 0.22) * 0.22 : p > 0.8 ? 0.22 + easeInOutSine((p - 0.8) / 0.2) * 0.78 : 0.22 + (p - 0.22) / 0.58 * 0.78;
+  // FLAW A4 (BGA visual review) — the old piecewise ease had slope
+  // discontinuities at p=0.22/0.8 (velocity jumped 0 → ~358px/s → 0 inside one
+  // frame: a visible jerk into a glide). One C¹-continuous cosine replaces it:
+  // velocity starts and ends at zero with no interior kinks.
+  // (Benchmark: classical walk mechanics — no skating, no velocity pops; the
+  // stride is re-locked to the new ±20° swing and the call-site clocks
+  // lengthen so the stride rate lands at ~1–1.3 strides/s, presenter pace.)
+  const ease = 0.5 - 0.5 * Math.cos(Math.PI * p);
   const dist = Math.abs(toX - fromX);
-  // FIX M1 + UP-5.1 (review report) — stride re-locked to the new ±28° thigh
-  // swing so the phase-lock keeps the feet tracking the ground exactly after
-  // the swing change (longer stride = fewer strides = presenter pace).
-  const stride = 2 * Math.sin(28 * D2R) * (U_LEG + L_LEG) * rigScale;
+  const stride = 2 * Math.sin(20 * D2R) * (U_LEG + L_LEG) * rigScale;
   const walking = p > 0.02 && p < 0.985 && dist > 4;
   const speed = walking ? clamp01(dist / 320 + 0.55) : 0;
   const phase = ((ease * dist) / stride) % 1;

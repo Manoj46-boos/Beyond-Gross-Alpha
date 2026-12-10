@@ -164,8 +164,13 @@ export function drawThumbnail(ctx: CanvasRenderingContext2D, W: number, H: numbe
     ctx.fillRect(0, 0, W, H);
     const pose5 = poseAt('thumb-bust', 620, 620, [], [], undefined, 'present');
     applyMood(pose5, 'reveal', 620, 3);
+    // FLAW B14 (BGA visual review) — the rod must cross NEITHER numeral. Two
+    // earlier targets (H*0.30, H*0.44) still grazed glyphs after the arm solve
+    // overshoots toward the numbers; the tip now points at the clear zone BELOW
+    // the $8.6M baseline and LEFT of its x-start (0.47W, 0.58H) — reads as
+    // "pointing into the number stack" with zero glyph contact.
     const px5 = W * 0.205, groundY5 = H * 1.28, rigScale5 = 3.3;
-    companionArm(pose5, px5, groundY5, rigScale5, { x: W * 0.50, y: H * 0.30 }, 'point');
+    companionArm(pose5, px5, groundY5, rigScale5, { x: W * 0.47, y: H * 0.58 }, 'point');
     drawStickman(ctx, px5, groundY5, rigScale5, 620, { pose: pose5, alpha: 1, faceScale: 1.7, rimBoost: 0.08 }, 9);
   } else {
     // T3 — 92% vs 17% THE GAP

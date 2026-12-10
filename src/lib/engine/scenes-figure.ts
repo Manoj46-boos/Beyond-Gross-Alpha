@@ -31,6 +31,9 @@ export interface FigureOpts {
   weigh?: boolean;
   /** duck: arms pulled in, weight drops, lean away (the SEC-stamp beat) */
   avoid?: boolean;
+  /** FLAW B10 (BGA visual review) — group ms when the avoid state began; keys
+   *  the 2-frame lean-away flinch impulse. */
+  avoidSince?: number;
   /** M-03 — impact time (group ms): the body compresses + recoils */
   impactT?: number;
   mood?: string;
@@ -147,7 +150,27 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   applyMood(pose, opts.mood ?? 'calm', t, g.chapterIdx);
 
   const si = sentenceIdx ?? 0;
-  const focal = opts.focal(si);
+  const focalRaw = opts.focal(si);
+  // UPG R4b (BGA visual review) — present-mode palm never enters cards: when
+  // the scene declares obstacles, an open-palm 'present' solve targets the
+  // obstacle's NEAR border − 30px instead of a datum inside the card (the
+  // locationMap chip overlap and the feeChips numeral clip, both verified on
+  // rendered frames). Point mode is unchanged — the rod tip still lands ON the
+  // datum; the beamDatum clip already protects it.
+  let focal = focalRaw;
+  if (opts.mode === 'present' && focal && opts.beamObstacles?.length) {
+    const o = opts.beamObstacles.reduce((best, r) =>
+      Math.abs(r.x - basePx) < Math.abs(best.x - basePx) ? r : best);
+    // PAD 72px (panel round 3: 56 left the fingertips ON the chip pill's left
+    // edge — the B7 law is "the hand never enters a declared card", so the
+    // pad clears the pill border too, not just the label text).
+    const PAD = 112;
+    const inX = focal.x > o.x - PAD && focal.x < o.x + o.w + PAD;
+    const inY = focal.y > o.y - PAD && focal.y < o.y + o.h + PAD;
+    if (inX && inY) {
+      focal = { x: (basePx < o.x ? o.x - PAD : o.x + o.w + PAD), y: focal.y };
+    }
+  }
   const prevFocal = (si > 0) ? opts.focal(si - 1) : null;
   // U1 — pointer geometry: the solve length IS the draw length (ROD_LEN_LOCAL).
   const tipLenLocal = ROD_LEN_LOCAL;
@@ -170,8 +193,11 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   if (!opts.avoid) {
     const pxPrev = planStandPx(prevFocal, basePx, W, groundY, rigScale, pointerPx);
     const pxNew = planStandPx(focal, basePx, W, groundY, rigScale, pointerPx);
-    if (focal && Math.abs(pxNew - pxPrev) > 56 && sentenceT != null && sentenceT < 700) {
-      walking = walkIn(sentenceT, pxPrev, pxNew, 700, rigScale, 5);
+    if (focal && Math.abs(pxNew - pxPrev) > 56 && sentenceT != null && sentenceT < 1100) {
+      // FLAW A4 (BGA visual review) — scene walks stretch 700 → 1100ms: at the
+      // ±20° re-locked stride that is ~1.3 strides/s instead of a 2.6 strides/s
+      // scurry between data positions.
+      walking = walkIn(sentenceT, pxPrev, pxNew, 1100, rigScale, 5);
       px = walking.x;
     } else if (focal) {
       px = pxNew;
@@ -186,11 +212,23 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
 
   if (opts.avoid) {
     // review fix #37 — the duck now READS: arms in, weight drops (rootY +6
-    // local ≈ 11px), and the whole stance shifts 26px away from the incoming
-    // stamp — a body event, not a 12° lean nobody can see.
+    // local ≈ 11px), and the whole stance shifts away from the incoming stamp.
+    // FLAW B10 (BGA visual review) — the 26px shift computed to a normal-ish
+    // stance on the rendered frame; the shift goes to 70px and a 2-frame
+    // lean-away impulse is keyframed at `avoidSince` (the flinch lands as a
+    // visible body event, not a 12° lean nobody can see).
     pose.lean -= 2.6; pose.torsoTilt -= 1.6; pose.rAU -= 12; pose.lAU += 10;
     pose.rootY += 6;
-    px = Math.max(W * 0.06, px - 26);
+    px = Math.max(W * 0.06, px - 70);
+    if (opts.avoidSince != null) {
+      const age = t - opts.avoidSince;
+      if (age >= 0 && age < 280) {
+        const flinch = Math.sin(clamp01(age / 140) * Math.PI / 2) * Math.exp(-Math.max(0, age - 140) / 90);
+        pose.lean -= 4.5 * flinch;
+        pose.torsoTilt -= 2.2 * flinch;
+        pose.rAU -= 6 * flinch;
+      }
+    }
   } else if (focal && !walking) {
     // Law 3 — the eyes saccade to the datum at sentence onset (the head tilt
     // rides the same lead via vel's head-lag channel)
@@ -262,15 +300,19 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
         const l = Math.hypot(dx, dy) || 1;
         const ex = end.x - (dx / l) * 14, ey = end.y - (dy / l) * 14;
         // 1) dark casing — separates the beam from the chart glow it crosses
-        ctx.strokeStyle = `rgba(10,14,26,${0.55 * a})`;
-        ctx.lineWidth = 6;
+        // FLAW A5 / UPG R4a (BGA visual review) — the 0.55α/6px casing read as
+        // a black scratch across glowing charts (verified on signatureCurve
+        // 411s + washSale 598s). Softer: 0.32α @ 4.5px, core 2.8px at 0.8 gain
+        // — an instrument, not a scratch.
+        ctx.strokeStyle = `rgba(10,14,26,${0.32 * a})`;
+        ctx.lineWidth = 4.5;
         ctx.beginPath();
         ctx.moveTo(tip.x, tip.y);
         ctx.lineTo(ex, ey);
         ctx.stroke();
         // 2) gold core at constant alpha along the beam
-        ctx.strokeStyle = rgba(PALETTE.goldBright, a);
-        ctx.lineWidth = 3.6;
+        ctx.strokeStyle = rgba(PALETTE.goldBright, a * 0.8);
+        ctx.lineWidth = 2.8;
         ctx.beginPath();
         ctx.moveTo(tip.x, tip.y);
         ctx.lineTo(ex, ey);
@@ -281,10 +323,12 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
         const age = (sentenceT ?? 0) % 1200;
         const rp = clamp01(age / 1200);
         tagGraphic('ring', () => {
+          // UPG R4a (BGA visual review) — ring 9+18·rp → 7+12·rp: the old pulse
+          // halo read as a UI ping stamped on the data.
           ctx.strokeStyle = rgba(PALETTE.goldPale, a * (1 - rp) * 0.9);
           ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.arc(armFocal.x, armFocal.y, 9 + 18 * rp, 0, Math.PI * 2);
+          ctx.arc(armFocal.x, armFocal.y, 7 + 12 * rp, 0, Math.PI * 2);
           ctx.stroke();
           ctx.beginPath();
           ctx.arc(armFocal.x, armFocal.y, 10, 0, Math.PI * 2);

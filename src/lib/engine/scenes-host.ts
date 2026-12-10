@@ -36,9 +36,12 @@ export function hostScene(g: SceneCtx): void {
   // scurry (the filmstrip finding).
     // D2 (frame-review §D2) — 2100ms still read as a scurry at rig 2.6; the
   // entrance stretches to presenter pace (~2 strides/s over the same travel)
-  const walking = entrance === 'walk' && t < (s.walkMs ?? 2600);
+  // FLAW A4 (BGA visual review) — the host walk clock stretches to 3400ms:
+  // with the ±20° stride re-lock that is ~1 stride/s — presenter pace, zero
+  // slide (the old 2600ms default + ±28° swing read as a scurry).
+  const walking = entrance === 'walk' && t < (s.walkMs ?? 3400);
   if (walking) {
-    const w = walkIn(t, -140, px, s.walkMs ?? 2600, rigScale, 3);
+    const w = walkIn(t, -140, px, s.walkMs ?? 3400, rigScale, 3);
     px = w.x;
     pose = w.pose;
   } else {
@@ -115,6 +118,19 @@ export function hostScene(g: SceneCtx): void {
       // open palm read as a plank stapled to the chest, not a catch)
       companionArm(pose, px, groundY, rigScale, { x: palmR.x + 55, y: palmR.y - 6 }, 'present', { now: t });
       pose.hand = 'cup';
+    } else if (comp?.kind === 'coin' && (g.sentenceIdx ?? 0) >= 1) {
+      // UPG R5b (BGA visual review) — the c0-intro companion SWAPS with the
+      // narration: sentence 0 holds the coin, sentences 1+ present the
+      // four-lever chip column (the headline highlight already advances per
+      // sentence; now the prop advances too — a new visual state per sentence
+      // on the film's worst pacing offender, 12.4s/state).
+      // Single column in the gap between figure and headline column (the 2×2
+      // grid at 26px text would run under the headline's x-band).
+      // PANEL ROUND 2 — palm 64px clear of the chip edge (46px still let the
+      // fingertips reach the label column).
+      const colX = px + 156, colY = 380;
+      companionArm(pose, px, groundY, rigScale, { x: colX - 64, y: colY + 132 }, 'present', { now: t });
+      pose.hand = 'open';
     } else if (comp?.kind === 'coin') {
       companionArm(pose, px, groundY, rigScale, palmR, 'present', { now: t });
       pose.hand = 'cup'; // S-04 — the fingers close under the token
@@ -224,11 +240,37 @@ export function hostScene(g: SceneCtx): void {
   // bar and weigh plates paint OVER the figure — contact reads as contact,
   // not as a layering bug.
   const drawCompanions = () => {
-  const compEnt = clamp01((t - 1300) / 600);
-  if (companionOn && comp && compEnt > 0 && !s.stat) {
+  // UPG R4c / FLAW A8 (BGA visual review) — prop entrance gates on the walk:
+  // compEnt counts from walk end (+540ms, the coin's drop window), never from
+  // a fixed t−1300 that fired mid-stride.
+  const propEnt = clamp01((t - walkEnd - 0) / 540);
+  if (companionOn && comp && propEnt > 0 && !s.stat) {
     ctx.save();
-    ctx.globalAlpha = compEnt;
-    if (comp.kind === 'coin') {
+    ctx.globalAlpha = propEnt;
+    if (comp.kind === 'coin' && (g.sentenceIdx ?? 0) >= 1) {
+      // UPG R5b — the four-lever chip column (the film's own levers), chips
+      // staggering in on the sentence clock; the near palm presents the edge.
+      // PANEL ROUND 1 — chip 2's label ran past its pill at 26px; short labels
+      // (the full lever names live on the chapter cards) fit with margin.
+      const colX = px + 156, colY = 380;
+      const chips = [
+        '1 · Location', '2 · Tax-loss harvest',
+        '3 · Wrapper', '4 · Advanced tier',
+      ];
+      chips.forEach((label, i) => {
+        const cEnt = clamp01(((g.sentenceT ?? 0) - 200 - i * 300) / 400);
+        if (cEnt <= 0) return;
+        const cyg = colY + i * 82;
+        ctx.save();
+        ctx.globalAlpha = cEnt;
+        ctx.translate((1 - easeOutCubic(cEnt)) * 26, 0);
+        glassCard(ctx, colX, cyg, 292, 64, { r: 12, goldEdge: i === Math.min(3, g.sentenceIdx ?? 0), shadow: false, fill: 'rgba(255,255,255,0.05)' });
+        setFont(ctx, 26, 700, FONT_UI);
+        ctx.fillStyle = i === Math.min(3, g.sentenceIdx ?? 0) ? PALETTE.goldBright : PALETTE.ink;
+        ctx.fillText(label, colX + 26, cyg + 41);
+        ctx.restore();
+      });
+    } else if (comp.kind === 'coin') {
       // S-04 — the coin RESTS on the palm: bottom edge sunk 6px past the palm
       // centreline (curled fingers wrap the lower rim), ±1.2px breathing bob,
       // contact shadow peeking out BELOW the disc edge.
@@ -237,7 +279,8 @@ export function hostScene(g: SceneCtx): void {
       // full resolution. The anchor is empirical (rendered + measured): the
       // coin's bottom edge now sits 6px INSIDE the drawn cup plane, so
       // "resting" is contact, not proximity.
-      const ccx = palmRS.x + 2, ccy = palmRS.y - 22 + floatY(t, 3, 1.2, 3600);
+      const ccx = palmRS.x + 2, ccy = palmRS.y - 22 + floatY(t, 3, 1.2, 3600)
+        + (1 - easeOutCubic(propEnt)) * 12; // R4c — the coin drops its last 12px onto the palm
       const spin = 0.82 + 0.18 * Math.sin(t / 1100);
       ctx.save();
       ctx.translate(ccx, ccy);
@@ -304,12 +347,12 @@ export function hostScene(g: SceneCtx): void {
       const bx = palmRS.x - bw / 2;
       const by = restY - (1 - fall) * 250 - settle;
       // cast shadow gathering on the palm while the bar falls
-      ctx.globalAlpha = compEnt * (0.12 + 0.2 * fall);
+      ctx.globalAlpha = propEnt * (0.12 + 0.2 * fall);
       ctx.beginPath();
       ctx.ellipse(bx + bw / 2, palmRS.y + 2, bw * 0.32 * (0.5 + 0.5 * fall), 7, 0, 0, Math.PI * 2);
       ctx.fillStyle = '#04070D';
       ctx.fill();
-      ctx.globalAlpha = compEnt;
+      ctx.globalAlpha = propEnt;
       // S-02 — the empty track is a slim outline frame now (the old 5% white
       // slab extended past the hand as an unexplained gray block)
       roundRect(ctx, bx, by, bw, bh, 10);
@@ -382,6 +425,13 @@ export function hostScene(g: SceneCtx): void {
   // M-03 — the body ANSWERS the $5.1M catch: the bar lands at sentenceT 650,
   // so the impact envelope starts there (same time base as t = group time)
   const barLandT = comp?.kind === 'gapbar' && !walking ? t - (g.sentenceT ?? 0) + 650 : undefined;
+  // UPG R4c / FLAW A8 (BGA visual review) — the coin EARNs its entrance: the
+  // entrance clock starts when the walk ENDS (the old t−1300 clock spawned the
+  // coin mid-stride — verified at 54.0–54.2s on the filmstrip). The coin then
+  // drops its last 12px onto the palm and the body takes a contact squash
+  // through the impactT path — a settling beat, not a spawn.
+  const walkEnd = entrance === 'walk' ? (s.walkMs ?? 3400) : 0;
+  const coinLandT = comp?.kind === 'coin' && !walking ? walkEnd + 540 : undefined;
 
   // ── The Principal — grounded (D2): no decorative bob, tight contact
   // shadow, true-mirror reflection
@@ -394,7 +444,7 @@ export function hostScene(g: SceneCtx): void {
     reflection: true,
     rimBoost: 0.06,
     vel,
-    impactT: barLandT,
+    impactT: barLandT ?? coinLandT,
   }, 3);
 
   // S-01 — companion props paint AFTER the figure: contact reads as contact
@@ -430,7 +480,7 @@ export function drawChapterWalkOn(
   // AUDIT I-03 — schedule the signature light on chapter-open beats: the
   // volumetric pass sits BEHIND the card on every walk-on (8 cards ≈ 34s of
   // runtime), so the cinematic look is no longer confined to host scenes.
-  godRays(ctx, W, H, tMs, { alpha: 0.30, x: W * 0.30 });
+  godRays(ctx, W, H, tMs, { alpha: 0.20, x: W * 0.30 }); // FLAW A9 — 0.30 → 0.20 (slab read)
   drawChapterCard(ctx, W, H, tMs, durMs, index, title, 0, totalChapters, exitFade);
   const groundY = H * 0.88;
   const rigScale = 2.3;
@@ -438,16 +488,24 @@ export function drawChapterWalkOn(
   // L-08 — the exit is the most-rehearsed move in the film: it starts earlier
   // and gets a full-stride window (was compressed into ≤1500ms — the skating
   // read) so the stride cadence matches the walk-on
+  // L-08 — the exit is the most-rehearsed move in the film: it starts earlier
+  // and gets a full-stride window (was compressed into ≤1500ms — the skating
+  // read) so the stride cadence matches the walk-on.
+  // FLAW A4 (BGA visual review) — the walk clock stretches 1500 → 2200ms: with
+  // the ±20° stride re-lock the walk lands at ~1.1 strides/s (presenter pace)
+  // with zero slide; the rehearsed point compresses to 0.5s and the blade
+  // exit keeps its 0.9s (2.2 + 0.5 + 0.9 = 3.6s card, unchanged).
+  const WALK_MS = 2200;
   let px = homeX;
   let pose: Pose;
-  if (tMs < 1500) {
+  if (tMs < WALK_MS) {
     // walk-on from the left edge (mirrored silhouette; he turns at the stop)
-    const w = walkIn(tMs, -180, homeX, 1500, rigScale, index);
+    const w = walkIn(tMs, -120, homeX, WALK_MS, rigScale, index);
     px = w.x;
     pose = w.pose;
   } else if (tMs < EXIT_AT) {
     // stopped centre-left, turned to the title, presenting it
-    pose = poseAt(`chapter-${index}`, tMs - 1500, tMs, [], []);
+    pose = poseAt(`chapter-${index}`, tMs - WALK_MS, tMs, [], []);
     applyMood(pose, 'calm');
     // FIX M2 — the rehearsed title point is the deliberate full-extension
     // beat: it opts into the straightened arm; every data-scene gesture keeps
@@ -467,7 +525,7 @@ export function drawChapterWalkOn(
     // Eight identical full-frame walks become one blade beat, and the exit no
     // longer walks the far arm's cuff across the chest (A7's mid-stride read).
     const exitAge = tMs - EXIT_AT;
-    pose = poseAt(`chapter-${index}`, EXIT_AT - 1500 + exitAge, tMs, [], []);
+    pose = poseAt(`chapter-${index}`, EXIT_AT - WALK_MS + exitAge, tMs, [], []);
     applyMood(pose, 'calm');
     companionArm(pose, homeX, groundY, rigScale, { x: W * 0.5, y: H * 0.42 }, 'point', { fullExtend: true });
     pose.lAU = -13;
@@ -493,15 +551,15 @@ export function drawChapterWalkOn(
   // 6° AWAY from travel as the feet plant, and the head leads through the
   // same finite-difference lag the rest of the rig uses. The old code popped
   // the flip in one frame — an identity teleport at the most-replayed moment.
-  const flipScale = tMs < 1500 ? -1 : tMs < 1620 ? Math.sign(-1 + 2 * easeInOutSine((tMs - 1500) / 120)) * Math.max(0.08, Math.abs(-1 + 2 * easeInOutSine((tMs - 1500) / 120))) : 1;
+  const flipScale = tMs < WALK_MS ? -1 : tMs < WALK_MS + 120 ? Math.sign(-1 + 2 * easeInOutSine((tMs - WALK_MS) / 120)) * Math.max(0.08, Math.abs(-1 + 2 * easeInOutSine((tMs - WALK_MS) / 120))) : 1;
   let velTurn = { lean: 0, rootY: 0, rAL: 0, rAU: 0 };
-  if (tMs >= 1440 && tMs < 1740) {
-    const age = tMs - 1440;
+  if (tMs >= WALK_MS - 60 && tMs < WALK_MS + 240) {
+    const age = tMs - (WALK_MS - 60);
     const overshoot = Math.sin(clamp01(age / 120) * Math.PI / 2) * Math.exp(-Math.max(0, age - 120) / 130);
     pose.lean += -6 * overshoot; // away from travel (+x) — plant and settle
   }
-  if (tMs >= 1500 && tMs < 1800) {
-    const pPrev = poseAt(`chapter-${index}`, Math.max(0, tMs - 90 - 1500), tMs - 90, [], []);
+  if (tMs >= WALK_MS && tMs < WALK_MS + 300) {
+    const pPrev = poseAt(`chapter-${index}`, Math.max(0, tMs - 90 - WALK_MS), tMs - 90, [], []);
     velTurn = { lean: pose.lean - pPrev.lean, rootY: 0, rAL: 0, rAU: 0 };
   }
   drawStickman(ctx, px, groundY, rigScale, tMs, {

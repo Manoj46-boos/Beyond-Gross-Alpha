@@ -242,8 +242,14 @@ export function coldOpenScene(g: SceneCtx): void {
       ctx.translate(-W / 2, -H * 0.52);
     }
     ctx.textAlign = 'center';
-    // $13.7M
+    // FLAW B6 (BGA visual review) — the two numerals floated in bare navy
+    // ("a typographic poster with no environment"). Each numeral now sits on
+    // a 0.35-alpha gold-edged glass card anchored at the number's band —
+    // staging without stealing the typographic read.
     if (a1 > 0) {
+      // PANEL ROUND 2 — cards widen to 760 so both numerals sit fully inside
+      // their plates (the $8.6M tail used to cross the red card's edge).
+      tagGraphic('band', () => glassCard(ctx, W / 2 - 380, H * 0.40 - 96, 760, 148, { r: 18, alpha: 0.35 * a1, goldEdge: true, shadow: false, fill: 'rgba(255,255,255,0.045)' }));
       ctx.globalAlpha = a1;
       goldFillText(ctx, '$13,700,000', W / 2, H * 0.40, 110, 800, FONT_DISPLAY, 'center');
       setFont(ctx, 28, 600, FONT_UI);
@@ -251,6 +257,9 @@ export function coldOpenScene(g: SceneCtx): void {
       ctx.fillText('INVESTOR ONE', W / 2, H * 0.40 - 110);
     }
     if (a2 > 0) {
+      // PANEL ROUND 1 — the red-side card read half-rendered next to the gold
+      // one: same fill, stronger border so both staging cards read symmetric.
+      tagGraphic('band', () => glassCard(ctx, W / 2 - 380, H * 0.64 - 96, 760, 148, { r: 18, alpha: 0.35 * a2, shadow: false, fill: 'rgba(255,255,255,0.045)', border: rgba(PALETTE.down, 0.55) }));
       ctx.globalAlpha = a2;
       const g2 = ctx.createLinearGradient(0, H * 0.52, 0, H * 0.66);
       g2.addColorStop(0, '#F08A8D');
@@ -676,9 +685,16 @@ export function circleBackScene(g: SceneCtx): void {
       ctx.globalAlpha = ent;
       ctx.translate(0, (1 - easeOutCubic(ent)) * 30 + floatY(t, i, 6, 4200));
       const bw = 560, bh = 120;
-      glassCard(ctx, b.x - bw / 2, 380 + i * 150, bw, bh, { r: 60, goldEdge: b.tone === 'gold' });
+      // FLAW B11 (BGA visual review) — the bubbles read dim: default 5% glass
+      // + inkSoft 26px. Stronger 9% fill, a visible border, 28px ink text —
+      // the prompts hold the phone floor like every save asset.
+      glassCard(ctx, b.x - bw / 2, 380 + i * 150, bw, bh, {
+        r: 60, goldEdge: b.tone === 'gold',
+        fill: 'rgba(255,255,255,0.09)',
+        border: b.tone === 'gold' ? rgba(PALETTE.gold, 0.4) : rgba(PALETTE.inkSoft, 0.30),
+      });
       setFont(ctx, 28, 600, FONT_UI);
-      ctx.fillStyle = PALETTE.inkSoft;
+      ctx.fillStyle = PALETTE.ink;
       if (b.typing) {
         ctx.fillText(b.text, b.x - bw / 2 + 44, 380 + i * 150 + 52);
         // the typing cursor — a blinking bar (deterministic: 530ms period)
@@ -687,8 +703,8 @@ export function circleBackScene(g: SceneCtx): void {
           ctx.fillRect(b.x - bw / 2 + 44 + 96, 380 + i * 150 + 30, 2.6, 28);
         }
       } else {
-        wrapText(ctx, b.text, bw - 80, 26, 600, FONT_UI).forEach((ln, li) => {
-          ctx.fillText(ln, b.x - bw / 2 + 44, 380 + i * 150 + 52 + li * 34);
+        wrapText(ctx, b.text, bw - 80, 28, 600, FONT_UI).forEach((ln, li) => {
+          ctx.fillText(ln, b.x - bw / 2 + 44, 380 + i * 150 + 52 + li * 36);
         });
       }
       ctx.restore();

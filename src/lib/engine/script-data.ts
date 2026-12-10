@@ -86,7 +86,7 @@ export const SCRIPT: ChapterSpec[] = [
         vo: 'Today: the four levers that close the gap, the real numbers behind each one, and where the tax-alpha industry is selling you something — because some of it is. Stay to the end for five questions to ask whoever manages your money, and the one case where the best tax strategy is to do nothing at all.',
         pauseAfter: 420,
         voStyle: 'neutral',
-        scene: { type: 'host', sceneKey: 'c0-intro', headline: 'Four levers. Real numbers. Both sides.', kicker: 'Episode 3 · After-Tax Returns', gesture: 'present', entrance: 'walk', walkMs: 1600, companion: { kind: 'coin' } },
+        scene: { type: 'host', sceneKey: 'c0-intro', headline: 'Four levers. Real numbers. Both sides.', kicker: 'Episode 3 · After-Tax Returns', gesture: 'present', entrance: 'walk', walkMs: 2800, companion: { kind: 'coin' } },
       },
     ],
   },
@@ -129,7 +129,7 @@ export const SCRIPT: ChapterSpec[] = [
       },
       {
         vo: 'Why? Start with incentives. Cerulli projects that by 2026, eighty-three percent of advisors will charge under one percent on clients with five million or more — average fees heading toward two-thirds of a point. When the fee compresses, time goes to whatever justifies the fee: planning, estates, insurance, hand-holding. Tax management is expensive to deliver — the software to scan hundreds of accounts daily can cost a small firm five figures a year — and invisible when delivered. Nobody claps for a tax that didn\'t happen.',
-        pauseAfter: 420,
+        pauseAfter: 300,
         voStyle: 'calm',
         source: S2,
         scene: { type: 'feeChips', sceneKey: 'c2-fees', closeup: { x: 130, y: 160, w: 1790, h: 680 } },
@@ -177,7 +177,7 @@ export const SCRIPT: ChapterSpec[] = [
       },
       {
         vo: 'In dollars: a hundred thousand dollars, same six percent, same thirty years. The low-turnover version ends near four hundred seventy thousand. The high-turnover version: three hundred thirty. A hundred forty thousand dollars — thirty percent of the ending wealth — gone. Not to the market. To the calendar. And that\'s before state tax.',
-        pauseAfter: 500,
+        pauseAfter: 360,
         voStyle: 'reveal',
         dropOut: true,
         source: S3,
@@ -186,14 +186,14 @@ export const SCRIPT: ChapterSpec[] = [
       },
       {
         vo: "Two mechanics drive this. First, every sale realizes a gain — and gains held under a year are taxed like salary. Second, the character of a return matters as much as its size. Bond interest is ordinary income. Most REIT distributions, ordinary. Qualified dividends and long-term gains get the discount. BlackRock's analysis of Morningstar data puts it bluntly: taxable bonds carry a similar five-year tax cost to equities — but on a much smaller pre-tax return. Taxes eat a far bigger share of a bond's return than a stock's.",
-        pauseAfter: 420,
+        pauseAfter: 300,
         voStyle: 'calm',
         source: S4,
         scene: { type: 'characterMatrix', sceneKey: 'c3-character' },
       },
       {
         vo: 'Now scale it up. Two million, eight percent gross, twenty-five years: thirteen point seven million if the full return compounds. Let two points a year leak — roughly Schwab\'s high-turnover drag at top rates — and you compound at six: eight point six million. The five point one million from the opening isn\'t a scare number. It\'s arithmetic. And the first lever to stop it costs nothing to implement.',
-        pauseAfter: 600,
+        pauseAfter: 440,
         voStyle: 'reveal',
         dropOut: true,
         source: S3,
@@ -209,7 +209,7 @@ export const SCRIPT: ChapterSpec[] = [
     beats: [
       {
         vo: "Lever one: asset location. Not allocation — location. Same assets, different accounts. The rule is simple: put the tax-ugly stuff where the IRS can't reach it annually. Taxable bonds, TIPS, REITs, high-turnover active funds — into the IRA, the 401(k), the tax-deferred sleeve. Broad index ETFs and growth stocks — into the taxable account, where low turnover and qualified dividends already tax them gently. And your highest-expected-growth assets belong in the Roth, because that growth is never taxed again.",
-        pauseAfter: 420,
+        pauseAfter: 300,
         voStyle: 'neutral',
         scene: { type: 'locationMap', sceneKey: 'c4-map', mode: 'build' },
       },
@@ -229,7 +229,7 @@ export const SCRIPT: ChapterSpec[] = [
       },
       {
         vo: "How much is location worth? Vanguard's simulations: up to about thirty basis points a year. Goldman Sachs Asset Management models more than forty-five for high brackets when combined with strategic allocation. Real money — but modest, and capped by how much tax-advantaged space you have. For most of you, most of your wealth is taxable. Which is why the next lever matters more.",
-        pauseAfter: 420,
+        pauseAfter: 300,
         voStyle: 'neutral',
         source: S6,
         scene: { type: 'bpsCompare', sceneKey: 'c4-bps', closeup: { x: 140, y: 300, w: 1640, h: 500 } },
@@ -256,7 +256,7 @@ export const SCRIPT: ChapterSpec[] = [
       },
       {
         vo: 'And here\'s the trap that catches even professionals: trigger a wash sale by repurchasing inside your IRA — or your spouse\'s — and the loss isn\'t deferred. It\'s destroyed. Permanently. The IRS ruled on this in 2008; there\'s no basis adjustment on the other side.',
-        pauseAfter: 500,
+        pauseAfter: 360,
         voStyle: 'reveal',
         dropOut: true,
         source: S7,
@@ -272,7 +272,7 @@ export const SCRIPT: ChapterSpec[] = [
       },
       {
         vo: "And the average hides the story. Two point one percent a year through the Depression's volatility. Zero point five through the calm postwar boom. Harvesting is a volatility strategy. It feeds on dispersion. In a straight-line bull market, it starves.",
-        pauseAfter: 420,
+        pauseAfter: 300,
         voStyle: 'calm',
         source: S8,
         gestures: { 1: 'count', 3: 'explain', 5: 'chin' },
@@ -280,7 +280,7 @@ export const SCRIPT: ChapterSpec[] = [
       },
       {
         vo: "The vendors' numbers are bigger — up to two point three percent in one widely cited study. But read the footnote: that study came from Aperio, a firm that sells direct indexing, now owned by BlackRock — and the authors themselves say the result depends on having short-term gains to offset. Independent research says zero point eight to one. Vendor research says two-plus. Both are real. Only one is disinterested.",
-        pauseAfter: 420,
+        pauseAfter: 300,
         voStyle: 'calm',
         source: S9,
         scene: { type: 'vendorCompare', sceneKey: 'c5-vendor', closeup: { x: 150, y: 300, w: 1620, h: 480 } },
@@ -294,14 +294,14 @@ export const SCRIPT: ChapterSpec[] = [
       },
       {
         vo: "But their own data shows the catch. Brand-new accounts harvested losses worth nearly eight percent of portfolio value in 2025. Older accounts: far less. As markets rise, your cost basis rises, and the harvest thins. Tax alpha decays. And the deepest truth: harvesting is deferral, not forgiveness. Every harvested loss lowers your basis — a bigger gain waiting later. It becomes permanent only if those shares are eventually donated, or stepped up at death. More on that in a minute.",
-        pauseAfter: 420,
+        pauseAfter: 300,
         voStyle: 'calm',
         source: S10,
         scene: { type: 'decayCurve', sceneKey: 'c5-decay' },
       },
       {
         vo: "One more warning, from the SEC's own files. In 2023, Betterment paid nine million dollars over its tax-loss harvesting service — coding errors and undisclosed changes that cost more than twenty-five thousand client accounts roughly four million dollars in tax benefits. The strategy was real. The execution wasn't. Tax alpha you can't verify is just a brochure.",
-        pauseAfter: 800,
+        pauseAfter: 560,
         voStyle: 'reveal',
         musicOut: true,
         source: S11,
@@ -427,7 +427,7 @@ export const SCRIPT: ChapterSpec[] = [
       },
       {
         vo: 'But in April 2026, Elm Wealth — the quant firm founded by Victor Haghani of Long-Term Capital Management fame — ran the numbers on the typical pitch. Base case: fees consumed more than half the tax benefit, and the investor ended with a lower after-tax expected return than if she had just sold the stock, paid the tax, and bought an index fund. Even granting the manager half a point of stock-picking alpha, it was roughly a coin flip.',
-        pauseAfter: 500,
+        pauseAfter: 360,
         voStyle: 'reveal',
         source: S19,
         scene: { type: 'elmVerdict', sceneKey: 'c7-elm' },

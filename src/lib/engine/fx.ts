@@ -91,7 +91,11 @@ export function godRays(
   ctx.rotate(0.10 + Math.sin(t / 9000) * 0.02 * sway);
   for (let i = 0; i < 5; i++) {
     const h = hash01(i * 11.3 + 2);
-    const w = 60 + h * 130;
+    // FLAW A9 (BGA visual review) — the 60+130h ray read as a solid gray wall
+    // slab sweeping the chapter cards. Narrower (44+90h) + three nested passes
+    // with lateral falloff — a pre-blurred-gradient equivalent of
+    // ctx.filter='blur(18px)' (which node-canvas does not reliably support).
+    const w = 44 + h * 90;
     const off = (h - 0.5) * 640;
     const a = alpha * (0.16 + 0.10 * Math.sin(t / (3000 + i * 700) + i * 2.2));
     if (a <= 0.01) continue;
@@ -100,13 +104,17 @@ export function godRays(
     g.addColorStop(0.5, rgba(PALETTE.goldBright, a * 0.5));
     g.addColorStop(1, rgba(PALETTE.gold, 0));
     ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.moveTo(off - w / 2, 0);
-    ctx.lineTo(off + w / 2, 0);
-    ctx.lineTo(off + w * 1.35, H * 1.1);
-    ctx.lineTo(off - w * 0.6, H * 1.1);
-    ctx.closePath();
-    ctx.fill();
+    for (const [wm, am] of [[1, 1], [1.7, 0.35], [2.6, 0.14]] as const) {
+      ctx.globalAlpha = am;
+      ctx.beginPath();
+      ctx.moveTo(off - (w * wm) / 2, 0);
+      ctx.lineTo(off + (w * wm) / 2, 0);
+      ctx.lineTo(off + w * 1.35 * wm, H * 1.1);
+      ctx.lineTo(off - w * 0.6 * wm, H * 1.1);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
   }
   ctx.restore();
 }

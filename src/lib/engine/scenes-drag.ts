@@ -5,7 +5,7 @@
  */
 
 import { SceneCtx } from './scene-context';
-import { PALETTE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, FONT_DISPLAY, FONT_UI, kicker, chip, hexLerp, dimRect, takeaway, tagGraphic } from './theme';
+import { PALETTE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, FONT_DISPLAY, FONT_UI, kicker, chip, hexLerp, dimRect, takeaway, tagGraphic, goldRule } from './theme';
 import { clamp01, easeOutCubic, springTo, hash01, fmtComma, fmtMoney } from './easing';
 import { goldDust, impactRing, softBloom, glowLine, spinToken, floatY, focusPing, impactPuff } from './fx';
 import { panelTitle, lineChart, column, statCard, barRow } from './charts';
@@ -190,10 +190,17 @@ export function feeChipsScene(g: SceneCtx): void {
 
   // UP-3 (review report) — the Principal presents the beat: palm at the 83%
   // plate's near edge, squeeze chart narrated by the laser when it is hot.
+  // FLAW B8 / UPG R4b (BGA visual review) — both cards are declared obstacles:
+  // the present palm targets border − 34px so the hand/baton tip can never
+  // clip the "83%" numeral again (verified at 182s full res).
   dataSceneFigure(g, 2.1, {
     seed: 23,
     mood: 'calm',
     mode: 'present',
+    beamObstacles: [
+      { x: W * 0.165, y: 350, w: 560, h: 380 },
+      { x: W * 0.58, y: 380, w: 640, h: 340 },
+    ],
     focal: (si) => (si % 3 === 1 || si % 3 === 2
       ? { x: W * 0.58 - 6, y: 550 }
       : { x: W * 0.165 - 6, y: 540 }),
@@ -353,6 +360,44 @@ export function taxRatesScene(g: SceneCtx): void {
     if (i === hotIdx) focusPing(ctx, gx + w / 2, 336, g.sentenceT, 110);
     ctx.restore();
   });
+  // UPG R5b (BGA visual review) — the sentence-2 EVENT: on the California
+  // sentence a stacked bracket bar grows inside plate 3 (40.8 federal + 13.3
+  // CA → ≈54.1% combined) — the stacking the VO describes, on screen, instead
+  // of a third plate that only lifts and pings.
+  if (hotIdx === 2) {
+    const gx3 = W * 0.27 + 2 * (430 + 34);
+    const st = g.sentenceT ?? 0;
+    const seg1 = easeOutCubic(clamp01(st / 700)) * (40.8 / 54.1);
+    const seg2 = easeOutCubic(clamp01((st - 700) / 700)) * (13.3 / 54.1);
+    // PANEL ROUND 1 — the bar moved down 16px so the "stacked ≈54.1%" caption
+    // keeps clearance above it and the plate's sub line above that.
+    const bx3 = gx3 + 36, by3 = 616, bw3 = 430 - 72, bh3 = 40;
+    if (seg1 > 0) {
+      ctx.save();
+      ctx.fillStyle = rgba(PALETTE.down, 0.85);
+      roundRect(ctx, bx3, by3, bw3 * seg1, bh3, 6);
+      ctx.fill();
+      ctx.restore();
+    }
+    if (seg2 > 0) {
+      ctx.save();
+      ctx.fillStyle = rgba(PALETTE.steel, 0.9);
+      roundRect(ctx, bx3 + bw3 * seg1, by3, bw3 * seg2 + 1, bh3, 6);
+      ctx.fill();
+      ctx.restore();
+    }
+    const capA = clamp01((st - 1300) / 400);
+    if (capA > 0) {
+      ctx.save();
+      ctx.globalAlpha = capA;
+      setFont(ctx, 26, 800, FONT_UI);
+      ctx.fillStyle = PALETTE.goldBright;
+      // PANEL ROUND 2 — the long caption clipped at the plate's right edge;
+      // the short form fits with margin and the VO carries the full sentence.
+      ctx.fillText('stacked ≈ 54.1%', bx3, by3 - 16);
+      ctx.restore();
+    }
+  }
   // assumption footnote — AUDIT §0.2 — raised inside the caption guard (the
   // old baseline 800 sat under the caption pill's top at ≈796)
   const fa = clamp01((t - 1800) / 500);
@@ -511,11 +556,14 @@ export function growthCurvesScene(g: SceneCtx): void {
     // A4-margin fix (frame-review §A4/P1.7) — the card ran to x=1882 (past the
     // 1880 margin; gate-verified). Narrower card, 26px label, aligned to the
     // endpoint card's +38 gutter.
+    // BUG B3 (BGA visual review) — the label still measured to x=1884 (4px past
+    // the margin) at 26px; the label moves INTO the card's padding (+56) so the
+    // bbox ends ≈1874 — 6px of headroom, gate-verified.
     const gapW = 380;
     glassCard(ctx, chartX + chartW + 38, chartY + 170, gapW, 170, { r: 16, goldEdge: true });
     setFont(ctx, 26, 700, FONT_UI);
     ctx.fillStyle = PALETTE.inkMuted;
-    ctx.fillText('30% OF THE ENDING WEALTH', chartX + chartW + 66, chartY + 216);
+    ctx.fillText('30% OF THE ENDING WEALTH', chartX + chartW + 56, chartY + 216);
     goldFillText(ctx, '−$139,780', chartX + chartW + 66, chartY + 290, 62, 800, FONT_DISPLAY);
     ctx.restore();
   }
@@ -615,10 +663,21 @@ export function characterMatrixScene(g: SceneCtx): void {
   if (va > 0) {
     ctx.save();
     ctx.globalAlpha = va;
+    ctx.translate((1 - easeOutCubic(va)) * 40, 0); // B9 — the verdict ARRIVES (slide), it doesn't fade in place
     glassCard(ctx, W * 0.30, 640, W * 0.60, 104, { r: 14, goldEdge: true });
     setFont(ctx, 29, 600, FONT_DISPLAY);
     ctx.fillStyle = PALETTE.ink;
-    ctx.fillText('“Taxes eat a far bigger share of a bond’s return than a stock’s.”', W * 0.30 + 40, 702);
+    const cmQuote = '“Taxes eat a far bigger share of a bond’s return than a stock’s.”';
+    ctx.fillText(cmQuote, W * 0.30 + 40, 702);
+    // FLAW B9 / UPG R5b (BGA visual review) — after sentence 5 the frame had
+    // only the verdict + ping for ~20s. The verdict now slides in (above) and
+    // a fresh gold underline sweeps its line on every sentence boundary — a
+    // visible event per sentence on the film's longest hold.
+    if (g.sentenceT != null && va >= 1) {
+      const lw4 = Math.min(ctx.measureText(cmQuote).width, W * 0.60 - 80);
+      const fr = clamp01(g.sentenceT / 600);
+      goldRule(ctx, W * 0.30 + 40 + lw4 / 2, 726, lw4 * fr, fr, 0.8, 2.6);
+    }
     ctx.restore();
   }
 }
@@ -658,8 +717,13 @@ export function signatureCurveScene(g: SceneCtx): void {
     }
     ctx.closePath();
     const gg = ctx.createLinearGradient(0, chartY, 0, chartY + chartH);
-    gg.addColorStop(0, rgba(PALETTE.goldBright, 0.34));
-    gg.addColorStop(1, rgba(PALETTE.goldDeep, 0.10));
+    // FLAW B4 (BGA visual review) — the "signature gold gap" read as a faint
+    // amber haze (goldBright 0.34 → goldDeep 0.10 over navy). The hero device
+    // of the film earns a hero fill: 0.55 → 0.24 with a bright seam stop —
+    // the gap is now the brightest thing on the chart without clipping text.
+    gg.addColorStop(0, rgba(PALETTE.goldBright, 0.55));
+    gg.addColorStop(0.55, rgba(PALETTE.gold, 0.34));
+    gg.addColorStop(1, rgba(PALETTE.goldDeep, 0.24));
     ctx.fillStyle = gg;
     ctx.fill();
     ctx.restore();

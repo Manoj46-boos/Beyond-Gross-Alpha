@@ -96,11 +96,23 @@ export function locationMapScene(g: SceneCtx): void {
 
   // UP-3 (review report) — the Principal presents the location map: open palm
   // at the hot column's near edge (the narration walks the three columns).
+  // FLAW B7 / UPG R4b (BGA visual review) — the three column cards are
+  // declared obstacles: the present palm targets the hot column's border −
+  // 30px instead of entering the card (the hand overlapped the "Broad index
+  // ETFs" chip at 449s, verified at full res).
   dataSceneFigure(g, 2.1, {
     seed: 31,
     mood: 'neutral',
     mode: 'present',
-    focal: (si) => ({ x: x0 + (((si % 3) + 3) % 3) * 580 + 40, y: 560 }),
+    beamObstacles: LOC_COLUMNS.map((_, i) => ({ x: x0 + i * (colW + gap), y: 350, w: colW, h: 420 })),
+    // PANEL ROUND 1 — the fingertip, moved off the chips' rows, grazed the
+    // "Growth stocks" chip corner at y=560; the palm now presents in the clear
+    // gap below the third chip row (y=668, still inside the column card).
+    // PANEL ROUND 3 — y=668 sat beyond the arm's reach cone, so the IK clamped
+    // and the fingers floated back up to chip row 2. y=540 is the same
+    // present-palm height feeChips uses (verified reachable + clear there);
+    // the pad keeps the palm 56px clear of the column border horizontally.
+    focal: (si) => ({ x: x0 + (((si % 3) + 3) % 3) * (colW + gap) + 40, y: 540 }),
   });
 }
 
@@ -254,7 +266,7 @@ export function iraSplitScene(g: SceneCtx): void {
     glassCard(ctx, W * 0.58, 640, 560, 140, { r: 14 });
     setFont(ctx, 28, 600, FONT_UI);
     ctx.fillStyle = PALETTE.inkSoft;
-    wrapText(ctx, 'Park all your bonds in the IRA and the account you spend from is all equity — riskier than the spreadsheet says.', 500, 24, 600, FONT_UI).forEach((ln, i) => {
+    wrapText(ctx, 'Park all your bonds in the IRA and the account you spend from is all equity — riskier than the spreadsheet says.', 500, 26, 600, FONT_UI).forEach((ln, i) => {
       ctx.fillText(ln, W * 0.58 + 30, 640 + 46 + i * 36);
     });
     ctx.restore();
@@ -534,14 +546,17 @@ export function washSaleScene(g: SceneCtx): void {
       }
     }
     // the two wash-sale window bands (UNDER the cells)
+    // FLAW B5 (BGA visual review) — the strip read "visually thin" (10px band
+    // + 0.30α cells). Bands 10→14px, band α 0.16→0.26, cells α 0.30→0.44: the
+    // timeline carries at phone brightness without changing its geometry.
     {
       const wa = clamp01((t - 500) / 600);
       if (wa > 0) {
         ctx.save();
         ctx.globalAlpha = wa * (hotZone === 1 ? RECEDE.graphic : 0.55);
-        ctx.fillStyle = rgba(PALETTE.down, 0.16);
-        ctx.fillRect(x, y + 62, saleIdx * cellW, 10);
-        ctx.fillRect(x + (saleIdx + 1) * cellW, y + 62, (days - saleIdx - 1) * cellW, 10);
+        ctx.fillStyle = rgba(PALETTE.down, 0.26);
+        ctx.fillRect(x, y + 62, saleIdx * cellW, 14);
+        ctx.fillRect(x + (saleIdx + 1) * cellW, y + 62, (days - saleIdx - 1) * cellW, 14);
         ctx.restore();
       }
     }
@@ -563,11 +578,36 @@ export function washSaleScene(g: SceneCtx): void {
         ctx.lineTo(x + (i + 0.5) * cellW, y - 6);
         ctx.stroke();
       } else {
-        ctx.fillStyle = rgba(PALETTE.steel, 0.30);
+        ctx.fillStyle = rgba(PALETTE.steel, 0.44);
         roundRect(ctx, x + i * cellW + 1, y, cellW - 2, 56, 3);
         ctx.fill();
       }
       ctx.restore();
+    }
+    // UPG R5b (BGA visual review) — the SWAP EVENT on the timeline: during
+    // sentences 1-2 a red position tile slides day-by-day across the SALE flag
+    // to +30d and loses its red fill as it crosses — the wash-sale drama plays
+    // on the strip instead of only in the captions (the scene's 11.6s/state
+    // pacing violation came from a static strip; this adds two live states).
+    if (g.sentenceIdx != null && g.sentenceIdx >= 1 && g.sentenceT != null) {
+      const prog = clamp01(g.sentenceT / 1800);
+      if (prog > 0 && prog < 1) {
+        const dayF = prog * (days - 1);
+        const dayI = Math.floor(dayF);
+        const frac = dayF - dayI;
+        const crossed = dayF > saleIdx + 0.5;
+        const tileA = clamp01(g.sentenceT / 240) * (1 - clamp01((g.sentenceT - 1600) / 200));
+        ctx.save();
+        ctx.globalAlpha = tileA * (hotZone === 1 ? RECEDE.cardGlass : 1);
+        const tileX = x + (dayI + frac * 0.6) * cellW;
+        ctx.fillStyle = crossed ? rgba(PALETTE.steel, 0.85) : rgba(PALETTE.down, 0.9);
+        roundRect(ctx, tileX, y + 8, cellW * 1.3, 44, 4);
+        ctx.fill();
+        ctx.strokeStyle = crossed ? rgba(PALETTE.up, 0.8) : rgba(PALETTE.down, 1);
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+      }
     }
     // day ticks + numerals every 15 days
     {
@@ -632,10 +672,21 @@ export function washSaleScene(g: SceneCtx): void {
   }
   // U6 — the Principal presents: the hand points at the SALE cell during the
   // calendar phase, at the destroyed-loss card during the second phase.
+  // FLAW A5 / UPG R4a — the calendar strip + destroyed-loss card are declared
+  // obstacles: the beam ends at the strip's near border instead of scratching
+  // across the cells (verified at 598–627s), and can never slice the card.
   dataSceneFigure(g, 2.1, {
     seed: 35,
     mood: 'neutral',
     mode: 'point',
+    beamObstacles: [
+      // REVIEW FIX (panel round 1) — the rect must cover ONLY the graphic band
+      // (flag 304 → bands 418): the first declaration extended to y+144 and the
+      // baton tip sat INSIDE it, so beamDatum never clipped and the beam still
+      // crossed the cells. Cells+flag+bands = y 302..420.
+      { x: x, y: 302, w, h: 118 },
+      { x: W * 0.30, y: 470, w: W * 0.56, h: 210 },
+    ],
     focal: (si) => (phase === 'destroyed' || si > 1
       ? { x: W * 0.30 + W * 0.28, y: 545 }
       : { x: x + (saleIdx + 0.5) * cellW, y: y + 28 }),
@@ -873,10 +924,10 @@ export function wealthfrontCaseScene(g: SceneCtx): void {
     // AUDIT T-04 — wrapped inside the card; review fix #35 — one wrapText
     // pass drives the break so the label reads as ONE wrapped label rather
     // than two hand-split labels of unequal length.
-    setFont(ctx, 24, 700, FONT_UI);
+    setFont(ctx, 26, 700, FONT_UI);
     ctx.fillStyle = PALETTE.goldBright;
-    wrapText(ctx, 'APRIL TARIFF SELLOFF — THE 3 DAYS', w2, 24, 700, FONT_UI).forEach((ln, li) => {
-      ctx.fillText(ln, x, cardY + 168 + li * 24);
+    wrapText(ctx, 'APRIL TARIFF SELLOFF — THE 3 DAYS', w2, 26, 700, FONT_UI).forEach((ln, li) => {
+      ctx.fillText(ln, x, cardY + 168 + li * 28);
     });
     ctx.restore();
   }
@@ -959,8 +1010,8 @@ export function decayCurveScene(g: SceneCtx): void {
     });
     setFont(ctx, 28, 600, FONT_UI);
     ctx.fillStyle = PALETTE.goldBright;
-    wrapText(ctx, 'Permanent only if donated, or stepped up at death.', 330, 22, 600, FONT_UI).forEach((ln, i) => {
-      ctx.fillText(ln, W * 0.76 + 40, 620 + i * 32);
+    wrapText(ctx, 'Permanent only if donated, or stepped up at death.', 330, 26, 600, FONT_UI).forEach((ln, i) => {
+      ctx.fillText(ln, W * 0.76 + 40, 620 + i * 34);
     });
     ctx.restore();
     // R-02 — inside the card, the eye alternates headline ↔ gold line
@@ -970,15 +1021,24 @@ export function decayCurveScene(g: SceneCtx): void {
   }
   // U6 — the Principal presents the decay; the hand rides the walking ping's
   // position so the pointer tracks the sentence's datum.
+  // FLAW A5 / UPG R4a (BGA visual review) — the beam used to terminate ON the
+  // truth-card headline text ("a bigger gain", verified at t≈775s) because the
+  // card was not a declared obstacle and the zone-2 datum sat inside it. The
+  // datum moves to the card's near border and the card + chart are declared:
+  // the beam can never cross either rect again.
   dataSceneFigure(g, 2.1, {
     seed: 36,
     mood: 'neutral',
     mode: 'point',
+    beamObstacles: [
+      { x: W * 0.76, y: 340, w: 400, h: 400 },
+      { x: chartX, y: chartY, w: chartW, h: chartH },
+    ],
     focal: (si) => {
       const zone = si < 0 ? 0 : si === 0 ? 0 : si <= 2 ? 1 : 2;
       if (zone === 0) return { x: chartX + 0.03 * chartW, y: decayY(0.03) };
       if (zone === 1) return { x: chartX + 0.4 * chartW, y: decayY(0.4) };
-      return { x: W * 0.76 + 200, y: 470 };
+      return { x: W * 0.76 - 10, y: 470 };
     },
   });
 }
@@ -1091,7 +1151,11 @@ export function secCaseScene(g: SceneCtx): void {
     seed: 34,
     mood: 'urgent',
     avoid: t > 3200,
+    avoidSince: 3200, // FLAW B10 — keys the visible lean-away flinch
     impactT: 3200,
+    // FLAW A5 / UPG R4a — the press card is a declared obstacle: the beam can
+    // never cross the document before (or after) the duck.
+    beamObstacles: [{ x, y, w, h }],
     // U2 re-aim — the aim was the card's LOCAL row-3 y (436); the card renders
     // through the spring transform (translate centre → scale → translate back),
     // which lands row 3's line end at screen y ≈ 656. The baton pointed 220px

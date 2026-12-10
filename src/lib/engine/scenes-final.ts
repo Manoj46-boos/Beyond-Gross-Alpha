@@ -314,6 +314,11 @@ export function endScreenScene(g: SceneCtx): void {
   bokehField(ctx, W, H, t, 9, true, 1);
 
   const ent = springTo(0.9, 1, Math.min(900, t), 140, 15);
+  // FLAW B13 (BGA visual review) — the 8.2s hold had only the α draw-on and
+  // god-rays. The card now breathes (±6px), its gold edge re-pulses every
+  // ~1.2s, and a ping rides the kicker — the end hold keeps moving without
+  // touching the YouTube-safe layout.
+  const breathe = Math.sin(t / 2600) * 6;
   // next-video teaser card (left 55%)
   ctx.save();
   ctx.globalAlpha = clamp01(t / 400);
@@ -321,8 +326,16 @@ export function endScreenScene(g: SceneCtx): void {
   ctx.translate(x + w / 2, y + h / 2);
   ctx.scale(ent, ent);
   ctx.translate(-w / 2, -h / 2);
+  ctx.translate(0, breathe);
   glassCard(ctx, 0, 0, w, h, { r: 22, goldEdge: true });
+  // the re-pulsing gold edge
+  const pulse = 0.5 + 0.5 * Math.sin(t / 1200);
+  ctx.strokeStyle = rgba(PALETTE.goldBright, 0.30 + 0.30 * pulse);
+  ctx.lineWidth = 2;
+  roundRect(ctx, 3, 3, w - 6, h - 6, 20);
+  ctx.stroke();
   kicker(ctx, 'Watch next', 60, 90, clamp01((t - 300) / 400));
+  if (t > 1400) focusPing(ctx, 190, 66, (t - 1400) % 2400, 72);
   setFont(ctx, 54, 700, FONT_DISPLAY);
   ctx.fillStyle = PALETTE.ink;
   wrapText(ctx, nextVideoTitle, w - 120, 54, 700, FONT_DISPLAY).forEach((ln, i) => {

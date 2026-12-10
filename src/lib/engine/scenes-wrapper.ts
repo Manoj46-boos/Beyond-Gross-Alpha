@@ -5,7 +5,7 @@
  */
 
 import { SceneCtx } from './scene-context';
-import { PALETTE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, FONT_DISPLAY, FONT_UI, kicker, chip, hexLerp, fitText, dimRect, tagGraphic } from './theme';
+import { PALETTE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, FONT_DISPLAY, FONT_UI, kicker, chip, hexLerp, fitText, dimRect, tagGraphic, goldRule } from './theme';
 import { clamp01, clamp, easeOutCubic, easeInOutCubic, springTo, hash01 } from './easing';
 import { goldDust, impactRing, softBloom, glowLine, spinToken, floatY, microShake, focusPing } from './fx';
 import { panelTitle, barRow, statCard, lineChart } from './charts';
@@ -153,7 +153,7 @@ export function plumbingScene(g: SceneCtx): void {
     ctx.globalAlpha = rehook;
     const rx = W * 0.70, ry = 108, rw = 460, rh = 96;
     glassCard(ctx, rx, ry, rw, rh, { r: 14, goldEdge: true });
-    setFont(ctx, 24, 800, FONT_UI);
+    setFont(ctx, 26, 800, FONT_UI);
     try { (ctx as any).letterSpacing = '4px'; } catch { /* noop */ }
     ctx.fillStyle = PALETTE.goldBright;
     ctx.fillText('LATER IN THIS VIDEO', rx + 32, ry + 38);
@@ -212,7 +212,7 @@ export function heartbeatScene(g: SceneCtx): void {
   if (la > 0) {
     ctx.save();
     ctx.globalAlpha = la * (hi === 0 || hi < 0 ? 1 : RECEDE.cardGlass);
-    chip(ctx, 'IN-KIND SWAP · NO SALE', TOKEN_X, H * 0.52 + 118, { size: 26, gold: true });
+    chip(ctx, 'IN-KIND SWAP · NO SALE', TOKEN_X, H * 0.52 + 118, { size: 28, gold: true });
     ctx.restore();
   }
   // the $48B counter
@@ -396,8 +396,8 @@ export function taxManagedScene(g: SceneCtx): void {
     });
     setFont(ctx, 28, 600, FONT_UI);
     ctx.fillStyle = PALETTE.inkSoft;
-    wrapText(ctx, 'The edge mostly came from a different index.', 400, 23, 600, FONT_UI).forEach((ln, i) => {
-      ctx.fillText(ln, x + w + 78, 556 + i * 32);
+    wrapText(ctx, 'The edge mostly came from a different index.', 400, 26, 600, FONT_UI).forEach((ln, i) => {
+      ctx.fillText(ln, x + w + 78, 556 + i * 36);
     });
     // the punchline, composed as a stat (AUDIT K-04 — fills the card's foot)
     goldFillText(ctx, '0.40%/yr', x + w + 78, 668, 46, 800, FONT_DISPLAY);
@@ -779,6 +779,41 @@ export function exchangeFundScene(g: SceneCtx): void {
     }
     ctx.restore();
   }
+  // FLAW B2 / UPG R5a (BGA visual review) — the 'lock' phase was ~20s of
+  // near-empty frame (figure + a 68px padlock in a void, verified at 1153/
+  // 1160s). The beat's VO lists the handcuffs, so the phase now draws its own
+  // composition: a lockup-cost ladder the narration walks, with the padlock
+  // kept as the endpoint marker on the right.
+  if (phaseXF === 'lock') {
+    const bars = [
+      { label: '7-year lockup — no exit, no exception', tone: 'down', w: 0.46 },
+      { label: 'qualified-purchaser gate · $5M net worth', tone: 'down', w: 0.34 },
+      { label: 'illiquid sleeve (real estate · PE) inside', tone: 'platinum', w: 0.30 },
+      { label: 'fees on top of the fund\'s own fees', tone: 'platinum', w: 0.24 },
+    ];
+    const bx = W * 0.285, by = 356, bw = W * 0.50, bh = 58;
+    bars.forEach((b, i) => {
+      const bEnt = clamp01((t - 500 - i * 900) / 600);
+      if (bEnt <= 0) return;
+      const y = by + i * 92;
+      ctx.save();
+      ctx.globalAlpha = bEnt;
+      setFont(ctx, 28, 600, FONT_UI);
+      ctx.fillStyle = PALETTE.inkSoft;
+      ctx.fillText(b.label, bx, y - 12);
+      roundRect(ctx, bx, y, bw * b.w * easeOutCubic(bEnt), bh, 10);
+      ctx.fillStyle = rgba(b.tone === 'down' ? PALETTE.down : PALETTE.steel, 0.75);
+      ctx.fill();
+      ctx.restore();
+    });
+    const capA = clamp01((t - 4200) / 600);
+    if (capA > 0) {
+      ctx.save();
+      ctx.globalAlpha = capA;
+      goldFillText(ctx, 'deferral with handcuffs', bx, by + 4 * 92 + 14, 40, 800, FONT_DISPLAY);
+      ctx.restore();
+    }
+  }
   // the 7-year padlock closes over it
   // U11 — in the 'lock' phase the padlock is the beat's opening event (t−400);
   // in 'pool'/'both' phases it lands at t−3600 as before.
@@ -787,7 +822,7 @@ export function exchangeFundScene(g: SceneCtx): void {
     const e = easeOutCubic(clamp01(lockT / 500));
     ctx.save();
     ctx.globalAlpha = clamp01(t / 300);
-    ctx.translate(W * 0.82, 460);
+    ctx.translate(W * 0.845, 460);
     ctx.scale(e, e);
     // padlock
     ctx.strokeStyle = PALETTE.goldBright;
@@ -812,7 +847,7 @@ export function exchangeFundScene(g: SceneCtx): void {
     ctx.fillText('7-YEAR LOCKUP', 0, 86);
     ctx.textAlign = 'left';
     ctx.restore();
-    impactRing(ctx, W * 0.82, 460, t, 3600, 130, 0.9, PALETTE.gold);
+    impactRing(ctx, W * 0.845, 460, t, 3600, 130, 0.9, PALETTE.gold);
   }
   // S-05 — the Principal presents the $1T fact, the pool, then the padlock
   // (report §6.4), sentence-driven.
@@ -820,14 +855,22 @@ export function exchangeFundScene(g: SceneCtx): void {
   // the figure), never its interior: the contact device terminates ON the
   // edge instead of entering the $1T+ card / pool / padlock graphic.
   // U11 — in the 'lock' phase the padlock IS the datum from the first sentence.
+  // UPG R5a (BGA visual review) — in the lock phase the figure walks the cost
+  // ladder: the focal tracks the current bar's tip per sentence, then presents
+  // the padlock (endpoint marker) at the close.
   dataSceneFigure(g, 2.1, {
     seed: 43,
     mode: 'present',
+    beamObstacles: phaseXF === 'lock'
+      ? [{ x: W * 0.285, y: 300, w: W * 0.50, h: 430 }, { x: W * 0.845 - 44, y: 400, w: 88, h: 140 }]
+      : undefined,
     focal: (si) => (phaseXF === 'lock'
-      ? { x: W * 0.82 - 56, y: 460 }
+      ? (si <= 3
+        ? { x: W * 0.285 - 34, y: 356 + Math.min(3, si) * 92 + 16 }
+        : { x: W * 0.845 - 56, y: 460 })
       : si === 0
         ? { x: W * 0.24 - 34, y: 425 }
-        : si <= 2 ? { x: W * 0.50 - 30, y: 465 } : { x: W * 0.82 - 56, y: 460 }),
+        : si <= 2 ? { x: W * 0.50 - 30, y: 465 } : { x: W * 0.845 - 56, y: 460 }),
   });
 }
 
@@ -910,7 +953,16 @@ export function longShortScene(g: SceneCtx): void {
     glassCard(ctx, x + w + 50, 380, 460, 320, { r: 16, alpha: hotZone === 2 ? 1 : RECEDE.cardGlass, goldEdge: true });
     setFont(ctx, 30, 700, FONT_DISPLAY);
     ctx.fillStyle = PALETTE.ink;
-    wrapText(ctx, 'The engineering is real — peer-reviewed, 2020.', 380, 30, 700, FONT_DISPLAY).forEach((ln, i) => ctx.fillText(ln, x + w + 90, 440 + i * 46));
+    const lsHl = wrapText(ctx, 'The engineering is real — peer-reviewed, 2020.', 380, 30, 700, FONT_DISPLAY);
+    lsHl.forEach((ln, i) => ctx.fillText(ln, x + w + 90, 440 + i * 46));
+    // UPG R5b (BGA visual review) — per-sentence gold underline sweep on the
+    // verdict headline: the card re-answers the narration instead of holding
+    // one state (the scene's 9.9s/state pacing flag).
+    if (g.sentenceT != null && lsHl.length) {
+      const lw3 = Math.min(ctx.measureText(lsHl[0]).width, 380);
+      const fr = clamp01(g.sentenceT / 600);
+      goldRule(ctx, x + w + 90 + lw3 / 2, 456, lw3 * fr, fr, 0.8, 2.6);
+    }
     setFont(ctx, 28, 600, FONT_UI);
     ctx.fillStyle = PALETTE.goldBright;
     wrapText(ctx, 'Tax benefit: up to 2× the pre-tax return it sacrifices.', 380, 26, 600, FONT_UI).forEach((ln, i) => {
@@ -962,9 +1014,19 @@ export function elmVerdictScene(g: SceneCtx): void {
   ctx.save();
   ctx.globalAlpha *= emA(0);
   ctx.fillStyle = PALETTE.ink;
-  wrapText(ctx, 'Fees consumed more than half the tax benefit.', w - 120, 36, 700, FONT_DISPLAY).forEach((ln, i) => {
+  const elmHl = wrapText(ctx, 'Fees consumed more than half the tax benefit.', w - 120, 36, 700, FONT_DISPLAY);
+  elmHl.forEach((ln, i) => {
     ctx.fillText(ln, 60, 110 + i * 52);
   });
+  // UPG R5b (BGA visual review) — the verdict headline re-strikes per
+  // sentence: a fresh gold rule sweeps the line on every sentence boundary,
+  // so the counterpoint panel answers the narration instead of holding one
+  // state for 11.6s (the scene's pacing violation).
+  if (g.sentenceT != null && elmHl.length) {
+    const lw2 = Math.min(ctx.measureText(elmHl[0] || '').width, w - 120);
+    const fr = clamp01(g.sentenceT / 600);
+    goldRule(ctx, 60 + lw2 / 2, 128, lw2 * fr, fr, 0.8, 3);
+  }
   ctx.restore();
   setFont(ctx, 30, 600, FONT_UI);
   ctx.save();
@@ -989,7 +1051,14 @@ export function elmVerdictScene(g: SceneCtx): void {
     // B6b follow-up (panel review) — the edge-on sliver read as a stray thin
     // gold line on the panel; the disc floors at 14px so it always reads as
     // the flipping coin, not a scratch
-    tagGraphic('band', () => ctx.ellipse(coinX, coinY, Math.max(14, 44 * squash), 44, 0, 0, Math.PI * 2));
+    // BUG B1 (BGA visual review) — the coin MUST own its path: the panel's
+    // glassCard round-rect is still the current path here, and the fill below
+    // painted PANEL + COIN with the coin gradient (the whole verdict card
+    // turned beige and its text became unreadable for ~26s of the beat).
+    tagGraphic('band', () => {
+      ctx.beginPath();
+      ctx.ellipse(coinX, coinY, Math.max(14, 44 * squash), 44, 0, 0, Math.PI * 2);
+    });
     const cg = ctx.createLinearGradient(coinX - 44, coinY - 44, coinX + 44, coinY + 44);
     cg.addColorStop(0, '#F6E7BD');
     cg.addColorStop(1, PALETTE.goldDeep);
