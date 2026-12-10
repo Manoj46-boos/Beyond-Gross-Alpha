@@ -207,9 +207,17 @@ export function drawFrame(
     // sentence boundary fires a felt 2% micro-zoom (160ms) — motion change
     // every 3-5s is what defends the 55%-in-60s retention window.
     if (!live) {
+      // U-13 (frame-review §D6) — the reveal punch fires at most once per 4s:
+      // on long holds the per-sentence 2% zoom read as nervous when the layout
+      // did not change with it (8s law: a felt motion change every 3-5s is the
+      // retention benchmark — closer together reads as jitter).
+      let lastPunchBl = -4000;
       for (const sen of beat.sentences) {
         const bl = sen.startMs - group.startMs;
-        if (bl > 0) revealPunch = Math.max(revealPunch, scalePunch(gt - bl, 160, 0.02));
+        if (bl > 0 && bl - lastPunchBl >= 4000) {
+          revealPunch = Math.max(revealPunch, scalePunch(gt - bl, 160, 0.02));
+          lastPunchBl = bl;
+        }
       }
     }
     if (!live) {
@@ -389,7 +397,10 @@ export function drawFrame(
   }
 
   // captions (suppressed when the scene IS the on-screen text — no dupe)
-  const textScenes = ['statement', 'finalLines', 'turnCard', 'policyRisk', 'quietBeat', 'titleCard'];
+  // B7 fix (frame-review §A7/P1.3) — coldOpen's beat 2 paints "IT LEFT
+  // THROUGH THE TAX LINE" as a gold band; the karaoke caption displayed the
+  // same words verbatim — the sentence was read twice simultaneously.
+  const textScenes = ['statement', 'finalLines', 'turnCard', 'policyRisk', 'quietBeat', 'titleCard', 'coldOpen'];
   const capStyle: CaptionStyle = { mode: beat && textScenes.includes(type) ? 'off' : opts.captions, maxRows: 2, maxWords: 6 };
   drawCaptions(ctx, W, H, t, tl.captionLines, capStyle);
 
@@ -407,7 +418,7 @@ export function drawFrame(
   // Layered/text scenes keep the top-left watermark; data scenes carry the
   // bottom-right brand lockup (glyph + name, 60% alpha) instead — never both.
   if (opts.watermark && t < tl.durationMs - 8000) {
-    const isTextScene = ['statement', 'finalLines', 'turnCard', 'policyRisk', 'quietBeat', 'titleCard'].includes(type);
+    const isTextScene = ['statement', 'finalLines', 'turnCard', 'policyRisk', 'quietBeat', 'titleCard', 'coldOpen'].includes(type);
     if (isTextScene || (beat && ['host', 'coldOpen', 'endScreen', 'chapterCard'].includes(type))) {
       drawWatermark(ctx, W, opts.channelName);
     } else {
@@ -427,9 +438,13 @@ export function drawFrame(
   drawGrain(ctx, W, H, t, isStatement ? 0.06 : 0.10);
 
   // global fades: fade-in from dark (navy, not white) + fade-out
+  // U-11 (frame-review P2.6) — the 700ms from-black ramp made frame 1 pure
+  // black (no thumbnail-consistent poster frame). The fade now ramps the
+  // SCENE in over 500ms with a 0.55 veil ceiling: frame 1 shows the dimmed
+  // composition, and the ramp still reads as an arrival.
   const fadeIn = clamp01(t / 700);
   const fadeOut = clamp01((tl.durationMs - t) / 1100);
-  const dark = 1 - Math.min(fadeIn, fadeOut);
+  const dark = Math.min(0.55 * (1 - clamp01(t / 500)), 1 - Math.min(fadeIn, fadeOut));
   if (dark > 0.002) {
     ctx.fillStyle = rgba('#05080F', dark);
     ctx.fillRect(0, 0, W, H);

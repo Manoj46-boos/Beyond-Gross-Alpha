@@ -54,7 +54,11 @@ import { BeatSpec } from './script-data';
 
 const SENTENCE_GAP = 110;
 const BEAT_LEAD_IN = 70;
-const CHAPTER_CARD_DUR = 2800; // UP-4.1 (review report) — 4.2s→2.8s: walk-on (1.5s) + title point + blade exit fit in 2.8s, saving ~11s of interlude across 8 cards
+// U-06 (frame-review P1.9) — the 2800ms card compressed its own choreography
+// (walk 1.5s + point + exit ≥2600ms): the walk-on got ~0.85s of "present"
+// and the exit faded the title mid-gesture. 3600ms restores walk 1.5s +
+// rehearsed point 1.2s + blade exit 0.9s (+2.5s total across 8 cards).
+const CHAPTER_CARD_DUR = 3600;
 const END_SCREEN_HOLD = 7500;
 
 export function buildTimeline(manifest: AudioManifest, fps: number): Timeline {
@@ -106,7 +110,10 @@ export function buildTimeline(manifest: AudioManifest, fps: number): Timeline {
       const speakDur = Math.max(0, local - BEAT_LEAD_IN - lastGap);
       const pause = beat.pauseAfter ?? 350;
       const isEndScreen = beat.scene.type === 'endScreen';
-      const beatDur = BEAT_LEAD_IN + speakDur + pause + (isEndScreen ? END_SCREEN_HOLD : 0);
+      // U-05 (frame-review P1.8) — a beat may declare a floor duration: the
+      // "held silence" beat (empty VO + 1100ms pause) rendered as a 1.1s
+      // flash; minDur gives the designed pause room to breathe.
+      const beatDur = Math.max(beat.minDur ?? 0, BEAT_LEAD_IN + speakDur + pause + (isEndScreen ? END_SCREEN_HOLD : 0));
       beats.push({
         chapter: ci,
         chapterTitle: chapter.title,
@@ -216,6 +223,23 @@ export function youtubeChapters(tl: Timeline): string {
       return `${m}:${sec} ${c.title.replace(/[""]/g, '"')}`;
     })
     .join('\n');
+}
+
+/** U-04 (frame-review P2.3) — the 6-second law as code. Every scene group
+ *  must change its visual state at least every ~6.5s; a group whose average
+ *  time per sentence exceeds that is flagged for a declared per-sentence
+ *  restage (the D17 machinery). Returned as warnings — pacing is partly a
+ *  script-level property (some sentences ARE long), so the gate surfaces it
+ *  rather than failing the render. */
+export function pacingViolations(tl: Timeline): string[] {
+  const out: string[] = [];
+  for (const b of tl.beats) {
+    const dur = b.endMs - b.startMs;
+    const marks = Math.max(b.sentences.length, 1);
+    const per = dur / marks;
+    if (per > 6500) out.push(`${b.beat.scene.sceneKey}: ${(per / 1000).toFixed(1)}s per state (${marks} sentence${marks === 1 ? '' : 's'} in ${(dur / 1000).toFixed(1)}s)`);
+  }
+  return out;
 }
 
 /** BGM mood per chapter — travels with the film */

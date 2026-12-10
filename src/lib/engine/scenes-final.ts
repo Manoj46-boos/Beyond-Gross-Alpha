@@ -4,7 +4,7 @@
  */
 
 import { SceneCtx } from './scene-context';
-import { PALETTE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, FONT_DISPLAY, FONT_UI, kicker, chip, diamond, goldRule, drawAlphaGlyph } from './theme';
+import { PALETTE, RECEDE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, FONT_DISPLAY, FONT_UI, kicker, chip, diamond, goldRule, drawAlphaGlyph } from './theme';
 import { clamp01, easeOutCubic, springTo, hash01 } from './easing';
 import { goldDust, impactRing, softBloom, godRays, bokehField, floatY, focusPing } from './fx';
 import { panelTitle } from './charts';
@@ -36,7 +36,8 @@ export function stepUpScene(g: SceneCtx): void {
     ctx.globalAlpha = wa;
     glassCard(ctx, W * 0.24, 480, 780, 300, { r: 18, goldEdge: true });
     setFont(ctx, 28, 700, FONT_UI);
-    ctx.fillStyle = PALETTE.inkFaint;
+    // U-02 — the save-card header holds the contrast floor
+    ctx.fillStyle = PALETTE.inkMuted;
     ctx.fillText('HELD UNTIL DEATH (TAXABLE ACCOUNT)', W * 0.24 + 40, 540);
     // embedded gains row → struck through
     setFont(ctx, 40, 700, FONT_DISPLAY);
@@ -56,7 +57,7 @@ export function stepUpScene(g: SceneCtx): void {
     ctx.restore();
   }
   // S-05 — the Principal presents the quietest fact (report §6.4)
-  dataSceneFigure(g, 1.8, {
+  dataSceneFigure(g, 2.1, {
     seed: 51,
     mode: 'present',
     // FIX F9 pattern — the ping lands on the card's TOP EDGE (the side facing
@@ -125,13 +126,14 @@ export function hierarchyScene(g: SceneCtx): void {
       // tier diamond
       diamond(ctx, lx + 56, ly + h / 2, 15, tr.tone === 'gold' ? PALETTE.goldBright : tr.tone === 'up' ? PALETTE.up : PALETTE.steel);
       setFont(ctx, 28, 800, FONT_UI);
-      ctx.fillStyle = PALETTE.inkFaint;
+      // U-02 — tier labels are narration-critical; inkMuted holds the 3:1 floor
+      ctx.fillStyle = PALETTE.inkMuted;
       ctx.fillText(tr.tier, lx + 92, ly + 44);
       setFont(ctx, 36, 700, FONT_DISPLAY);
       ctx.fillStyle = PALETTE.ink;
       ctx.fillText(tr.title, lx + 92, ly + 88);
       setFont(ctx, 28, 500, FONT_UI);
-      ctx.fillStyle = PALETTE.inkFaint;
+      ctx.fillStyle = PALETTE.inkMuted;
       ctx.fillText(tr.sub, lx + 92, ly + 120);
       // verdict chip (right)
       chip(ctx, tr.verdict, lx + w - 320, ly + h / 2 - 26, { size: 28, gold: tr.tone === 'gold' });
@@ -143,26 +145,33 @@ export function hierarchyScene(g: SceneCtx): void {
     // dissolved at exactly the moment the narration says "hold that
     // thought"). The tiers stay on screen at the 0.72 recede floor behind the
     // footer, so the save asset is complete for the whole 8s hold.
+    // B1 fix (frame-review §A1/P1.1) — the branch drew at (lx,ly)=(-w/2,-h/2)
+    // WITHOUT the translate the tiers branch performs, so every card rendered
+    // at negative screen coordinates (the QA gate caught TIER 1 at x(-675..)).
+    // The sandwich is restored here, and the alpha stacking is gone: glass at
+    // RECEDE.cardGlass, text at full ink (U-01) so the receded cards hold the
+    // phone contrast floor instead of dissolving.
     TIERS.forEach((tr, i) => {
       ctx.save();
-      ctx.globalAlpha = 0.72;
+      ctx.globalAlpha = RECEDE.cardGlass;
       const x = W * 0.10, y = 292 + i * 156, w = W * 0.80, h = 138;
+      ctx.translate(x + w / 2, y + h / 2);
       const lx = -w / 2, ly = -h / 2;
       glassCard(ctx, lx, ly, w, h, {
         r: 16,
-        alpha: 0.72,
+        alpha: 1,
         goldEdge: tr.tone === 'gold',
         border: tr.tone === 'up' ? rgba(PALETTE.up, 0.4) : tr.tone === 'platinum' ? rgba(PALETTE.steel, 0.35) : undefined,
       });
       diamond(ctx, lx + 56, ly + h / 2, 15, tr.tone === 'gold' ? PALETTE.goldBright : tr.tone === 'up' ? PALETTE.up : PALETTE.steel);
       setFont(ctx, 28, 800, FONT_UI);
-      ctx.fillStyle = PALETTE.inkFaint;
+      ctx.fillStyle = PALETTE.inkMuted;
       ctx.fillText(tr.tier, lx + 92, ly + 44);
       setFont(ctx, 36, 700, FONT_DISPLAY);
       ctx.fillStyle = PALETTE.ink;
       ctx.fillText(tr.title, lx + 92, ly + 88);
       setFont(ctx, 28, 500, FONT_UI);
-      ctx.fillStyle = PALETTE.inkFaint;
+      ctx.fillStyle = PALETTE.inkMuted;
       ctx.fillText(tr.sub, lx + 92, ly + 120);
       chip(ctx, tr.verdict, lx + w - 320, ly + h / 2 - 26, { size: 28, gold: tr.tone === 'gold' });
       ctx.restore();
@@ -228,7 +237,7 @@ export function fiveQuestionsScene(g: SceneCtx): void {
     // quiet card while the one being asked carries the frame.
     // FIX F1 (frame audit) — recede floor 0.45→0.55: text-bearing cards never
     // drop below the 0.55 legibility floor on the navy room.
-    ctx.globalAlpha = ent * (asked && !hot && qIdx >= 0 ? 0.55 : 1);
+    ctx.globalAlpha = ent * (asked && !hot && qIdx >= 0 ? RECEDE.cardGlass : 1);
     // S-05 — question cards sit right of the figure margin.
     // UP-6 (review report) — question text 24→28px; the card grows 92→96 and
     // the stack re-pitches to 96 starting at y=296 so FIVE cards still end at
@@ -238,7 +247,7 @@ export function fiveQuestionsScene(g: SceneCtx): void {
     glassCard(ctx, x, y, w, h, {
       r: 14,
       shadow: false,
-      alpha: asked && !hot && qIdx >= 0 ? 0.55 : 1,
+      alpha: asked && !hot && qIdx >= 0 ? RECEDE.cardGlass : 1,
       fill: hot ? rgba(PALETTE.gold, 0.10) : 'rgba(255,255,255,0.045)',
       border: hot ? rgba(PALETTE.gold, 0.55) : undefined,
     });
@@ -269,7 +278,7 @@ export function fiveQuestionsScene(g: SceneCtx): void {
   });
   // S-05 — the Principal presents each question as it is asked (report §6.4):
   // palm open at the hot card, idle stance during the two intro sentences
-  dataSceneFigure(g, 1.8, {
+  dataSceneFigure(g, 2.1, {
     seed: 52,
     mode: 'present',
     focal: (si) => {

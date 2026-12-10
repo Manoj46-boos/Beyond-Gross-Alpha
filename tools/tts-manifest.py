@@ -38,6 +38,21 @@ async def synth(text: str, mp3: str, voice: str, rate: str):
     cm = edge_tts.Communicate(text, voice, rate=rate)
     await cm.save(mp3)
 
+
+# U-09 (frame-review P2.7) — the studio pipeline directs each beat's VO
+# (VO_STYLE_DELTAS in pipeline.ts) but the Kaggle path ignored it: every
+# sentence read at one flat rate on long holds. The beat's voStyle now
+# rides the script dump and shifts the per-sentence rate. Pitch deltas are
+# intentionally NOT ported: edge-tts pitch strings vary across versions and
+# the rate carries the direction (design choice, documented).
+VO_STYLE_DELTAS = {
+    'neutral': 0,
+    'calm': -6,
+    'urgent': 6,
+    'reveal': -10,
+    'quote': -2,
+}
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--voice', default=VOICES['host'])
@@ -55,7 +70,7 @@ def main():
             'node', '-e',
             "const {SCRIPT}=require('./.qa-build/script-data.js');const {splitSentences}=require('./.qa-build/easing.js');"
             "const out=[];SCRIPT.forEach((c,ci)=>c.beats.forEach((b,bi)=>{if(!b.vo.trim())return;"
-            "splitSentences(b.vo).forEach((s,si)=>out.push({key:`${ci}-${bi}-${si}`,text:s}));}));"
+            "splitSentences(b.vo).forEach((s,si)=>out.push({key:`${ci}-${bi}-${si}`,text:s,voStyle:b.voStyle||'neutral'}));}));"
             "console.log(JSON.stringify(out));"
         ], stdout=open(script_json, 'w'))
     sentences = json.load(open(script_json))
@@ -63,8 +78,11 @@ def main():
     for item in sentences:
         key, text = item['key'], item['text']
         mp3 = os.path.join(args.out, f'{key}.mp3')
+        # U-09 — the beat's voStyle shifts the rate (base rate + delta)
+        style = VO_STYLE_DELTAS.get(item.get('voStyle', 'neutral'), 0)
+        rate = f'{int(args.rate.rstrip("%")) + style}%'
         if not os.path.exists(mp3):
-            asyncio.run(synth(text, mp3, args.voice, args.rate))
+            asyncio.run(synth(text, mp3, args.voice, rate))
         dur = float(subprocess.check_output(['ffprobe', '-v', 'quiet', '-show_entries', 'format=duration', '-of', 'csv=p=0', mp3]).decode().strip()) * 1000.0
         lines[key] = {'key': key, 'durationMs': round(dur), 'words': est_words(text, dur)}
         print(f'{key}: {dur:.0f} ms')

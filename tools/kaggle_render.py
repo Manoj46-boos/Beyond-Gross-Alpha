@@ -48,6 +48,15 @@ def main():
     ]).decode().strip())
     print(f'total frames: {total}')
 
+    # B8 fix (frame-review §A8/P0.3) — the repo's text-collision gate failed on
+    # the shipped script (14 violations incl. an off-canvas save asset) while
+    # the render path never ran it. The gate now runs BEFORE the multi-hour
+    # frame render: a red gate aborts here, not after 7.5 hours of frames.
+    sh(['node', 'tools/render-frames.mjs', '--out', 'qa-gate', '--check-text',
+        '--times', '8000,27000,48000,70000,110000,138000,180000,215000,250000,'
+        '295000,420000,460000,577000,652000,705000,802000,896000,928000,'
+        '1056000,1215000,1310000,1363000,1398000,1415000,1440000'])
+
     # 3) parallel chunks (Kaggle: 4 vCPU → 4 workers; each writes its own dir)
     per = math.ceil(total / args.workers)
     procs = []
@@ -69,19 +78,32 @@ def main():
     sh(['node', 'tools/offline-mix.mjs', '--manifest', manifest or 'none',
         '--vo', 'tts', '--fps', str(args.fps), '--out', 'mix.wav'])
 
-    # 5) mux — concat the ordered chunks and encode H.264 + AAC
-    frames = []
+    # B2 fix (frame-review §A2/P0.1) — the old step fed JPGs to the CONCAT
+    # demuxer with `-framerate` (an image2-only option): ffmpeg aborts with
+    # "Option framerate not found", and without the flag concat gives each JPG
+    # a 1/25s slot (verified: 5 images → 25 frames @25fps), desyncing the film
+    # against mix.wav before `-shortest` truncated it. The fix encodes each
+    # chunk through the IMAGE2 demuxer (exactly one frame per JPG at the right
+    # rate — verified) and concats the ENCODED chunks with the mix. Every
+    # worker writes globally-numbered f%06d.jpg, so chunk c{w} starts at
+    # frame w*per — hence -start_number.
+    per = math.ceil(total / args.workers)
+    chunk_mp4s = []
     for w in range(args.workers):
-        frames.extend(sorted(glob.glob(f'chunks/c{w}/*.jpg')))
-    # frames are named f%06d globally unique — order by filename
-    frames = sorted(frames, key=lambda f: os.path.basename(f))
-    with open('concat.txt', 'w') as fh:
-        for f in frames:
-            fh.write(f"file '{os.path.abspath(f)}'\n")
-    sh(['ffmpeg', '-y', '-framerate', str(args.fps), '-f', 'concat', '-safe', '0',
-        '-i', 'concat.txt', '-i', 'mix.wav',
-        '-c:v', 'libx264', '-crf', '18', '-preset', 'slow', '-pix_fmt', 'yuv420p',
-        '-c:a', 'aac', '-b:a', '256k', '-shortest', 'beyond-gross-alpha-ep3.mp4'])
+        lo = w * per
+        mp4 = f'chunks/c{w}.mp4'
+        sh(['ffmpeg', '-y', '-framerate', str(args.fps),
+            '-start_number', str(lo),
+            '-i', f'chunks/c{w}/f%06d.jpg',
+            '-c:v', 'libx264', '-crf', '18', '-preset', 'slow',
+            '-pix_fmt', 'yuv420p', mp4])
+        chunk_mp4s.append(mp4)
+    with open('chunklist.txt', 'w') as fh:
+        for m in chunk_mp4s:
+            fh.write(f"file '{os.path.abspath(m)}'\n")
+    sh(['ffmpeg', '-y', '-f', 'concat', '-safe', '0', '-i', 'chunklist.txt',
+        '-i', 'mix.wav', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '256k',
+        '-movflags', '+faststart', '-shortest', 'beyond-gross-alpha-ep3.mp4'])
 
     # 6) Hugging Face upload
     if args.hf_repo:

@@ -5,12 +5,12 @@
  */
 
 import { SceneCtx } from './scene-context';
-import { PALETTE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, FONT_DISPLAY, FONT_UI, kicker, chip, hexLerp, dimRect, tagGraphic, takeaway } from './theme';
+import { PALETTE, RECEDE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, FONT_DISPLAY, FONT_UI, kicker, chip, hexLerp, fitText, dimRect, tagGraphic, takeaway } from './theme';
 import { clamp01, easeOutCubic, easeInOutCubic, springTo, hash01, fmtComma } from './easing';
 import { goldDust, impactRing, softBloom, glowLine, spinToken, floatY, microShake, focusPing, impactPuff } from './fx';
 import { panelTitle, waterfall, donut, column, dotGrid, barRow, statCard, lineChart } from './charts';
 import { paintStage } from './stage';
-import { dataSceneFigure } from './scenes-figure';
+import { dataSceneFigure, nearLanding } from './scenes-figure';
 
 // ── G5 — the location map (three columns) ────────────────────────────────────
 const LOC_COLUMNS = [
@@ -22,8 +22,11 @@ export function locationMapScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
   paintStage(ctx, W, H, t, {});
   panelTitle(ctx, 'Asset location. Not allocation — location.', W * 0.10, 210, W * 0.8, t / 2400, { kickerText: 'Lever 1' });
-  const colW = 520, gap = 60;
-  const x0 = (W - colW * 3 - gap * 2) / 2;
+  // A5/U-10 fix (frame-review §A5/P2.5) — at rig 2.1 the figure silhouette
+  // reaches ≈430px at rest; the columns shift right and narrow so the
+  // figure never covers the TAXABLE column's item chips again.
+  const colW = 420, gap = 40;
+  const x0 = 500;
   // AUDIT R-02 — D17 sentence-cadence wiring: the narration walks the three
   // account columns, so the hot column lifts (gold edge + ping) and the
   // others recede — the 38s build changes its emphasis with the sentences.
@@ -56,7 +59,9 @@ export function locationMapScene(g: SceneCtx): void {
       glassCard(ctx, x + 36, iy, colW - 72, 48, { r: 10, shadow: false, fill: 'rgba(255,255,255,0.045)' });
       setFont(ctx, 28, 600, FONT_UI);
       ctx.fillStyle = PALETTE.ink;
-      ctx.fillText(item, x + 58, iy + 32);
+      // A5 follow-up — with the columns narrowed to 420 the long ROTH item
+      // overflowed its chip (gate: ended x=1932); shrink-to-fit keeps one line
+      fitText(ctx, item, x + 58, iy + 32, colW - 116, 28, 600, FONT_UI, PALETTE.ink, 22);
       ctx.restore();
     });
     // FIX F11 — the one-item ROTH column: the empty interior carries a gold
@@ -91,7 +96,7 @@ export function locationMapScene(g: SceneCtx): void {
 
   // UP-3 (review report) — the Principal presents the location map: open palm
   // at the hot column's near edge (the narration walks the three columns).
-  dataSceneFigure(g, 1.8, {
+  dataSceneFigure(g, 2.1, {
     seed: 31,
     mood: 'neutral',
     mode: 'present',
@@ -111,14 +116,15 @@ export function trapTileScene(g: SceneCtx): void {
   // review fix #27 — the card widens (0.76W) and its foot lines rise to the
   // 28px phone floor (mechanics was 24px, chip 26px — the smallest text in the
   // film carrying the beat's resolution).
-  const x = W * 0.12, y = 360, w = W * 0.76, h = 330;
+  // A5/U-10 — the card clears the figure silhouette (right of ≈460px)
+  const x = W * 0.29, y = 360, w = W * 0.60, h = 330;
   const ent = springTo(0.9, 1, Math.min(700, t), 150, 15);
   ctx.save();
-  ctx.globalAlpha = clamp01(t / 300) * (zi === 1 ? 0.6 : 1);
+  ctx.globalAlpha = clamp01(t / 300) * (zi === 1 ? RECEDE.cardGlass : 1);
   ctx.translate(x + w / 2, y + h / 2);
   ctx.scale(ent, ent);
   ctx.translate(-w / 2, -h / 2);
-  glassCard(ctx, 0, 0, w, h, { r: 20, alpha: zi === 1 ? 0.6 : 1, border: rgba(PALETTE.down, 0.45) });
+  glassCard(ctx, 0, 0, w, h, { r: 20, alpha: zi === 1 ? RECEDE.cardGlass : 1, border: rgba(PALETTE.down, 0.45) });
   // warning band
   setFont(ctx, 32, 800, FONT_UI);
   try { (ctx as any).letterSpacing = '4px'; } catch { /* noop */ }
@@ -186,7 +192,7 @@ export function trapTileScene(g: SceneCtx): void {
 
   // UP-3 (review report) — the Principal presents the trap: the index finger
   // rides the conversion-flow row (the sentence's subject), verdict later.
-  dataSceneFigure(g, 1.8, {
+  dataSceneFigure(g, 2.1, {
     seed: 33,
     mood: 'neutral',
     mode: 'point',
@@ -225,11 +231,11 @@ export function iraSplitScene(g: SceneCtx): void {
     const lx = cx + 260, ly = cy - 92;
     setFont(ctx, 30, 700, FONT_UI);
     // the legend line a sentence owns runs at full ink; the other recedes
-    ctx.globalAlpha = la * (hotZone >= 0 && hotZone !== 1 ? 0.45 : 1);
+    ctx.globalAlpha = la * (hotZone >= 0 && hotZone !== 1 ? RECEDE.cardGlass : 1);
     ctx.fillStyle = PALETTE.goldBright;
     ctx.fillText('$700,000 — yours', lx, ly);
     ctx.fillText('(at a 30% future rate)', lx, ly + 40);
-    ctx.globalAlpha = la * (hotZone >= 0 && hotZone !== 2 ? 0.45 : 1);
+    ctx.globalAlpha = la * (hotZone >= 0 && hotZone !== 2 ? RECEDE.cardGlass : 1);
     ctx.fillStyle = '#F08A8D';
     // review fix #28 — both legend entries carry two lines so the column
     // rhythm is even (the old one-line red entry left a ragged stack).
@@ -244,7 +250,7 @@ export function iraSplitScene(g: SceneCtx): void {
   const na = clamp01((t - 2600) / 600);
   if (na > 0) {
     ctx.save();
-    ctx.globalAlpha = na * (hotZone >= 0 && hotZone !== 3 ? 0.55 : 1);
+    ctx.globalAlpha = na * (hotZone >= 0 && hotZone !== 3 ? RECEDE.cardGlass : 1);
     glassCard(ctx, W * 0.58, 640, 560, 140, { r: 14 });
     setFont(ctx, 28, 600, FONT_UI);
     ctx.fillStyle = PALETTE.inkSoft;
@@ -266,7 +272,7 @@ export function iraSplitScene(g: SceneCtx): void {
     }
   }
   // S-05 — the Principal presents the split: palm open at the gold segment
-  dataSceneFigure(g, 1.8, {
+  dataSceneFigure(g, 2.1, {
     seed: 33,
     mode: 'present',
     focal: (si) => (si >= 3 ? { x: W * 0.58 + 280, y: 620 } : si >= 1 ? { x: cx + 150, y: cy - 110 } : { x: cx - 60, y: cy - 170 }),
@@ -283,17 +289,28 @@ export function bpsCompareScene(g: SceneCtx): void {
   // the others recede.
   const bi = g.sentenceIdx != null && g.sentenceIdx >= 0 ? g.sentenceIdx : -1;
   const hotEl = bi < 1 ? -1 : bi === 1 ? 0 : bi === 2 ? 1 : 2;
-  const x = W * 0.10, w = W * 0.62;
+  // A5/U-10 — the bar zone clears the figure silhouette
+  const x = W * 0.30, w = W * 0.52;
   // FIX F10 — the whole stack lifts so the last content line ends ~140px
   // above CAPTION_SAFE_TOP: the last 90px above the guard hold nothing but
   // air, and the two bottom lines can no longer merge into the caption pill
   // on phones. The closing note moves INTO the empty right column beside the
   // bars (it also fills the dead third there — F11's rule).
-  barRow(ctx, { x, y: 370, w, h: 120, label: 'Vanguard simulations', value: 30, maxV: 60, p: clamp01((t - 300) / 900), t, landT: 1250, tone: 'up', valueText: 'up to 30 bps/yr' });
-  if (hotEl === 1 || hotEl === 2) dimRect(ctx, x, 318, w, 234);
+  {
+    const r1 = hotEl === 1 || hotEl === 2;
+    ctx.save();
+    ctx.globalAlpha = r1 ? RECEDE.cardGlass : 1;
+    barRow(ctx, { x, y: 370, w, h: 120, label: 'Vanguard simulations', value: 30, maxV: 60, p: clamp01((t - 300) / 900), t, landT: 1250, tone: 'up', valueText: 'up to 30 bps/yr' });
+    ctx.restore();
+  }
   if (hotEl === 0) focusPing(ctx, x + w * 0.52, 430, g.sentenceT, 104);
-  barRow(ctx, { x, y: 550, w, h: 120, label: 'Goldman Sachs AM', value: 45, maxV: 60, p: clamp01((t - 1300) / 900), t, landT: 2250, tone: 'gold', valueText: '45+ bps/yr', sub: 'high brackets + strategic allocation' });
-  if (hotEl === 0 || hotEl === 2) dimRect(ctx, x, 498, w, 234);
+  {
+    const r2 = hotEl === 0 || hotEl === 2;
+    ctx.save();
+    ctx.globalAlpha = r2 ? RECEDE.cardGlass : 1;
+    barRow(ctx, { x, y: 550, w, h: 120, label: 'Goldman Sachs AM', value: 45, maxV: 60, p: clamp01((t - 1300) / 900), t, landT: 2250, tone: 'gold', valueText: '45+ bps/yr', sub: 'high brackets + strategic allocation' });
+    ctx.restore();
+  }
   if (hotEl === 1) focusPing(ctx, x + w * 0.78, 610, g.sentenceT, 104);
   const na = clamp01((t - 2300) / 500);
   if (na > 0) {
@@ -301,8 +318,10 @@ export function bpsCompareScene(g: SceneCtx): void {
     ctx.globalAlpha = na;
     setFont(ctx, 32, 600, FONT_DISPLAY);
     ctx.fillStyle = PALETTE.inkSoft;
-    wrapText(ctx, 'Which is why the next lever matters more.', 380, 32, 600, FONT_DISPLAY).forEach((ln, i) => {
-      ctx.fillText(ln, x + w + 60, 470 + i * 44);
+    // A5 follow-up — with the bar zone at 0.52W the note column crossed the
+    // right margin (gate: ended x=1999); narrower wrap, tighter gutter.
+    wrapText(ctx, 'Which is why the next lever matters more.', 240, 32, 600, FONT_DISPLAY).forEach((ln, i) => {
+      ctx.fillText(ln, x + w + 44, 470 + i * 44);
     });
     ctx.restore();
   }
@@ -314,7 +333,7 @@ export function bpsCompareScene(g: SceneCtx): void {
 
   // UP-3 (review report) — the Principal presents the two bars: open palm at
   // the hot bar's fill tip (Vanguard 30bps / Goldman 45bps per sentence).
-  dataSceneFigure(g, 1.8, {
+  dataSceneFigure(g, 2.1, {
     seed: 34,
     mood: 'neutral',
     mode: 'present',
@@ -337,10 +356,13 @@ export function tlhMechanicScene(g: SceneCtx): void {
   // wrapped sub-caption 16px from the card bottom — the middle card (the one
   // the mechanism is named after) rendered as a cramped stack.
   const y = 460, hC = 290;
+  // A5/U-10 fix (frame-review §A5) — the stage row shifts right of the
+  // figure silhouette (rig 2.1 span ≈430px): his head no longer crosses the
+  // SELL card while he walks the mechanic.
   const stages = [
-    { label: 'SELL the position', sub: 'down 20% — realize the loss', x: W * 0.16, tone: 'down' },
-    { label: 'BANK the loss', sub: 'offsets gains · $3,000/yr income · carries forward', x: W * 0.44, tone: 'gold' },
-    { label: 'REPLACE, not identical', sub: 'similar exposure — never “substantially identical”', x: W * 0.72, tone: 'up' },
+    { label: 'SELL the position', sub: 'down 20% — realize the loss', x: W * 0.25, tone: 'down' },
+    { label: 'BANK the loss', sub: 'offsets gains · $3,000/yr income · carries forward', x: W * 0.49, tone: 'gold' },
+    { label: 'REPLACE, not identical', sub: 'similar exposure — never “substantially identical”', x: W * 0.73, tone: 'up' },
   ];
   stages.forEach((st, i) => {
     const ent = clamp01((t - 400 - i * 900) / 600);
@@ -449,13 +471,17 @@ export function tlhMechanicScene(g: SceneCtx): void {
   // UP-3 (review report) — the Principal WALKS the three steps: this is the
   // film's namesake mechanic, so the figure moves card-to-card with the
   // narration (planStandPx handles the ≤260px bounded walks).
-  dataSceneFigure(g, 1.8, {
+  dataSceneFigure(g, 2.1, {
     seed: 35,
     mood: 'neutral',
     mode: 'point',
+    // A5 — the cards are declared text rects (the stand clamps clear of them)
+    // and the focal is each card's NEAR EDGE, so the walk stops at the card
+    // instead of crossing it.
+    beamObstacles: stages.map((st) => ({ x: st.x, y: 460, w: stepW, h: 290 })),
     focal: (si) => {
       const step = ((si % 3) + 3) % 3;
-      return { x: [W * 0.16, W * 0.44, W * 0.72][step] + W * 0.13, y: 546 };
+      return { x: stages[step].x + 24, y: 546 };
     },
   });
 }
@@ -486,45 +512,113 @@ export function washSaleScene(g: SceneCtx): void {
   // lifts, the other recedes.
   const hotZone = g.sentenceIdx != null && g.sentenceIdx >= 0 ? (g.sentenceIdx <= 1 ? 0 : 1) : -1;
   if (showCal) {
+    // U-07 rebuild (frame-review §C1) — the calendar was a 56px strip of
+    // anonymous cells with a tiny SALE dot: the act's most dramatic beat held
+    // a near-empty frame for ~20s. It is now a horizontal TIMELINE: the two
+    // wash-sale windows carry red bands, day ticks + numerals ground the span
+    // (−30d / −15d / +15d / +30d), the SALE day is a gold flag column on a
+    // baseline rule, and the −30/SALE/+30 triad names the window.
+    // baseline rule
+    {
+      const ra = clamp01(t / 400);
+      if (ra > 0) {
+        ctx.save();
+        ctx.globalAlpha = ra;
+        ctx.strokeStyle = rgba(PALETTE.inkSoft, 0.35);
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(x - 10, y + 62);
+        ctx.lineTo(x + w + 10, y + 62);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+    // the two wash-sale window bands (UNDER the cells)
+    {
+      const wa = clamp01((t - 500) / 600);
+      if (wa > 0) {
+        ctx.save();
+        ctx.globalAlpha = wa * (hotZone === 1 ? RECEDE.graphic : 0.55);
+        ctx.fillStyle = rgba(PALETTE.down, 0.16);
+        ctx.fillRect(x, y + 62, saleIdx * cellW, 10);
+        ctx.fillRect(x + (saleIdx + 1) * cellW, y + 62, (days - saleIdx - 1) * cellW, 10);
+        ctx.restore();
+      }
+    }
     for (let i = 0; i < days; i++) {
       const ca = clamp01((t - 300 - i * 14) / 200);
       if (ca <= 0) continue;
       ctx.save();
-      // FIX F1 (frame audit) — recede floor 0.45→0.55 and the day cells shift
-      // toward the room hue (steel, 0.30) instead of a 0.18 wash: the calendar
-      // read as a row of missing cells on the navy room.
-      ctx.globalAlpha = ca * (hotZone === 1 ? 0.55 : 1);
+      ctx.globalAlpha = ca * (hotZone === 1 ? RECEDE.cardGlass : 1);
       const isSale = i === saleIdx;
-      ctx.fillStyle = isSale ? PALETTE.goldBright : rgba(PALETTE.steel, 0.30);
-      roundRect(ctx, x + i * cellW + 1, y, cellW - 2, 56, 3);
-      ctx.fill();
+      if (isSale) {
+        // the SALE flag column — taller, gold, with a stem to the baseline
+        ctx.fillStyle = PALETTE.goldBright;
+        roundRect(ctx, x + i * cellW + 1, y - 26, cellW - 2, 88, 3);
+        ctx.fill();
+        ctx.strokeStyle = rgba(PALETTE.gold, 0.9);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x + (i + 0.5) * cellW, y + 62);
+        ctx.lineTo(x + (i + 0.5) * cellW, y - 6);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = rgba(PALETTE.steel, 0.30);
+        roundRect(ctx, x + i * cellW + 1, y, cellW - 2, 56, 3);
+        ctx.fill();
+      }
       ctx.restore();
     }
-    // bracket labels
+    // day ticks + numerals every 15 days
+    {
+      const ta2 = clamp01((t - 1100) / 500);
+      if (ta2 > 0) {
+        ctx.save();
+        ctx.globalAlpha = ta2 * (hotZone === 1 ? RECEDE.cardGlass : 1);
+        setFont(ctx, 26, 600, FONT_UI);
+        for (const d of [0, 15, 45, 60]) {
+          const tx = x + (d + 0.5) * cellW;
+          ctx.strokeStyle = rgba(PALETTE.inkMuted, 0.5);
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(tx, y + 62);
+          ctx.lineTo(tx, y + 72);
+          ctx.stroke();
+          ctx.fillStyle = PALETTE.inkMuted;
+          ctx.textAlign = 'center';
+          ctx.fillText(`${d - 30 > 0 ? '+' : ''}${d - 30}d`, tx, y + 96);
+        }
+        ctx.textAlign = 'left';
+        ctx.restore();
+      }
+    }
+    // bracket labels — the −30 / SALE / +30 triad
     const ba = clamp01((t - 1300) / 500);
     if (ba > 0) {
       ctx.save();
-      ctx.globalAlpha = ba * (hotZone === 1 ? 0.5 : 1);
+      ctx.globalAlpha = ba * (hotZone === 1 ? RECEDE.cardGlass : 1);
       setFont(ctx, 28, 600, FONT_UI);
-      ctx.fillStyle = PALETTE.inkFaint;
-      ctx.fillText('30 days before', x, y + 90);
+      ctx.fillStyle = PALETTE.inkMuted;
+      ctx.fillText('30 days before', x, y + 130);
       ctx.textAlign = 'right';
-      ctx.fillText('30 days after', x + w, y + 90);
+      ctx.fillText('30 days after', x + w, y + 130);
       ctx.textAlign = 'left';
-      setFont(ctx, 28, 800, FONT_UI);
+      setFont(ctx, 30, 800, FONT_UI);
       ctx.fillStyle = PALETTE.goldBright;
       ctx.textAlign = 'center';
-      ctx.fillText('SALE', x + (saleIdx + 0.5) * cellW, y + 90);
+      ctx.fillText('SALE', x + (saleIdx + 0.5) * cellW, y + 130);
       ctx.textAlign = 'left';
       ctx.restore();
     }
   }
-  // the destroyed loss — IRA repurchase
+  // the destroyed loss — IRA repurchase (U-07: slides up on entry instead of
+  // fading in place, so the second phase reads as an event)
   const da = clamp01((t - (showCal ? 2600 : 300)) / 500);
   if (showCard && da > 0) {
     ctx.save();
-    ctx.globalAlpha = da * (hotZone === 0 ? 0.55 : 1);
-    glassCard(ctx, W * 0.30, 470, W * 0.56, 210, { r: 16, alpha: hotZone === 0 ? 0.55 : 1, border: rgba(PALETTE.down, 0.5) });
+    ctx.globalAlpha = da * (hotZone === 0 ? RECEDE.cardGlass : 1);
+    ctx.translate(0, (1 - easeOutCubic(da)) * 56);
+    glassCard(ctx, W * 0.30, 470, W * 0.56, 210, { r: 16, alpha: hotZone === 0 ? RECEDE.cardGlass : 1, border: rgba(PALETTE.down, 0.5) });
     setFont(ctx, 30, 700, FONT_UI);
     ctx.fillStyle = '#F08A8D';
     ctx.fillText('Repurchase inside an IRA — or your spouse’s:', W * 0.30 + 40, 540);
@@ -538,7 +632,7 @@ export function washSaleScene(g: SceneCtx): void {
   }
   // U6 — the Principal presents: the hand points at the SALE cell during the
   // calendar phase, at the destroyed-loss card during the second phase.
-  dataSceneFigure(g, 1.8, {
+  dataSceneFigure(g, 2.1, {
     seed: 35,
     mood: 'neutral',
     mode: 'point',
@@ -559,7 +653,7 @@ export function waterfallScene(g: SceneCtx): void {
   const wi = g.sentenceIdx != null && g.sentenceIdx >= 0 ? g.sentenceIdx : -1;
   const chartHot = wi < 0 || wi >= 2;
   ctx.save();
-  ctx.globalAlpha = chartHot ? 1 : 0.55;
+  ctx.globalAlpha = chartHot ? 1 : RECEDE.cardGlass;
   // S-05 — chart zone shifts right of the figure margin (figure spans x≈90..330)
   waterfall(ctx, W * 0.34, 300, W * 0.40, 390, [
     { label: 'Gross alpha', value: 1.08, tone: 'gold', valueText: '1.08%' },
@@ -577,10 +671,10 @@ export function waterfallScene(g: SceneCtx): void {
   const na = clamp01((t - 2200) / 500);
   if (na > 0) {
     ctx.save();
-    ctx.globalAlpha = na * (wi >= 2 ? 0.55 : 1);
+    ctx.globalAlpha = na * (wi >= 2 ? RECEDE.cardGlass : 1);
     // review fix #32 — the spec card grows (340px wide, 28px text) so the
     // study's provenance reads at a glance instead of squinting.
-    glassCard(ctx, W * 0.80, 400, 344, 220, { r: 14, alpha: wi >= 2 ? 0.55 : 1 });
+    glassCard(ctx, W * 0.80, 400, 344, 220, { r: 14, alpha: wi >= 2 ? RECEDE.cardGlass : 1 });
     setFont(ctx, 28, 600, FONT_UI);
     ctx.fillStyle = PALETTE.inkSoft;
     // FIX F3 — the spec caption wraps at 28px (was 22px, below the floor)
@@ -591,7 +685,7 @@ export function waterfallScene(g: SceneCtx): void {
   }
   // S-05 — the Principal catches the waterfall's last column: open palm
   // presented under the surviving alpha
-  dataSceneFigure(g, 1.8, {
+  dataSceneFigure(g, 2.1, {
     seed: 31,
     mode: 'present',
     focal: () => ({ x: W * 0.34 + W * 0.40 * (5 / 6), y: 545 }),
@@ -627,7 +721,8 @@ export function eraBarsScene(g: SceneCtx): void {
     const dim = hotEra >= 0 && i !== hotEra;
     const cx = x0 + i * (colW + gap) + colW / 2;
     ctx.save();
-    ctx.globalAlpha = ent * (dim ? 0.42 : 1);
+    // U-01 — recede floor: 0.42 sank three of four eras into the room
+    ctx.globalAlpha = ent * (dim ? RECEDE.cardGlass : 1);
     column(ctx, {
       cx, baseY, maxH, maxV: 2.2, value: c.value,
       p: ent, t, tone: c.tone as any, valueText: `${c.value.toFixed(2)}%`,
@@ -666,7 +761,7 @@ export function eraBarsScene(g: SceneCtx): void {
   // S-05 — the Principal WEIGHS two eras against each other (report §6.4):
   // both palms present under the narrated era and its neighbour, hands
   // tracking the D17 sentence walk
-  dataSceneFigure(g, 1.8, {
+  dataSceneFigure(g, 2.1, {
     seed: 32,
     weigh: true,
     mode: 'present',
@@ -686,8 +781,9 @@ export function vendorCompareScene(g: SceneCtx): void {
   const cards = [
     // Reviewer fix (occlusion pass) — the independent plate shifts right of
     // the figure margin (0.10W→0.155W): its 0.8–1.0% value sat under his head.
-    { x: W * 0.155, big: '0.8–1.0%', label: 'independent research', sub: 'FAJ — wash-sale compliant, after costs', tone: 'gold' },
-    { x: W * 0.54, big: '2.3%', label: 'vendor research', sub: 'Aperio — sells direct indexing; needs short-term gains to offset', tone: 'platinum' },
+    // A5/U-10 — the independent plate clears the figure silhouette (rig 2.1)
+    { x: W * 0.245, big: '0.8–1.0%', label: 'independent research', sub: 'FAJ — wash-sale compliant, after costs', tone: 'gold' },
+    { x: W * 0.60, big: '2.3%', label: 'vendor research', sub: 'Aperio — sells direct indexing; needs short-term gains to offset', tone: 'platinum' },
   ];
   // AUDIT R-02 — D17 sentence-cadence wiring: sentences 0/3 light the vendor
   // plate, 2/5 the independent plate, 4 holds both — the plates trade the
@@ -705,9 +801,12 @@ export function vendorCompareScene(g: SceneCtx): void {
     // inside the caption guard, so the composition fills the lower half.
     // FIX F6 — the non-narrated plate recedes via its OWN alpha (0.62): the
     // 0.8–1.0% / 2.3% values are never washed under a dim overlay.
-    statCard(ctx, { x: c.x, y: 350, w: W * 0.36, h: 390, big: c.big, label: c.label, sub: c.sub, p: ent, tone: c.tone as any, bigSize: i === 0 ? 84 : 100, goldEdge: i === 0 || i === hotCard, alpha: dim ? 0.62 : 1 });
+    statCard(ctx, { x: c.x, y: 350, w: W * 0.30, h: 390, big: c.big, label: c.label, sub: c.sub, p: ent, tone: c.tone as any, bigSize: i === 0 ? 84 : 100, goldEdge: i === 0 || i === hotCard, alpha: dim ? RECEDE.cardGlass : 1 });
     ctx.restore();
-    if (i === hotCard) focusPing(ctx, c.x + W * 0.18, 545, g.sentenceT, 100);
+    // U01c fix (panel review round 2) — a 56px ring ON the plate's top-left
+    // corner: it marks the plate without any overlap with label or sub text
+    // (the old 100px ring half-covered the plate edge and read as an artifact)
+    if (i === hotCard) focusPing(ctx, c.x + 60, 350, g.sentenceT, 56);
   });
 
   // FIX G1 — bottom device (review fix #34 — the old line quoted a 9bps FEE
@@ -717,13 +816,13 @@ export function vendorCompareScene(g: SceneCtx): void {
 
   // UP-3 (review report) — the Principal presents the two plates: palm at the
   // hot plate's near edge per sentence (independent ↔ vendor).
-  dataSceneFigure(g, 1.8, {
+  dataSceneFigure(g, 2.1, {
     seed: 36,
     mood: 'neutral',
     mode: 'present',
     focal: (si) => {
       const hot = si < 0 ? 0 : (si === 0 || si === 3 ? 1 : si === 2 || si === 5 ? 0 : si % 2);
-      return { x: (hot === 1 ? W * 0.54 : W * 0.155) - 6, y: 545 };
+      return { x: (hot === 1 ? W * 0.60 : W * 0.245) - 6, y: 545 };
     },
   });
 }
@@ -737,7 +836,8 @@ export function wealthfrontCaseScene(g: SceneCtx): void {
   // two stat plates (chart lives INSIDE the second card, below its label)
   // FIX F6 — the $161M plate recedes via its OWN alpha (0.62) when the tariff
   // card is narrated: the value text is never washed under a dim overlay.
-  statCard(ctx, { x: W * 0.10, y: 330, w: 520, h: 300, big: '$161M', label: 'client tax savings, 2025', p: clamp01((t - 300) / 800), tone: 'gold', bigSize: 92, alpha: g.sentenceIdx != null && g.sentenceIdx >= 3 ? 0.62 : 1 });
+  // A5/U-10 — the plate clears the figure silhouette; recede via its own alpha
+  statCard(ctx, { x: W * 0.245, y: 330, w: 520, h: 300, big: '$161M', label: 'client tax savings, 2025', p: clamp01((t - 300) / 800), tone: 'gold', bigSize: 92, alpha: g.sentenceIdx != null && g.sentenceIdx >= 3 ? RECEDE.cardGlass : 1 });
   const ent2 = clamp01((t - 1400) / 700);
   if (ent2 > 0) {
     ctx.save();
@@ -746,7 +846,7 @@ export function wealthfrontCaseScene(g: SceneCtx): void {
     glassCard(ctx, cardX, cardY, cardW, cardH, { r: 22, alpha: g.sentenceIdx != null && g.sentenceIdx === 2 ? 0.55 : 1, border: rgba(PALETTE.up, 0.4) });
     setFont(ctx, 28, 700, FONT_UI);
     try { (ctx as any).letterSpacing = '4px'; } catch { /* noop */ }
-    ctx.fillStyle = PALETTE.inkFaint;
+    ctx.fillStyle = PALETTE.inkMuted;
     ctx.fillText('LOSSES HARVESTED IN 3 DAYS', cardX + 44, cardY + 62);
     try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
     goldFillText(ctx, '$100M', cardX + 44, cardY + 136, 80, 800, FONT_DISPLAY);
@@ -786,7 +886,7 @@ export function wealthfrontCaseScene(g: SceneCtx): void {
 
   // UP-3 (review report) — the Principal presents the production case: palm at
   // the $161M plate's near edge, then the 3-day tariff card's edge.
-  dataSceneFigure(g, 1.8, {
+  dataSceneFigure(g, 2.1, {
     seed: 37,
     mood: 'neutral',
     mode: 'present',
@@ -810,7 +910,7 @@ export function decayCurveScene(g: SceneCtx): void {
   const hotZone = siDC < 0 ? -1 : siDC === 0 ? 0 : siDC <= 2 ? 1 : 2;
   const fresh = g.sentenceT != null ? clamp01(1 - g.sentenceT / 900) : 0;
   ctx.save();
-  ctx.globalAlpha = hotZone === 2 ? 0.5 : 1;
+  ctx.globalAlpha = hotZone === 2 ? RECEDE.cardGlass : 1;
   const pts: [number, number][] = [];
   for (let i = 0; i <= 30; i++) pts.push([i, 8 * Math.exp(-i / 6)]);
   lineChart(ctx, {
@@ -850,8 +950,8 @@ export function decayCurveScene(g: SceneCtx): void {
   const ta = clamp01((t - 1800) / 600);
   if (ta > 0) {
     ctx.save();
-    ctx.globalAlpha = ta * (hotZone < 2 ? 0.55 : 1);
-    glassCard(ctx, W * 0.76, 340, 400, 400, { r: 16, alpha: hotZone === 2 ? 1 : 0.55, goldEdge: true });
+    ctx.globalAlpha = ta * (hotZone < 2 ? RECEDE.cardGlass : 1);
+    glassCard(ctx, W * 0.76, 340, 400, 400, { r: 16, alpha: hotZone === 2 ? 1 : RECEDE.cardGlass, goldEdge: true });
     setFont(ctx, 34, 700, FONT_DISPLAY);
     ctx.fillStyle = PALETTE.ink;
     wrapText(ctx, 'Every harvested loss lowers your basis — a bigger gain waiting later.', 320, 34, 700, FONT_DISPLAY).forEach((ln, i) => {
@@ -870,7 +970,7 @@ export function decayCurveScene(g: SceneCtx): void {
   }
   // U6 — the Principal presents the decay; the hand rides the walking ping's
   // position so the pointer tracks the sentence's datum.
-  dataSceneFigure(g, 1.8, {
+  dataSceneFigure(g, 2.1, {
     seed: 36,
     mood: 'neutral',
     mode: 'point',
@@ -987,7 +1087,7 @@ export function secCaseScene(g: SceneCtx): void {
   // the way when the SEC stamp slams in (report §6.4); before that he points
   // at the document's $4M hot line. M-03 — the stamp also lands ON the body:
   // a compress + spring recoil at t=3200.
-  dataSceneFigure(g, 1.8, {
+  dataSceneFigure(g, 2.1, {
     seed: 34,
     mood: 'urgent',
     avoid: t > 3200,

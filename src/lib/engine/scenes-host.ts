@@ -34,9 +34,11 @@ export function hostScene(g: SceneCtx): void {
   // UP-5.1 (review report) — the host walk stretches 1600→2100ms: with the
   // ±28° stride the walk reads at presenter pace instead of a 3.7-strides/s
   // scurry (the filmstrip finding).
-  const walking = entrance === 'walk' && t < (s.walkMs ?? 2100);
+    // D2 (frame-review §D2) — 2100ms still read as a scurry at rig 2.6; the
+  // entrance stretches to presenter pace (~2 strides/s over the same travel)
+  const walking = entrance === 'walk' && t < (s.walkMs ?? 2600);
   if (walking) {
-    const w = walkIn(t, -140, px, s.walkMs ?? 2100, rigScale, 3);
+    const w = walkIn(t, -140, px, s.walkMs ?? 2600, rigScale, 3);
     px = w.x;
     pose = w.pose;
   } else {
@@ -227,12 +229,15 @@ export function hostScene(g: SceneCtx): void {
     ctx.save();
     ctx.globalAlpha = compEnt;
     if (comp.kind === 'coin') {
-      // S-04 — the coin RESTS on the palm: bottom edge 2px past the palm
-      // centreline (sunk into the curled fingers), ±1.2px breathing bob, and
-      // the contact shadow peeking out BELOW the disc edge. Review fix #4: the
-      // old −44px anchor put the coin's bottom ~10px above the palm plane —
-      // a visible hover that read as a sprite glued to a rig.
-      const ccx = palmRS.x + 2, ccy = palmRS.y - 34 + floatY(t, 3, 1.2, 3600);
+      // S-04 — the coin RESTS on the palm: bottom edge sunk 6px past the palm
+      // centreline (curled fingers wrap the lower rim), ±1.2px breathing bob,
+      // contact shadow peeking out BELOW the disc edge.
+      // A4 fix (frame-review §A4/P1.4): the −34 anchor still left the drawn
+      // cup ~12px below the reported palm centreline — a visible hover at
+      // full resolution. The anchor is empirical (rendered + measured): the
+      // coin's bottom edge now sits 6px INSIDE the drawn cup plane, so
+      // "resting" is contact, not proximity.
+      const ccx = palmRS.x + 2, ccy = palmRS.y - 22 + floatY(t, 3, 1.2, 3600);
       const spin = 0.82 + 0.18 * Math.sin(t / 1100);
       ctx.save();
       ctx.translate(ccx, ccy);
@@ -250,20 +255,34 @@ export function hostScene(g: SceneCtx): void {
       ctx.arc(0, 0, 36, 0, Math.PI * 2);
       ctx.fillStyle = cg;
       ctx.fill();
-      ctx.strokeStyle = rgba('#FFF3D6', 0.75);
-      ctx.lineWidth = 2.4;
+      // U-12 (frame-review §D5) — a minted-coin edge: deep-gold rim ring
+      // inside the pale highlight so the disc reads as a coin, not an orb
+      ctx.strokeStyle = rgba(PALETTE.goldDeep, 0.85);
+      ctx.lineWidth = 3.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 31.5, 0, Math.PI * 2);
       ctx.stroke();
-      drawAlphaGlyph(ctx, -9, 14, 26, rgba('#5A4512', 0.85), 3.2, 1);
+      ctx.strokeStyle = rgba('#FFF3D6', 0.8);
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      drawAlphaGlyph(ctx, -9, 14, 26, rgba('#5A4512', 0.95), 3.4, 1);
       ctx.restore();
     } else if (comp.kind === 'statement') {
-      // mini statement card — the answers, held above the palm
+      // mini statement card — the answers, held beside the palm
+      // A3 fix (frame-review §A3/P1.2): the card is clamped BELOW the headline
+      // column's measured bottom (+56px) AND its right edge is clamped 48px
+      // short of the headline column — the gate's "sent the answers." ×
+      // "in writing, every year" Δ21px collision can no longer occur at any
+      // headline wrap.
       const lines: string[] = comp.lines ?? ['answered'];
       const cw = 320, chh = 96 + lines.length * 34;
-      const cx = palmRS.x + 90, cy = palmRS.y - 118 - chh / 2 + floatY(t, 5, 5, 4200); // GATE FIX — dropped 12px: on 2-line headlines the card's own lines sat Δ21px from the headline's second line
+      const colBottom = 400 + hLines.length * 96 + (sub ? 44 : 0);
+      const cx = Math.min(palmRS.x + 90, headX - cw / 2 - 48);
+      const cy = Math.max(palmRS.y - 118 - chh / 2, colBottom + 56) + floatY(t, 5, 5, 4200);
       glassCard(ctx, cx - cw / 2, cy, cw, chh, { r: 14, goldEdge: true });
       setFont(ctx, 28, 700, FONT_UI);
       try { (ctx as any).letterSpacing = '3px'; } catch { /* noop */ }
-      ctx.fillStyle = PALETTE.inkFaint;
+      ctx.fillStyle = PALETTE.inkMuted;
       ctx.textAlign = 'center';
       ctx.fillText('ON FILE', cx, cy + 40);
       try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
@@ -404,7 +423,9 @@ export function drawChapterWalkOn(
   // the 1.95s stride phase-lock visibly shuffled against the entrance's
   // cadence. The card now cuts before the walk completes — he exits mid-stride
   // on the hard cut, which is how every chapter-out in the film reads.
-  const EXIT_AT = Math.max(2350, durMs - 2600);
+  // U-06 (frame-review P1.9) — with CHAPTER_CARD_DUR at 3600 the choreography
+  // fits as designed: walk 1.5s + rehearsed point 1.2s + blade exit 0.9s.
+  const EXIT_AT = Math.max(2700, durMs - 2600);
   const exitFade = tMs < EXIT_AT ? 1 : 1 - clamp01((tMs - EXIT_AT - 120) / 450);
   // AUDIT I-03 — schedule the signature light on chapter-open beats: the
   // volumetric pass sits BEHIND the card on every walk-on (8 cards ≈ 34s of

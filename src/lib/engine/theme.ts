@@ -327,6 +327,38 @@ export function chipWidth(ctx: CanvasRenderingContext2D, text: string, size = 30
   return ctx.measureText(text).width + padX * 2 + (dot ? 30 : 0);
 }
 
+// ── U-01 (frame-review P2.1) — the ONE recede state ──────────────────────────
+// Every "the narration is not talking about this right now" element recedes
+// through exactly one of these values. No stacked veils: dimRect is reserved
+// for BARE graphics (tracks, tiles) — never over text-bearing cards, which
+// recede via their own alpha. Text inside a receded card draws at full alpha
+// of its (already quiet) colour, so the phone contrast floor survives.
+export const RECEDE = {
+  cardGlass: 0.72, // text-bearing cards / plates / legends
+  cardText: 1.0,   // text drawn INSIDE a receded card
+  graphic: 0.5,    // bare graphics with no text on them
+} as const;
+
+// ── U-02 (frame-review P2.4) — the contrast floor, as code ───────────────────
+// WCAG-style relative luminance ratio; the QA harness flags any
+// narration-critical text whose pair is below 3.0 (large-text floor).
+export function relLumHex(hex: string): number {
+  const h = hex.replace('#', '');
+  const r = parseInt(h.slice(0, 2), 16) / 255;
+  const g = parseInt(h.slice(2, 4), 16) / 255;
+  const b = parseInt(h.slice(4, 6), 16) / 255;
+  const lin = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+export function contrastRatio(a: string, b: string): number {
+  const la = relLumHex(a), lb = relLumHex(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+/** The floor pair the audit measured at 2.6:1 — inkFaint on the navy room.
+ *  Narration-critical text must use inkMuted (4.6:1) or brighter. */
+export const CONTRAST_FLOOR = 3.0;
+export const CONTRAST_FAIL_PAIR = { fg: PALETTE.inkFaint, bg: PALETTE.bg1 };
+
 /** kicker — the small letterspaced gold label above headlines */
 // review fix #63 — letterSpacing feature-detect: Firefox <125 silently ignores
 // the property, collapsing the letterspaced kickers into unspaced text. When

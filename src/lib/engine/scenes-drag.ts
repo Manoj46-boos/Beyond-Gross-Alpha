@@ -9,8 +9,9 @@ import { PALETTE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, F
 import { clamp01, easeOutCubic, springTo, hash01, fmtComma, fmtMoney } from './easing';
 import { goldDust, impactRing, softBloom, glowLine, spinToken, floatY, focusPing, impactPuff } from './fx';
 import { panelTitle, lineChart, column, statCard, barRow } from './charts';
+import { RECEDE } from './theme';
 import { paintStage } from './stage';
-import { dataSceneFigure } from './scenes-figure';
+import { dataSceneFigure, nearLanding } from './scenes-figure';
 
 // ── the brokerage statement (push-in on "Total Return", empty after-tax row) ─
 export function brokerageStatementScene(g: SceneCtx): void {
@@ -105,7 +106,7 @@ export function brokerageStatementScene(g: SceneCtx): void {
 
   // UP-3 (review report) — the Principal presents the statement: open palm at
   // the card's near (left) edge, so the film's key document has a presenter.
-  dataSceneFigure(g, 1.8, {
+  dataSceneFigure(g, 2.1, {
     seed: 20,
     mood: 'calm',
     mode: 'present',
@@ -131,7 +132,7 @@ export function feeChipsScene(g: SceneCtx): void {
     // margin (x 0.10W→0.165W): at 0.10W the 83% numeral sat under his head.
     x: W * 0.165, y: 350, w: 560, h: 380,
     big: '83%', label: 'advisors charging <1% on $5M+ clients by 2026', sub: 'average fees → ⅔ of a point (Cerulli)', p: clamp01((t - 300) / 900), tone: 'gold', bigSize: 130,
-    alpha: hotIdx >= 0 && hotIdx !== 0 ? 0.62 : 1,
+    alpha: hotIdx >= 0 && hotIdx !== 0 ? RECEDE.cardGlass : 1,
   });
   if (hotIdx === 0) focusPing(ctx, W * 0.165 + 280, 540, g.sentenceT, 96);
   // the squeeze visual: fee arrow down, tax work fading
@@ -143,7 +144,7 @@ export function feeChipsScene(g: SceneCtx): void {
     ctx.globalAlpha = ent2;
     // review fix #19 — the squeeze visual grows (640×340 card, 470×190 chart):
     // the old 440×170 chart inside 620×320 left the frame's data area undersized.
-    glassCard(ctx, x2, y2, 640, 340, { r: 18, alpha: dimSqueeze ? 0.55 : 1 });
+    glassCard(ctx, x2, y2, 640, 340, { r: 18, alpha: dimSqueeze ? RECEDE.cardGlass : 1 });
     // UP-4.2 (review report) — the empty hairline becomes the DIVERGENCE CHART
     // the claim actually makes: advisory fees fall (gold) while tax-management
     // hours fall FASTER (violet, dashed) — two crossing series, grid + axes.
@@ -168,15 +169,14 @@ export function feeChipsScene(g: SceneCtx): void {
     // 55-char pill fits to x=1880 instead of being guillotined at 1920.
     // R-02 — the chip is the third cadence element: it pops when its
     // sentence plays and recedes otherwise.
-    // FIX F6 — the squeeze card's dim covers only the CHART ZONE (y2..y2+260):
-    // the "tax management — invisible" chip line below it recedes via its own
-    // alpha and is never washed under the overlay.
-    if (dimSqueeze) dimRect(ctx, x2, y2, 640, 260);
+    // U-01 (frame-review P2.1) — the dimRect over the chart (which carries
+    // axis + annotation text) is retired: the card recedes via its own alpha
+    // and no veil ever sits over text.
     ctx.save();
-    ctx.globalAlpha = hotIdx === 1 || hotIdx < 0 ? 0.55 : 1;
+    ctx.globalAlpha = hotIdx === 1 || hotIdx < 0 ? RECEDE.cardGlass : 1;
     // GATE FIX — maxW now reserves 52px on the right: the chip painted to
     // x=1885, 5px past the 40px frame margin.
-    chip(ctx, 'tax management — expensive to deliver, invisible when done', x2 + 60, y2 + 280, { size: 28, gold: true, maxW: W - (x2 + 60) - 52, alpha: hotIdx === 1 || hotIdx < 0 ? 0.55 : 1 });
+    chip(ctx, 'tax management — expensive to deliver, invisible when done', x2 + 60, y2 + 280, { size: 28, gold: true, maxW: W - (x2 + 60) - 52, alpha: hotIdx === 1 || hotIdx < 0 ? RECEDE.cardGlass : 1 });
     ctx.restore();
     if (hotIdx === 1) focusPing(ctx, x2 + 325, y2 + 169, g.sentenceT, 96);
     if (hotIdx === 2) focusPing(ctx, x2 + 370, y2 + 304, g.sentenceT, 120);
@@ -190,7 +190,7 @@ export function feeChipsScene(g: SceneCtx): void {
 
   // UP-3 (review report) — the Principal presents the beat: palm at the 83%
   // plate's near edge, squeeze chart narrated by the laser when it is hot.
-  dataSceneFigure(g, 1.8, {
+  dataSceneFigure(g, 2.1, {
     seed: 23,
     mood: 'calm',
     mode: 'present',
@@ -313,7 +313,7 @@ export function memoCardScene(g: SceneCtx): void {
 
   // UP-3 (review report) — the Principal presents the memo: palm at the
   // document's near (left) edge; the hot redacted line rides the laser.
-  dataSceneFigure(g, 1.8, {
+  dataSceneFigure(g, 2.1, {
     seed: 25,
     mood: 'calm',
     mode: 'present',
@@ -347,8 +347,9 @@ export function taxRatesScene(g: SceneCtx): void {
     // right (x0 W*0.27) and the plates narrow to 430; recede veil lightens
     // (k 0.62) so the receded VALUES stay readable (review fix #21).
     const w = 430, gx = W * 0.27 + i * (w + 34);
-    statCard(ctx, { x: gx, y: 330, w, h: 400, big: pl.big, label: pl.label, sub: pl.sub, p: ent, tone: pl.tone as any, bigSize: 84 });
-    if (hotIdx >= 0 && i !== hotIdx) dimRect(ctx, gx, 330, w, 400, 0.62);
+    // U-01 — recede via the card's own alpha (a veil over the plate washed
+    // the 40.8%/23.8%/+13.3% values the narration is walking)
+    statCard(ctx, { x: gx, y: 330, w, h: 400, big: pl.big, label: pl.label, sub: pl.sub, p: ent, tone: pl.tone as any, bigSize: 84, alpha: hotIdx >= 0 && i !== hotIdx ? RECEDE.cardGlass : 1 });
     if (i === hotIdx) focusPing(ctx, gx + w / 2, 336, g.sentenceT, 110);
     ctx.restore();
   });
@@ -369,7 +370,7 @@ export function taxRatesScene(g: SceneCtx): void {
   // hand points at the HOT plate's value for the playing sentence.
   // UP-1.5 — the sight line must never slice a receded plate: the three
   // plates are declared beam obstacles and the beam hops over them.
-  dataSceneFigure(g, 1.8, {
+  dataSceneFigure(g, 2.1, {
     seed: 21,
     mood: 'neutral',
     mode: 'point',
@@ -394,11 +395,23 @@ export function turnoverBarsScene(g: SceneCtx): void {
   // sentence 2 the 100% bar — the listening bar lifts, the other recedes.
   const ti = g.sentenceIdx != null && g.sentenceIdx >= 0 ? g.sentenceIdx : -1;
   const hotBar = ti === 1 ? 0 : ti === 2 ? 1 : -1;
-  barRow(ctx, { x, y: 345, w, h: 120, label: '5% turnover', value: 0.71, maxV: 2.0, p: clamp01((t - 300) / 900), t, landT: 1250, tone: 'up', valueText: '−0.71 pts/yr', sub: 'barely trading' });
-  if (hotBar === 1) dimRect(ctx, x, 292, w, 232);
+  // U-01 — the listening bar recedes via its own alpha (the veil covered the
+  // row label + value text)
+  {
+    const recedeBar1 = hotBar === 1;
+    ctx.save();
+    ctx.globalAlpha = recedeBar1 ? RECEDE.cardGlass : 1;
+    barRow(ctx, { x, y: 345, w, h: 120, label: '5% turnover', value: 0.71, maxV: 2.0, p: clamp01((t - 300) / 900), t, landT: 1250, tone: 'up', valueText: '−0.71 pts/yr', sub: 'barely trading' });
+    ctx.restore();
+  }
   if (hotBar === 0) focusPing(ctx, x + w * 0.26, 405, g.sentenceT, 104);
-  barRow(ctx, { x, y: 535, w, h: 120, label: '100% turnover', value: 1.94, maxV: 2.0, p: clamp01((t - 1300) / 900), t, landT: 2250, tone: 'down', valueText: '−1.94 pts/yr', sub: 'normal for many active funds' });
-  if (hotBar === 0) dimRect(ctx, x, 482, w, 232);
+  {
+    const recedeBar2 = hotBar === 0;
+    ctx.save();
+    ctx.globalAlpha = recedeBar2 ? RECEDE.cardGlass : 1;
+    barRow(ctx, { x, y: 535, w, h: 120, label: '100% turnover', value: 1.94, maxV: 2.0, p: clamp01((t - 1300) / 900), t, landT: 2250, tone: 'down', valueText: '−1.94 pts/yr', sub: 'normal for many active funds' });
+    ctx.restore();
+  }
   if (hotBar === 1) focusPing(ctx, x + w * 0.52, 595, g.sentenceT, 104);
   // multiplier callout (below the second bar, clear of right-aligned values;
   // L-02 — raised to 746 so it clears the caption pill's 30px risk band)
@@ -419,11 +432,12 @@ export function turnoverBarsScene(g: SceneCtx): void {
     ctx.restore();
   }
   // U6 — the Principal presents the drag pair; the hand points at the bar
-  // the playing sentence is about.
-  dataSceneFigure(g, 1.8, {
+  // the playing sentence is about. U-03 — the body answers both landings.
+  dataSceneFigure(g, 2.1, {
     seed: 22,
     mood: 'neutral',
     mode: 'point',
+    impactNear: (pxs: number) => nearLanding(pxs, [x + w * 0.355, x + w * 0.97], [1250, 2250], t),
     focal: (si) => (si === 1
       ? { x: x + w * 0.26, y: 405 }
       : { x: x + w * 0.52, y: 595 }),
@@ -469,7 +483,7 @@ export function growthCurvesScene(g: SceneCtx): void {
     ctx.fillStyle = '#F08A8D';
     ctx.fillText('$330,190', chartX + chartW * 0.62 + 16, chartY + 230);
     setFont(ctx, 28, 600, FONT_UI);
-    ctx.fillStyle = PALETTE.inkFaint;
+    ctx.fillStyle = PALETTE.inkMuted;
     ctx.fillText('high turnover', chartX + chartW * 0.62 + 16, chartY + 186 + 14);
     ctx.restore();
   }
@@ -485,7 +499,7 @@ export function growthCurvesScene(g: SceneCtx): void {
     glassCard(ctx, chartX + chartW + 38, chartY + 6, 240, 62, { r: 10, goldEdge: true, shadow: false, fill: 'rgba(12,16,30,0.85)', sheen: false });
     goldFillText(ctx, '$469,970', chartX + chartW + 50, chartY + 46, 28, 800, FONT_DISPLAY);
     setFont(ctx, 28, 600, FONT_UI);
-    ctx.fillStyle = PALETTE.inkFaint;
+    ctx.fillStyle = PALETTE.inkMuted;
     ctx.fillText('low turnover', chartX + chartW + 52, chartY - 6 + 8);
     ctx.restore();
   }
@@ -494,17 +508,20 @@ export function growthCurvesScene(g: SceneCtx): void {
   if (va > 0) {
     ctx.save();
     ctx.globalAlpha = va;
-    const gapW = 400;
-    glassCard(ctx, chartX + chartW + 6, chartY + 170, gapW, 170, { r: 16, goldEdge: true });
-    setFont(ctx, 28, 700, FONT_UI);
-    ctx.fillStyle = PALETTE.inkFaint;
-    ctx.fillText('30% OF THE ENDING WEALTH', chartX + chartW + 36, chartY + 216);
-    goldFillText(ctx, '−$139,780', chartX + chartW + 36, chartY + 290, 62, 800, FONT_DISPLAY);
+    // A4-margin fix (frame-review §A4/P1.7) — the card ran to x=1882 (past the
+    // 1880 margin; gate-verified). Narrower card, 26px label, aligned to the
+    // endpoint card's +38 gutter.
+    const gapW = 380;
+    glassCard(ctx, chartX + chartW + 38, chartY + 170, gapW, 170, { r: 16, goldEdge: true });
+    setFont(ctx, 26, 700, FONT_UI);
+    ctx.fillStyle = PALETTE.inkMuted;
+    ctx.fillText('30% OF THE ENDING WEALTH', chartX + chartW + 66, chartY + 216);
+    goldFillText(ctx, '−$139,780', chartX + chartW + 66, chartY + 290, 62, 800, FONT_DISPLAY);
     ctx.restore();
   }
   // S-05 — the Principal walks to the growing gap and points at it: the hand
   // rides the curve's leading edge while it grows, then presents the verdict
-  dataSceneFigure(g, 1.8, {
+  dataSceneFigure(g, 2.1, {
     seed: 21,
     focal: (si) => si >= 3
       ? { x: chartX + chartW + 250, y: chartY + 40 }
@@ -526,7 +543,17 @@ export function characterMatrixScene(g: SceneCtx): void {
   // D17 cadence wiring: the narration walks the rows — the sentence index
   // drives which row is hot (gold edge, fresh pulse), so the layout changes
   // visibly every few seconds instead of holding for 41.5s.
-  const hotIdx = g.sentenceIdx != null && g.sentenceIdx >= 0 ? g.sentenceIdx % rows.length : -1;
+  // U04 fix (panel review) — the hot row follows the NARRATION: sentences
+  // 0-1 are the mechanics intro, 2-5 walk Bond → REIT → Qualified →
+  // Long-term (si-2), 6+ hold the last row for the verdict. The old si%4
+  // lit "Qualified dividends" while the VO said "Bond interest".
+  // U04 fix (panel review round 2) — the exact narration map: sentences 0-2
+  // are the mechanics intro (no row), 3-5 walk Bond → REIT → Qualified/LT
+  // (si-3), and 6+ hand the frame to the BlackRock verdict — no row is hot
+  // while the VO quotes the study ("taxable bonds…").
+  const hotIdx = g.sentenceIdx != null && g.sentenceIdx >= 0
+    ? (g.sentenceIdx >= 3 && g.sentenceIdx <= 5 ? g.sentenceIdx - 3 : -1)
+    : -1;
   const fresh = g.sentenceT != null ? clamp01(1 - g.sentenceT / 900) : 0;
   rows.forEach((r, i) => {
     const ent = clamp01((t - 300 - i * 330) / 600);
@@ -571,16 +598,20 @@ export function characterMatrixScene(g: SceneCtx): void {
   // text it used to cross ("REIT distributions" read through the ring).
   if (hotIdx >= 0) focusPing(ctx, W * 0.30 + W * 0.60 * 0.72, 300 + hotIdx * 88 + 36, g.sentenceT, 76);
   // U6 — the Principal presents the matrix; the hand points at the HOT row
-  dataSceneFigure(g, 1.8, {
+  dataSceneFigure(g, 2.1, {
     seed: 24,
     mood: 'neutral',
     mode: 'point',
-    focal: (si) => ({ x: W * 0.30 + 120, y: 300 + (((si % 4) + 4) % 4) * 88 + 36 }),
+    focal: (si) => {
+      const row = si >= 3 && si <= 5 ? si - 3 : 3;
+      // U04 — point at the row's LEFT EDGE (outside the label glyphs)
+      return { x: W * 0.30 + 8, y: 300 + row * 88 + 36 };
+    },
   });
   // the blunt BlackRock verdict — enters once three sentences have played
   // (review fix #24b — was 3.5: the verdict now lands a sentence earlier)
   // (L-02 — card raised: bottom 744, clear of the caption pill top ≈796)
-  const va = g.sentenceIdx != null ? clamp01((g.sentenceIdx - 2.5) / 0.9) : clamp01((t - 4200) / 600);
+  const va = g.sentenceIdx != null ? clamp01((g.sentenceIdx - 5.5) / 0.9) : clamp01((t - 4200) / 600);
   if (va > 0) {
     ctx.save();
     ctx.globalAlpha = va;
@@ -696,10 +727,10 @@ export function signatureCurveScene(g: SceneCtx): void {
   }
   // hold note (U1.3): relocated INTO the badge card's right column at y≈560 —
   // the caption strip is never contested, even during the 4-second hold.
-  // U3.3 — the eye rides the curve's leading edge at each sentence boundary
-  if (nShown >= 2 && (g.sentenceT ?? 9999) < 340) {
-    focusPing(ctx, px(nShown - 1), py(2 * Math.pow(1.08, nShown - 1)), g.sentenceT, 86);
-  }
+  // B6c fix (frame-review §A6) — the scene-level focus ping is RETIRED here:
+  // the pointer's own landing ring already marks the datum at every sentence
+  // boundary; the second ring was the ~170px collision with the $5.1M badge
+  // (one pointer device per datum — the P1.5 law).
   const holdP = clamp01((t - (s.hold ?? 4200)) / 1200);
   if (holdP > 0) {
     // review fix #25 — the hold note moves to the upper-left margin (x 120,
@@ -710,22 +741,27 @@ export function signatureCurveScene(g: SceneCtx): void {
     ctx.globalAlpha = holdP * 0.9;
     setFont(ctx, 30, 600, FONT_DISPLAY);
     ctx.fillStyle = PALETTE.inkSoft;
+    // U10 regression fix (panel review) — at rig 2.1 the head top reaches
+    // ≈374px; the hold note lifts clear of it (lines at 300/340).
     wrapText(ctx, 'It isn’t a scare number. It’s arithmetic.', 400, 30, 600, FONT_DISPLAY).forEach((ln, i) => {
-      ctx.fillText(ln, 120, 336 + i * 40);
+      ctx.fillText(ln, 120, 300 + i * 40);
     });
     ctx.strokeStyle = rgba(PALETTE.gold, 0.5);
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(120, 312);
-    ctx.lineTo(120 + 150, 312);
+    ctx.moveTo(120, 276);
+    ctx.lineTo(120 + 150, 276);
     ctx.stroke();
     ctx.restore();
   }
   // S-05 — the Principal walks to the signature curve and POINTS at the
   // growing gap (report §6.4): hand rides the curve's leading edge per
   // sentence, then presents the $5.1M tax-line badge
-  dataSceneFigure(g, 1.8, {
+  dataSceneFigure(g, 2.1, {
     seed: 22,
+    // B6c fix (panel review) — the badge is a declared beam obstacle: the
+    // pointer stops 14px short of its edge and never crosses "THE TAX LINE".
+    beamObstacles: [{ x: chartX + chartW - 260, y: chartY + 60, w: 330, h: 110 }],
     focal: (si) => si >= 3
       ? { x: chartX + chartW + 215, y: chartY + 115 }
       : { x: px(Math.max(0, nShown - 1)), y: py(2 * Math.pow(1.08, Math.max(0, nShown - 1))) },
@@ -752,8 +788,20 @@ export function benchmarkBarScene(g: SceneCtx): void {
   const x = W * 0.30, w = W * 0.56;
   // U1.4: maxV = 0.5 so the honest 0.3% stub fills ~60% of the track — the
   // bar reads as a measured floor, and the value rides the dark cap zone.
+  // U-08 (frame-review §C2) — the stub bar finally has something to be
+  // measured against: the active-fund drag (the 1.94 pts/yr from the turnover
+  // beat) renders as a quiet ghost row above the floor, same proven barRow
+  // component at recede alpha, so "beat this benchmark" has a visible
+  // opponent instead of a slab in a void.
   ctx.save();
-  ctx.globalAlpha = hotZone === 1 ? 0.62 : 1;
+  ctx.globalAlpha = (hotZone === 1 ? RECEDE.cardGlass : 0.72) * clamp01((t - 1200) / 600);
+  barRow(ctx, {
+    x, y: 248, w, h: 76, label: 'Active-fund drag (for scale)', value: 1.94, maxV: 2.0,
+    p: clamp01((t - 1400) / 900), t, tone: 'platinum', valueText: '≈ 1.94 pts/yr', valueSize: 30,
+  });
+  ctx.restore();
+  ctx.save();
+  ctx.globalAlpha = hotZone === 1 ? RECEDE.cardGlass : 1;
   barRow(ctx, {
     x, y: 360, w, h: 150, label: 'Plain index ETF, held for decades', value: 0.3, maxV: 0.5,
     p: clamp01((t - 300) / 900), t, landT: 1250, tone: 'gold', valueText: '≈ 0.3%/yr', valueSize: 44,
@@ -789,10 +837,11 @@ export function benchmarkBarScene(g: SceneCtx): void {
 
   // UP-3 (review report) — the Principal presents the floor: index finger at
   // the benchmark bar's value zone, then the verdict card once it is hot.
-  dataSceneFigure(g, 1.8, {
+  dataSceneFigure(g, 2.1, {
     seed: 44,
     mood: 'neutral',
     mode: 'point',
+    impactNear: (pxs: number) => nearLanding(pxs, [x + w * 0.60], [1250], t),
     focal: (si) => (si <= 2
       ? { x: x + w * 0.72, y: 435 }
       : { x: x + 160, y: 596 }),

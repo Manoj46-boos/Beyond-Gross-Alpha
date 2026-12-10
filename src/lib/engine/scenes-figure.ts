@@ -48,20 +48,72 @@ export interface FigureOpts {
   impactNear?: (px: number) => number | undefined;
 }
 
-/** UP-1.5 — 2-segment beam router: hop OVER a declared obstacle (waypoint
- *  26px above its top edge) instead of crossing the text it protects. */
-function beamWaypoints(
+/** B6 fix (frame-review §A6/P1.5) — the 2-segment "hop" router is RETIRED.
+ *  The waypoint Λ read as a broken chart line on screen (heartbeat's ~1000px
+ *  inverted V; elmVerdict's beam through the headline). The pointer datum now
+ *  SNAPS to a declared obstacle's near border — ONE straight segment that
+ *  never crosses the content it protects. */
+function beamDatum(
   tip: { x: number; y: number }, datum: { x: number; y: number },
   obs: Array<{ x: number; y: number; w: number; h: number }> = []
-): Array<{ x: number; y: number }> {
+): { x: number; y: number } {
+  let end = { ...datum };
+  // Liang-Barsky clip: the beam ENDS at the first declared rect it would
+  // enter, 14px short of the border — a declared rect can never be crossed,
+  // whether the datum sits inside it or the segment merely passes through.
+  const dx = datum.x - tip.x, dy = datum.y - tip.y;
+  let tEnter = 1;
   for (const o of obs) {
-    const xHit = Math.max(tip.x, datum.x) >= o.x && Math.min(tip.x, datum.x) <= o.x + o.w;
-    const yHit = Math.max(tip.y, datum.y) >= o.y && Math.min(tip.y, datum.y) <= o.y + o.h;
-    if (xHit && yHit) {
-      return [tip, { x: (tip.x + datum.x) / 2, y: o.y - 26 }, datum];
+    let t0 = 0, t1 = 1;
+    const clip = (p: number, q: number): boolean => {
+      if (p === 0) return q >= 0;
+      const r = q / p;
+      if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; }
+      else { if (r < t0) return false; if (r < t1) t1 = r; }
+      return true;
+    };
+    if (!clip(-dx, tip.x - o.x)) continue;
+    if (!clip(dx, o.x + o.w - tip.x)) continue;
+    if (!clip(-dy, tip.y - o.y)) continue;
+    if (!clip(dy, o.y + o.h - tip.y)) continue;
+    if (t0 < tEnter && t0 > 0.02) tEnter = t0;
+  }
+  if (tEnter < 1) {
+    end = { x: tip.x + dx * tEnter, y: tip.y + dy * tEnter };
+    const l = Math.hypot(dx, dy) || 1;
+    end.x -= (dx / l) * 14; end.y -= (dy / l) * 14;
+  }
+  return end;
+}
+
+/** A5 fix (frame-review §A5/P1.6b) — the text-clearance law. The figure's
+ *  silhouette box may never intersect a declared text rect: when the planned
+ *  stand does, the stance clamps so the silhouette's right edge stops ≥16px
+ *  short of the rect. Declared rects = the scene's beamObstacles. */
+function standClearOfText(px: number, rigScale: number,
+  obstacles: Array<{ x: number; y: number; w: number; h: number }>,
+  groundY: number): number {
+  // silhouette span (figure at rig r: shoulder ±, head, hem, reflection gap)
+  const spanR = px + 190 * rigScale / 1.8;
+  let corrected = px;
+  for (const o of obstacles) {
+    if (o.y + o.h < groundY - 460 * rigScale / 1.8) continue; // rect above the silhouette
+    if (spanR > o.x - 16 && px < o.x + o.w) {
+      corrected = Math.min(corrected, o.x - 16 - 190 * rigScale / 1.8);
     }
   }
-  return [tip, datum];
+  return Math.max(corrected, 60);
+}
+
+/** U-03 (frame-review P2.2) — honest body impact for every bar landing.
+ *  Scenes pass this as impactNear with their bar tips + land times: the body
+ *  compresses ONLY when it stands within 140px of the landing datum. */
+export function nearLanding(px: number, tips: number[], lands: number[], now: number): number | undefined {
+  const ROD = ROD_LEN_LOCAL * 1.8;
+  for (let i = 0; i < tips.length; i++) {
+    if (Math.abs(px + ROD - tips[i]) < 140 && now >= lands[i]) return lands[i];
+  }
+  return undefined;
 }
 
 /** planning helper — where the figure must STAND so the datum is reachable.
@@ -126,6 +178,10 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     } else {
       px = pxPrev;
     }
+    // A5 — the stand may never put the silhouette over a declared text rect
+    if (opts.beamObstacles?.length && !walking) {
+      px = standClearOfText(px, rigScale, opts.beamObstacles, groundY);
+    }
   }
 
   if (opts.avoid) {
@@ -176,59 +232,52 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   }, opts.seed ?? 11));
 
   // U1 — the presenter laser: when the focal lies beyond arm + pointer, the
-  // bridge is a DARK-CASED gold beam (5px casing under a 2.4px gold core at
-  // 0.95 speaking alpha — it survives the glow curves it crosses), ending 14px
-  // short of the datum where a pulsing ring + gold dot LAND ON the data. The
-  // old 2px gradient at 0.15→0.62 read as a stray chart hairline and emerged
-  // from behind the baton (rod-length mismatch — both fixed here).
-  if (armFocal && !opts.avoid && !walking) {
+  // bridge is a DARK-CASED gold beam ending 14px short of the datum where a
+  // pulsing ring + gold dot LAND ON the data.
+  // B6 fix (frame-review §A6/P1.5): (1) the 2-segment hop is retired —
+  // beamDatum snaps the datum to a declared obstacle's near border, so the
+  // beam is ONE straight segment that never crosses protected content (the
+  // heartbeat Λ and the elmVerdict headline slice are gone); (2) 'present'
+  // scenes never fire a beam — an open palm presenting a plate needs no
+  // laser (vendorCompare, wealthfrontCase, stepUp, waterfall); (3) the core
+  // thickens 2.4→3.6px so the pointer reads as a deliberate instrument, not
+  // a chart scratch; (4) the landing dot uses armFocal (the ring's datum) so
+  // dot and ring can never separate during the look-then-reach lead window.
+  if (armFocal && !opts.avoid && !walking && opts.mode !== 'present') {
     const sh = shoulderScreen(pose, px, groundY, rigScale);
     const reach = armReachPx(rigScale, pointerPx);
     const dist = Math.hypot(armFocal.x - sh.x, armFocal.y - sh.y);
     if (dist > reach) {
       // UP-1.1/UP-1.2 (review report) — the beam departs from the DRAWN tip:
       // rodTipScreen shares drawStickman's exact rod axis (wrist cock + vel
-      // follow-through + droop), so baton, beam and datum are one line. In
-      // 'present' mode the origin is the palm (rodTipScreen returns it).
-      const tip = rodTipScreen(
-        pose, px, groundY, rigScale, vel.rAL,
-        opts.mode === 'present' ? 'present' : 'point',
-        opts.mode === 'present' ? 0 : ROD_LEN_LOCAL,
-      );
+      // follow-through + droop), so baton, beam and datum are one line.
+      // (B6: the beam only runs in 'point' mode — the origin is the rod tip)
+      const tip = rodTipScreen(pose, px, groundY, rigScale, vel.rAL, 'point', ROD_LEN_LOCAL);
       const a = clamp01((sentenceT ?? 0) / 160) * (speaking ? 0.95 : 0.5);
       if (a > 0.02) {
-        const pts = beamWaypoints(tip, armFocal, opts.beamObstacles);
-        const endX = armFocal.x, endY = armFocal.y;
+        const end = beamDatum(tip, armFocal, opts.beamObstacles);
         ctx.save();
         ctx.lineCap = 'round';
-        const drawSeg = (from: { x: number; y: number }, to: { x: number; y: number }, shrink: number): void => {
-          const dx = to.x - from.x, dy = to.y - from.y;
-          const l = Math.hypot(dx, dy) || 1;
-          const ex = to.x - (dx / l) * shrink, ey = to.y - (dy / l) * shrink;
-          // 1) dark casing — separates the beam from the chart glow it crosses
-          ctx.strokeStyle = `rgba(10,14,26,${0.55 * a})`;
-          ctx.lineWidth = 5;
-          ctx.beginPath();
-          ctx.moveTo(from.x, from.y);
-          ctx.lineTo(ex, ey);
-          ctx.stroke();
-          // 2) gold core at constant alpha along the beam
-          ctx.strokeStyle = rgba(PALETTE.goldBright, a);
-          ctx.lineWidth = 2.4;
-          ctx.beginPath();
-          ctx.moveTo(from.x, from.y);
-          ctx.lineTo(ex, ey);
-          ctx.stroke();
-        };
-        // last segment ends 14px short of the datum; intermediates connect
-        pts.forEach((p2, i) => {
-          if (i === 0) return;
-          drawSeg(pts[i - 1], p2, i === pts.length - 1 ? 14 : 0);
-        });
-        // 3) ON-datum landing — a pulsing ring + the contact dot.
-        // UP-1.6 — ring radius drops to 9+18·rp (the old 10+26 outshouted the
-        // datum) and a 10px dark backing disc under the 4.6px gold dot so the
-        // marker survives ANY fill it lands on (kills the ring-over-text class).
+        const dx = end.x - tip.x, dy = end.y - tip.y;
+        const l = Math.hypot(dx, dy) || 1;
+        const ex = end.x - (dx / l) * 14, ey = end.y - (dy / l) * 14;
+        // 1) dark casing — separates the beam from the chart glow it crosses
+        ctx.strokeStyle = `rgba(10,14,26,${0.55 * a})`;
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(tip.x, tip.y);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+        // 2) gold core at constant alpha along the beam
+        ctx.strokeStyle = rgba(PALETTE.goldBright, a);
+        ctx.lineWidth = 3.6;
+        ctx.beginPath();
+        ctx.moveTo(tip.x, tip.y);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+        // 3) ON-datum landing — a pulsing ring + the contact dot (same datum).
+        // UP-1.6 — ring radius 9+18·rp and a 10px dark backing disc under the
+        // 4.6px gold dot so the marker survives ANY fill it lands on.
         const age = (sentenceT ?? 0) % 1200;
         const rp = clamp01(age / 1200);
         tagGraphic('ring', () => {
@@ -242,7 +291,7 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
           ctx.fillStyle = 'rgba(8,12,22,0.78)';
           ctx.fill();
           ctx.beginPath();
-          ctx.arc(focal.x, focal.y, 4.6, 0, Math.PI * 2);
+          ctx.arc(armFocal.x, armFocal.y, 4.6, 0, Math.PI * 2);
           ctx.fillStyle = rgba(PALETTE.goldPale, Math.min(1, a * 1.6));
           ctx.fill();
           ctx.strokeStyle = rgba(PALETTE.goldDeep, Math.min(1, a * 1.4));

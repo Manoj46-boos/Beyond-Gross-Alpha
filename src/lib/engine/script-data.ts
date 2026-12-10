@@ -18,6 +18,8 @@ export interface BeatSpec {
   dropOut?: boolean;
   /** score drops out entirely for this beat */
   musicOut?: boolean;
+  /** U-05 (frame-review P1.8) — this beat never renders shorter than this. */
+  minDur?: number;
   /** AUDIT R-04 — script-level gesture beats for key sentences: maps the
    *  0-based sentence index (splitSentences order) to a poseAt pool gesture
    *  (present · explain · open · count · weigh · chin · rest · sweep).
@@ -309,6 +311,9 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: '',
         pauseAfter: 1100,
+        // U-05 — the held-silence beat was a 1.1s flash; 3.4s gives the room
+        // time to breathe (the design intent for this beat).
+        minDur: 3400,
         scene: { type: 'quietBeat', sceneKey: 'c5-quiet', label: 'The strategy was real. The execution wasn’t.' },
       },
     ],

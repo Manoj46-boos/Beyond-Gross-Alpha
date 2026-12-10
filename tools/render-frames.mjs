@@ -64,6 +64,7 @@ const { SCRIPT } = require(path.join(BUILD, 'script-data.js'));
 const { buildTimeline } = require(path.join(BUILD, 'timeline.js'));
 const { splitSentences } = require(path.join(BUILD, 'easing.js'));
 const { GRAPHIC_PROBE } = require(path.join(BUILD, 'theme.js'));
+const { pacingViolations } = require(path.join(BUILD, 'timeline.js'));
 
 // synthetic manifest — word-timing estimates, no TTS needed for QA
 function estWords(text) {
@@ -92,6 +93,12 @@ SCRIPT.forEach((chapter, ci) => {
 });
 const tl = buildTimeline(manifest, 30);
 console.log(`QA timeline: ${(tl.durationMs / 60000).toFixed(1)} min · ${tl.totalFrames} frames · ${tl.beats.length} beats`);
+// U-04 (frame-review P2.3) — the 6-second law surfaced by the gate:
+// every beat whose average time-per-sentence exceeds 6.5s is listed for a
+// declared per-sentence restage. Warnings, not failures (pacing is partly
+// script-level), but a push that ADDS one is visible in CI output.
+const pacing = pacingViolations(tl);
+for (const pv of pacing) console.log(`  ⏱ PACING ${pv}`);
 
 const OPTS = { captions: 'karaoke', channelName: 'Beyond Gross Alpha', nextVideoTitle: 'Episode 4: The Next Hidden Number', watermark: true, progressBar: true };
 

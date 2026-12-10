@@ -120,7 +120,9 @@ export function lineChart(ctx: CanvasRenderingContext2D, o: LineChartOpts): void
   ctx.stroke();
   if (o.showAxis !== false && o.yFormat) {
     setFont(ctx, 28, 600, FONT_UI);
-    ctx.fillStyle = PALETTE.inkFaint;
+    // U-02 — axis values are read while decoding the chart; inkMuted holds
+    // the 3:1 phone floor (inkFaint measured 2.6:1)
+    ctx.fillStyle = PALETTE.inkMuted;
     ctx.textAlign = 'right';
     for (let i = 0; i <= gridLines; i++) {
       const v = yMax - ((yMax - yMin) / gridLines) * i;
@@ -130,7 +132,7 @@ export function lineChart(ctx: CanvasRenderingContext2D, o: LineChartOpts): void
   }
   if (o.xLabels) {
     setFont(ctx, 28, 600, FONT_UI);
-    ctx.fillStyle = PALETTE.inkFaint;
+    ctx.fillStyle = PALETTE.inkMuted;
     o.xLabels.forEach((lb, i) => {
       const lx = x + (i / (o.xLabels!.length - 1)) * w;
       ctx.textAlign = i === 0 ? 'left' : i === o.xLabels!.length - 1 ? 'right' : 'center';
@@ -405,7 +407,8 @@ export function column(ctx: CanvasRenderingContext2D, o: ColOpts): void {
   }
   if (o.label) {
     setFont(ctx, 28, 600, FONT_UI);
-    ctx.fillStyle = PALETTE.inkFaint;
+    // U-02 — era/step labels are narration-critical
+    ctx.fillStyle = PALETTE.inkMuted;
     ctx.textAlign = 'center';
     ctx.fillText(o.label, o.cx, o.baseY + 36);
     ctx.textAlign = 'left';
@@ -508,7 +511,7 @@ export function donut(
     goldFillText(ctx, centerBig, cx, cy + (centerSub ? -4 : 14), 64, 800, FONT_DISPLAY, 'center');
     if (centerSub) {
       setFont(ctx, 28, 600, FONT_UI);
-      ctx.fillStyle = PALETTE.inkFaint;
+      ctx.fillStyle = PALETTE.inkMuted;
       ctx.textAlign = 'center';
       ctx.fillText(centerSub, cx, cy + 30);
     }
@@ -588,7 +591,8 @@ export function statCard(ctx: CanvasRenderingContext2D, o: StatCardOpts): void {
   }
   labLines.forEach((ln, li) => {
     setFont(ctx, labSize, 700, FONT_UI);
-    ctx.fillStyle = PALETTE.inkFaint;
+    // U-02 — the hero stat's label is the value's provenance; inkMuted floor
+    ctx.fillStyle = PALETTE.inkMuted;
     try { (ctx as any).letterSpacing = '4px'; } catch { /* noop */ }
     ctx.fillText(ln, ix, iy + li * (labSize + 8));
     try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }

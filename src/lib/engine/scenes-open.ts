@@ -11,7 +11,7 @@ import { goldDust, impactRing, softBloom, microShake, spinToken, floatY, focusPi
 import { drawStatement, statementAnchor } from './textfx';
 import { panelTitle, barRow } from './charts';
 import { paintStage } from './stage';
-import { dataSceneFigure } from './scenes-figure';
+import { dataSceneFigure, nearLanding } from './scenes-figure';
 
 // ── G1 — the split statement (cold open + full-circle close) ────────────────
 function splitStatement(
@@ -279,6 +279,18 @@ export function coldOpenScene(g: SceneCtx): void {
       chip(ctx, 'SAME $2M · SAME 8% RETURN · SAME 25 YEARS', W / 2, H * 0.155, { size: 26, gold: true, center: true, maxW: 900 });
       ctx.restore();
     }
+    // U-11 (frame-review P2.6) — the end-promise chip rides the cold open:
+    // the "stay to the end" contract is stated visually in the first minute,
+    // not only in the intro line and the 13.5-min re-hook card.
+    {
+      const pa = clamp01((beatT - 2200) / 500);
+      if (pa > 0) {
+        ctx.save();
+        ctx.globalAlpha = pa * 0.95;
+        chip(ctx, 'THE FIVE QUESTIONS AT THE END', W - 660, 96, { size: 24, gold: true });
+        ctx.restore();
+      }
+    }
     const sb = a2 * (1 - restage * 0.45);
     if (sb > 0) {
       ctx.save();
@@ -347,7 +359,10 @@ export function gapBarsScene(g: SceneCtx): void {
   // w = 1560 runs the tracks to x≈1800: edge-to-edge composition, no dead third.
   // Reviewer fix (occlusion pass) — the block shifts right of the figure
   // margin (380): at x=240 the row labels sat under the presenter's head.
-  const x = 380, w = 1420, y = 400, rh = 130;
+  // A5/U-10 fix (frame-review §A5/P2.5) — the block shifts right of the
+  // figure silhouette (rig 2.1: span right ≈530 at the walk clamp): the row
+  // labels at 380 sat under the presenter's head ("ter-tax drives decisions").
+  const x = 560, w = 1240, y = 400, rh = 130;
   // D17/U4.1 cadence: sentence 0-1 land the two bars, sentence 2 brings the
   // survey chip, sentence 3 draws the gap annotation, later sentences keep a
   // live gold edge on whichever bar is being talked about.
@@ -423,10 +438,13 @@ export function gapBarsScene(g: SceneCtx): void {
 
   // UP-3 (review report) — the Principal presents the film's #2 hook: the
   // index finger rides the FILLED TIP of the bar the sentence is narrating.
-  dataSceneFigure(g, 1.8, {
+  // U-03 (frame-review P2.2) — the body answers both bar landings when it
+  // stands within 140px of the landing tip (honest-impact rule).
+  dataSceneFigure(g, 2.1, {
     seed: 30,
     mood: 'reveal',
     mode: 'point',
+    impactNear: (pxs: number) => nearLanding(pxs, [x + w * 0.92, x + w * 0.17], [1250, 2250], t),
     focal: (si) => (si <= 1
       ? { x: x + w * (si === 0 ? 0.92 : 0.17) + 30, y: si === 0 ? 465 : 665 }
       : { x: x + w * 0.545, y: 585 }),
