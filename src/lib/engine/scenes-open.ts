@@ -45,7 +45,12 @@ function splitStatement(
   }
 
   for (let i = 0; i < 2; i++) {
-    const ent = easeOutCubic(clamp01((t - 200 - i * 320) / 800));
+    // P0-1 (BGA visual review) — the hook pre-rolls: both cards arrive at 30%
+    // alpha on frame 0 with the count-up running by 120ms. The old clocks
+    // (t−200−i·320 / 800, count at t−500) spent the film's first 0.9s on
+    // emptiness inside the 3-second hook window. (Benchmark: hooks are
+    // decided in the first 3s — drop-off is steepest there.)
+    const ent = easeOutCubic(clamp01((t - 40 - i * 160) / 700));
     if (ent <= 0) continue;
     const x = x0 + i * (cardW + gap);
     const good = i === 0;
@@ -64,7 +69,7 @@ function splitStatement(
     ctx.fillStyle = PALETTE.inkSoft;
     ctx.fillText('$2,000,000 · 8% gross · 25 years', x + cardW / 2, y0 + 92);
     // the number
-    const countP = clamp01((t - 500 - i * 320) / 1100);
+    const countP = clamp01((t - 120 - i * 160) / 1100);
     const value = good ? 13700000 : 8600000;
     const shown = fmtMoney(value * countP, 1);
     setFont(ctx, 96, 800, FONT_DISPLAY);
@@ -608,13 +613,21 @@ export function quietBeatScene(g: SceneCtx): void {
   // invisible. The label rises to 52px ink and the anchor's horizon glow runs
   // at FULL strength on quiet beats (the room stays alive through the silence).
   statementAnchor(ctx, W, H, g.chapterIdx, t, s.ghost, { glowBoost: true });
-  const a = clamp01(t / 700) * clamp01((g.d - t) / 500);
+  // P0-2 (BGA visual review L3) — keep the silence in the AUDIO, not the
+  // pixels: the line sits on a dark-glass gold-edged card so the held-silence
+  // frame carries a legible, screenshot-able payload instead of one dim line
+  // on near-black (the t=811.5s frame measured bottom-decile brightness — on
+  // a phone at auto-brightness it read as a stalled stream, at the SEC story's
+  // emotional peak). (Benchmark: contrast floor on held beats.)
+  const a = clamp01(t / 250) * clamp01((g.d - t) / 500);
+  const w = Math.min(1180, W * 0.66);
   ctx.save();
-  ctx.globalAlpha = a * 0.92;
-  setFont(ctx, 52, 500, FONT_DISPLAY);
+  ctx.globalAlpha = a;
+  glassCard(ctx, (W - w) / 2, H * 0.40, w, 150, { r: 18, goldEdge: true, fill: 'rgba(16,24,44,0.72)' });
+  setFont(ctx, 56, 600, FONT_DISPLAY);
   ctx.fillStyle = PALETTE.ink;
   ctx.textAlign = 'center';
-  ctx.fillText(s.label ?? '', W / 2, H * 0.52);
+  ctx.fillText(s.label ?? '', W / 2, H * 0.40 + 92);
   ctx.textAlign = 'left';
   ctx.restore();
 }

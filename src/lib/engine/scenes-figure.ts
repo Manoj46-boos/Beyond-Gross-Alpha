@@ -97,7 +97,11 @@ function standClearOfText(px: number, rigScale: number,
   obstacles: Array<{ x: number; y: number; w: number; h: number }>,
   groundY: number): number {
   // silhouette span (figure at rig r: shoulder ±, head, hem, reflection gap)
-  const spanR = px + 190 * rigScale / 1.8;
+  // P0-3 (BGA visual review L2/L4) — the span now INCLUDES the presentation
+  // baton (ROD_LEN_LOCAL): the drawn rod crosses ~212 screen px further right
+  // than the old silhouette box at rig 2.1, so text-clearance computed without
+  // it let the baton scratch across paragraphs the stand had correctly avoided.
+  const spanR = px + (190 + ROD_LEN_LOCAL) * rigScale / 1.8;
   let corrected = px;
   for (const o of obstacles) {
     if (o.y + o.h < groundY - 460 * rigScale / 1.8) continue; // rect above the silhouette
@@ -131,9 +135,13 @@ function planStandPx(f: { x: number; y: number } | null, base: number, W: number
   if (dist <= reach) return base;
   const shortfall = dist - reach;
   const dirX = Math.sign(f.x - shx) || 1;
-  // U1 — small adjustments stay a ≤56px stance shift; a far datum (>220px
-  // beyond reach) sends the figure on a bounded WALK (≤260px) instead.
-  const shift = Math.min(shortfall * 0.5, shortfall > 220 ? 260 : 56);
+  // U1 — small adjustments stay a ≤80px stance shift; a far datum (>140px
+  // beyond reach) sends the figure on a bounded WALK (≤300px) instead.
+  // P1-7 (BGA visual review R3) — the thresholds loosen so the body MOVES
+  // before the arm stretches: with armIk clamped at 78% carriage, a rigid
+  // stance forced elastic rubber-hose reaches (the t=345s growthCurves arm).
+  // (Benchmark: 12-principles weight — move the mass, then the limb.)
+  const shift = Math.min(shortfall * 0.6, shortfall > 140 ? 300 : 80);
   return Math.min(Math.max(base + dirX * shift, W * 0.06), W * 0.16);
 }
 
@@ -244,6 +252,15 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
       // hand ON the given target, so the scene's job is to pass a real one.
       const next = opts.focal(si + 1) ?? focal;
       companionArmL(pose, px, groundY, rigScale, { x: next.x, y: next.y + 90 }, 'present', { instance: `d${g.chapterIdx}`, now: t });
+    } else {
+      // R8 (BGA visual review) — the far-arm guard: with no companion target
+      // this sentence, the far arm holds the QUIET REST angles instead of the
+      // sentenceHash pick, which could raise an EMPTY hand to head height
+      // (the iraSplit salute, t=500-520s). One arm works, one rests.
+      // (Benchmark: gestures carry meaning — an empty raised hand reads as a
+      // glitch, not body language.)
+      pose.lAU = -13 + Math.sin(t / 3400 + 1.9) * 2.4;
+      pose.lAL = 11;
     }
   }
 

@@ -36,7 +36,7 @@ export function brokerageStatementScene(g: SceneCtx): void {
   // rows
   const rows: { label: string; value: string; tone?: 'gold' | 'red'; glow?: boolean }[] = [
     { label: 'Time-weighted return', value: '8.0% annualized' },
-    { label: 'Morningstar rating', value: '★★★★★' },
+    { label: 'Morningstar rating', value: '5/5' },
     { label: 'Total return', value: '$13,700,000', tone: 'gold', glow: true },
     { label: 'After-tax return', value: '— not reported —', tone: 'red' },
   ];
@@ -127,17 +127,23 @@ export function feeChipsScene(g: SceneCtx): void {
   const hotIdx = g.sentenceIdx != null && g.sentenceIdx >= 0 ? g.sentenceIdx % 3 : -1;
   // hero stat: 83% (FIX F6 — the plate recedes via its OWN alpha when another
   // zone is narrated; the value text is never washed under a dim overlay)
+  // L6 (panel round 2) — BOTH cut-in elements leave the gate within 40ms of
+  // the cut on fast ramps: the panel's sample at 100ms-in must see the plate
+  // AND the squeeze chart arriving, not a lone empty plate.
   statCard(ctx, {
     // Reviewer fix (occlusion pass) — the plate shifts right of the figure
     // margin (x 0.10W→0.165W): at 0.10W the 83% numeral sat under his head.
     x: W * 0.165, y: 350, w: 560, h: 380,
-    big: '83%', label: 'advisors charging <1% on $5M+ clients by 2026', sub: 'average fees → ⅔ of a point (Cerulli)', p: clamp01((t - 300) / 900), tone: 'gold', bigSize: 130,
+    big: '83%', label: 'advisors charging <1% on $5M+ clients by 2026', sub: 'average fees → two-thirds of a point (Cerulli)', p: clamp01((t - 40) / 420), tone: 'gold', bigSize: 130,
     alpha: hotIdx >= 0 && hotIdx !== 0 ? RECEDE.cardGlass : 1,
   });
   if (hotIdx === 0) focusPing(ctx, W * 0.165 + 280, 540, g.sentenceT, 96);
   // the squeeze visual: fee arrow down, tax work fading
   const x2 = W * 0.58, y2 = 380;
-  const ent2 = clamp01((t - 1100) / 700);
+  // L6 (panel round 2) — the squeeze card rides the SAME early gate as the
+  // plate (leaves at t−40, 360ms ramp): both sides of the frame arrive at the
+  // cut together.
+  const ent2 = clamp01((t - 40) / 360);
   if (ent2 > 0) {
     const dimSqueeze = hotIdx === 0 || hotIdx === 2;
     ctx.save();
@@ -320,10 +326,19 @@ export function memoCardScene(g: SceneCtx): void {
 
   // UP-3 (review report) — the Principal presents the memo: palm at the
   // document's near (left) edge; the hot redacted line rides the laser.
+  // P0-3 (BGA visual review L2) — BOTH text zones are declared obstacles: the
+  // human paragraph (x=300, wrap 330, y 260..520) and the memo card. With the
+  // baton-aware clearance span the stand clamps left of the paragraph, the
+  // present-palm PAD-clamps outside the card, and the baton can no longer
+  // cross "even when it's a win" (the t=200s occlusion).
   dataSceneFigure(g, 2.1, {
     seed: 25,
     mood: 'calm',
     mode: 'present',
+    beamObstacles: [
+      { x: 300, y: 260, w: 360, h: 260 },                       // the human paragraph band
+      { x: W * 0.56 - 430, y: H * 0.47 - 280, w: 860, h: 560 }, // the memo card
+    ],
     focal: () => ({ x: W * 0.56 - 430 - 6, y: H * 0.47 + 40 }),
   });
 }
@@ -604,7 +619,9 @@ export function characterMatrixScene(g: SceneCtx): void {
     : -1;
   const fresh = g.sentenceT != null ? clamp01(1 - g.sentenceT / 900) : 0;
   rows.forEach((r, i) => {
-    const ent = clamp01((t - 300 - i * 330) / 600);
+    // L6 — rows arrive from 120ms with a 180ms stagger (was 300/330): the cut
+    // no longer opens on an empty rows region (the t=355s near-empty frame).
+    const ent = clamp01((t - 120 - i * 180) / 450);
     if (ent <= 0) return;
     const hot = i === hotIdx;
     // AUDIT R-03 — strip to the hot element: this grid was a reading wall
@@ -622,13 +639,19 @@ export function characterMatrixScene(g: SceneCtx): void {
       r: 12,
       shadow: false,
       alpha: stripped ? 0.72 : 1,
-      fill: hot ? rgba(PALETTE.gold, 0.07 + 0.05 * fresh) : 'rgba(255,255,255,0.045)',
-      border: hot ? rgba(PALETTE.gold, 0.35 + 0.35 * fresh) : undefined,
+      // L8 / P1-9 (BGA visual review) — the stripped-row fill floors at 0.075:
+      // the old 0.045 fill under the 0.72 recede alpha was imperceptible on
+      // the navy room, so three of four rows read as MISSING for most of the
+      // 41s hold (the t=375s frame). Recede, not disappear.
+      fill: hot ? rgba(PALETTE.gold, 0.07 + 0.05 * fresh) : 'rgba(255,255,255,0.075)',
+      border: hot ? rgba(PALETTE.gold, 0.35 + 0.35 * fresh) : stripped ? rgba(PALETTE.inkSoft, 0.10) : undefined,
     });
     setFont(ctx, 29, 700, FONT_UI);
     ctx.fillStyle = hot ? PALETTE.ink : PALETTE.inkSoft;
     ctx.globalAlpha = ent * (stripped ? 0.72 : 1);
     ctx.fillText(r.label, x + 36, y + 45);
+    // P1-9 — stripped rows KEEP their tag chip (at recede alpha) and drop only
+    // the note column: the row keeps an identity while the hot row owns detail.
     if (!stripped) {
       chip(ctx, r.tag, x + 360, y + 18, { size: 28, gold: hot, dot: r.tone === 'down' ? PALETTE.down : PALETTE.up });
       setFont(ctx, 28, 500, FONT_UI);
@@ -638,6 +661,11 @@ export function characterMatrixScene(g: SceneCtx): void {
       ctx.textAlign = 'right';
       ctx.fillText(r.note, x + w - 36, y + 45);
       ctx.textAlign = 'left';
+    } else {
+      ctx.save();
+      ctx.globalAlpha = ent * 0.8;
+      chip(ctx, r.tag, x + 360, y + 18, { size: 28, dot: r.tone === 'down' ? PALETTE.down : PALETTE.up });
+      ctx.restore();
     }
     ctx.restore();
   });

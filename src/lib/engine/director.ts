@@ -122,7 +122,14 @@ function cameraFor(group: Group, gt: number, d: number, chapterIdx: number): Cam
   // phone size, so ~70% of the runtime paid for motion without the benefit.
   // Still NO entry whip on flat scenes; the 2.2% punch stays everywhere.
   const layered = key === 'host' || key === 'coldOpen' || key === 'endScreen' || key === 'quietBeat' || key === 'titleCard' || key === 'chapterCard';
-  if (!layered) zTarget = Math.min(zTarget, 0.048);
+  // P2f (BGA visual review L9) — the flat-scene zoom cap rises 0.048 → 0.06:
+  // the old cap computed to ~1.0-1.1× effective zoom after the full-content
+  // clamp, so the 8s close-up alternation never registered at phone size —
+  // the runtime paid for motion without the benefit. 0.06 lets the
+  // alternation cross the perception threshold while the bbox clamp keeps
+  // every declared element on-frame. (Benchmark: a felt visual change every
+  // 3-8s — the working editing norm.)
+  if (!layered) zTarget = Math.min(zTarget, 0.06);
   const scale = zBase + zTarget * easeInOutSine(p);
   const driftBase = type.startsWith('statement') || type === 'finalLines' ? 0.12 : type === 'coldOpen' ? 0.35 : 0.6;
   // FIX M3 — camera drift raised ×1.5 (34→51, 15→22, layered 46→69, 26→39):
@@ -434,7 +441,12 @@ export function drawFrame(
   // AUDIT I-04 — corner crush: vignette strength 0.9 → 0.75 so the bottom
   // corners of dark scenes (secCase, finalLines) stop crushing to black on
   // OLED phones and the floor detail survives.
-  vignette(ctx, W, H, 0.75);
+  // P2g (BGA visual review L11) — the statement family vignettes at 0.6:
+  // eight-plus scenes sat in the bottom brightness decile because the dark
+  // room, dim veils and the 0.75 vignette stacked (quietBeat 811s, policyRisk
+  // 990s). (Benchmark: dark is a mood tool — it must not tax phone viewers
+  // repeatedly across a 24-minute runtime.)
+  vignette(ctx, W, H, isStatement ? 0.6 : 0.75);
   drawGrain(ctx, W, H, t, isStatement ? 0.06 : 0.10);
 
   // global fades: fade-in from dark (navy, not white) + fade-out
@@ -442,9 +454,14 @@ export function drawFrame(
   // black (no thumbnail-consistent poster frame). The fade now ramps the
   // SCENE in over 500ms with a 0.55 veil ceiling: frame 1 shows the dimmed
   // composition, and the ramp still reads as an arrival.
+  // P0-1 (BGA visual review) — the OPENING veil caps at 0.22 for the first
+  // beat only: frame 0 now shows the split statement arriving (cards at 30%
+  // alpha, count-up running) instead of ~95% black. (Benchmark: the 3-second
+  // hook window — the scroll is decided before the first readable pixel.)
   const fadeIn = clamp01(t / 700);
   const fadeOut = clamp01((tl.durationMs - t) / 1100);
-  const dark = Math.min(0.55 * (1 - clamp01(t / 500)), 1 - Math.min(fadeIn, fadeOut));
+  const opening = tl.beats.length > 0 && t < tl.beats[0].startMs + 1500;
+  const dark = Math.min((opening ? 0.22 : 0.55) * (1 - clamp01(t / 500)), 1 - Math.min(fadeIn, fadeOut));
   if (dark > 0.002) {
     ctx.fillStyle = rgba('#05080F', dark);
     ctx.fillRect(0, 0, W, H);

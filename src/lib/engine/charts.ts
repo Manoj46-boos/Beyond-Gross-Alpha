@@ -322,10 +322,12 @@ export function barRow(ctx: CanvasRenderingContext2D, o: BarRowOpts): number {
     ctx.textAlign = 'right';
     ctx.fillText(vText, bx + bw - 14, y + h * 0.5 + 12);
     ctx.textAlign = 'left';
-  } else if (bx + fw + 16 + vw > bx + bw - 8) {
-    // A10 fix (review report) — mid-length fills whose value would butt
-    // against the track end (the "57%" half-inside-the-fill jam): the value
-    // right-aligns in the D4 fixed column instead of hugging the tip.
+  } else if (bx + fw + 16 + vw > bx + bw * 0.62) {
+    // A10 fix (review report) + L15 (BGA visual review) — mid-length fills
+    // whose value would sit inside the track's mid-zone (tip+value past 62%
+    // of the track — the turnoverBars "−0.71 pts/yr" white-on-dark-track jam,
+    // and the "57%" half-inside-the-fill jam): the value right-aligns in the
+    // D4 fixed column with its own cap zone instead of hugging the tip.
     const colW = Math.min(vw + 44, bw);
     const cg = ctx.createLinearGradient(bx + bw - colW, 0, bx + bw, 0);
     cg.addColorStop(0, 'rgba(10,14,26,0)');
@@ -338,8 +340,11 @@ export function barRow(ctx: CanvasRenderingContext2D, o: BarRowOpts): number {
     ctx.fillText(vText, bx + bw - 14, y + h * 0.5 + 12);
     ctx.textAlign = 'left';
   } else {
+    // L15 (BGA visual review) — the fallback clamp inset widens 8 → 14px: the
+    // 92% value sat flush against the track's right end (t=35s frame);
+    // breathing room on the numbers the narration is speaking.
     ctx.fillStyle = PALETTE.ink;
-    ctx.fillText(vText, Math.min(bx + fw + 16, bx + bw - vw - 8), y + h * 0.5 + 12);
+    ctx.fillText(vText, Math.min(bx + fw + 16, bx + bw - vw - 14), y + h * 0.5 + 12);
   }
   if (o.sub) {
     setFont(ctx, 28, 600, FONT_UI);
@@ -602,7 +607,20 @@ export function statCard(ctx: CanvasRenderingContext2D, o: StatCardOpts): void {
   });
   const labDrop = (labLines.length - 1) * (labSize + 8);
   const countP = clamp01((o.p - 0.18) / 0.5);
-  const bigSize = o.bigSize ?? 120;
+  // P2a (BGA visual review L10) — the hero value AUTO-FITS the card interior:
+  // "0.8–1.0%" at 84px filled the plate edge-to-edge with ~5% margins (the
+  // t=705s crop). The size steps down to a 56px floor so long values always
+  // keep ≥12% side margins. (Benchmark: numbers are the product — a value
+  // kissing its border reads as an accident and blocks localization strings.)
+  let bigSize = o.bigSize ?? 120;
+  {
+    setFont(ctx, bigSize, 800, FONT_DISPLAY);
+    const maxBigW = o.w - 112;
+    while (ctx.measureText(o.big).width > maxBigW && bigSize > 56) {
+      bigSize -= 2;
+      setFont(ctx, bigSize, 800, FONT_DISPLAY);
+    }
+  }
   const bigBase = iy + labDrop + bigSize * 0.86;
   // count-up for numeric-looking values
   const m = o.big.match(/^[$€]?([\d,]+(?:\.\d+)?)\s*([%MBK]?)$/);

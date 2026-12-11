@@ -13,7 +13,7 @@
  * D6 (expression): the face is keyed to the beat's voStyle — no fixed grin.
  */
 import { SceneCtx } from './scene-context';
-import { PALETTE, rgba, setFont, wrapText, glassCard, roundRect, drawAlphaGlyph, chip, FONT_DISPLAY, FONT_UI, kicker, headline, goldRule } from './theme';
+import { PALETTE, rgba, setFont, wrapText, glassCard, roundRect, drawAlphaGlyph, chip, FONT_DISPLAY, FONT_UI, kicker, headline, goldRule, tagGraphic } from './theme';
 import { clamp, clamp01, easeOutCubic, easeInOutSine } from './easing';
 import { goldDust, godRays, bokehField, floatY, impactRing, lightBlade } from './fx';
 import { poseAt, drawStickman, walkIn, applyMood, companionArm, companionArmL, palmPosition, type Pose } from './stickman';
@@ -93,7 +93,13 @@ export function hostScene(g: SceneCtx): void {
   // S-06 — the palm aims just OUTSIDE the plate's left edge (was 14px INSIDE
   // the box): the hand presents the plate without ever entering it
   const palmR = { x: plateX - 42, y: plateY + 42 };  // right palm — chest present height
-  const palmL = { x: px - 140, y: plateY + 42 };     // left palm (the weigh pair)
+  // P0-6 (BGA visual review L1) — the left weigh palm is CLAMPED inside the
+  // frame: plate half-width 105 + 40px frame margin + 14px air. The unclamped
+  // px−140 let the EVIDENCE FOR plate render flush-cut at the left frame edge
+  // on the 37.8s host beat (the repo's own gate: "EVIDENCE FOR bbox x(38..191)
+  // inside the 40px frame margin").
+  const MIN_PLATE_PALM_X = 40 + 105 + 14;
+  const palmL = { x: Math.max(MIN_PLATE_PALM_X, px - 140), y: plateY + 42 };     // left palm (the weigh pair)
   const pointTip = { x: headX + 60, y: 382 };        // pointing fingertip
   const companionOn = !walking && s.gesture !== 'leanIn' && s.gesture !== 'count';
   if (companionOn) {
@@ -221,6 +227,21 @@ export function hostScene(g: SceneCtx): void {
     ctx.restore();
   }
 
+  // P2i (BGA visual review) — the US-rules chip on the frame beat: the VO
+  // already states "The mechanics here are US tax code… the framework travels",
+  // so the jurisdiction disclaimer becomes a visible, screenshot-able chip
+  // instead of audio-only. (Benchmark: market-fit — UK/DE/CA/AU viewers get
+  // the jurisdiction named on screen.)
+  if (comp?.kind === 'weigh') {
+    const ruleA = clamp01((t - 2600) / 500);
+    if (ruleA > 0) {
+      ctx.save();
+      ctx.globalAlpha = ruleA * 0.95;
+      chip(ctx, 'RULES SHOWN: US FEDERAL · THE FRAMEWORK TRAVELS', headX, 640, { size: 26, gold: true, maxW: headMaxW });
+      ctx.restore();
+    }
+  }
+
   // stat plate — the companion prop (D1): anchored to the figure's hand
   if (s.stat) {
     const ent = clamp01((t - 1400) / 700);
@@ -279,8 +300,14 @@ export function hostScene(g: SceneCtx): void {
       // full resolution. The anchor is empirical (rendered + measured): the
       // coin's bottom edge now sits 6px INSIDE the drawn cup plane, so
       // "resting" is contact, not proximity.
-      const ccx = palmRS.x + 2, ccy = palmRS.y - 22 + floatY(t, 3, 1.2, 3600)
+      const ccx = palmRS.x + 8, ccy = palmRS.y - 12 + floatY(t, 3, 1.2, 3600)
         + (1 - easeOutCubic(propEnt)) * 12; // R4c — the coin drops its last 12px onto the palm
+      // R5 (BGA visual review) — the coin anchor is empirical (rendered +
+      // measured): at −22 the disc's bottom edge sat a visible hand-width
+      // above the cupped fingertips (t=60s crop showed a hover). At −12 with
+      // +8 lateral the bottom edge sinks INTO the cup plane — resting, not
+      // hovering. (Benchmark: contact truth — "resting on the palm" is
+      // geometrically true.)
       const spin = 0.82 + 0.18 * Math.sin(t / 1100);
       ctx.save();
       ctx.translate(ccx, ccy);
@@ -389,14 +416,18 @@ export function hostScene(g: SceneCtx): void {
       const tilt = Math.sin(t / 1400) * 0.10;
       const plate = (p: { x: number; y: number }, label: string, rot: number, seed: number) => {
         ctx.save();
-        // AUDIT C-07 — the plate sits ON the palm centreline (was hovering 4px
-        // above it), sinking 2px into the curled fingers
-        ctx.translate(p.x, p.y - 54 + floatY(t, seed, 2, 3000));
+        // P0-6 (L1) — the drawn plate is clamped too: whatever the FK palm
+        // did this frame, the plate's left edge can never cross the 54px
+        // frame margin (half-width 105 + 14px air + 40px margin − 105).
+        const pxc = Math.max(40 + 105 + 14, p.x);
+        // AUDIT C-07 / L13 — the plate sinks 6px deeper so the curled fingers
+        // overlap the plate's lower edge: gripped, not stapled at the corners.
+        ctx.translate(pxc, p.y - 48 + floatY(t, seed, 2, 3000));
         ctx.rotate(rot);
         // contact shadow on the palm under the plate
         ctx.fillStyle = 'rgba(2,4,9,0.24)';
         ctx.beginPath();
-        ctx.ellipse(0, 52, 62, 6.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 56, 62, 6.5, 0, 0, Math.PI * 2);
         ctx.fill();
         glassCard(ctx, -105, -52, 210, 104, { r: 12, goldEdge: true });
         setFont(ctx, 28, 800, FONT_UI);
@@ -435,7 +466,11 @@ export function hostScene(g: SceneCtx): void {
 
   // ── The Principal — grounded (D2): no decorative bob, tight contact
   // shadow, true-mirror reflection
-  drawStickman(ctx, px, groundY, rigScale, t, {
+  // H2 — the figure is an OWNED layer in host scenes too (the companion props
+  // paint OVER him by design — S-01 contact): tagging him matches the
+  // data-scene path and keeps the gate's graphic-proximity law consistent
+  // (the falling $5.1M bar crossing his arm mid-catch is designed contact).
+  tagGraphic('figure', () => drawStickman(ctx, px, groundY, rigScale, t, {
     pose,
     wordTimes: speaking ? wordTimes : [],
     wordTexts: speaking ? wordTexts : [],
@@ -445,7 +480,7 @@ export function hostScene(g: SceneCtx): void {
     rimBoost: 0.06,
     vel,
     impactT: barLandT ?? coinLandT,
-  }, 3);
+  }, 3));
 
   // S-01 — companion props paint AFTER the figure: contact reads as contact
   drawCompanions();
@@ -476,7 +511,13 @@ export function drawChapterWalkOn(
   // U-06 (frame-review P1.9) — with CHAPTER_CARD_DUR at 3600 the choreography
   // fits as designed: walk 1.5s + rehearsed point 1.2s + blade exit 0.9s.
   const EXIT_AT = Math.max(2700, durMs - 2600);
-  const exitFade = tMs < EXIT_AT ? 1 : 1 - clamp01((tMs - EXIT_AT - 120) / 450);
+  // L14 (BGA visual review) — the message now HOLDS through the figure's exit
+  // and only clears in the last 340ms before the hard cut. The old fade began
+  // ~450ms into the exit, leaving 0.6-0.9s of near-empty branded slab at the
+  // act boundary — a natural retention dip inviting the swipe. (Benchmark:
+  // the cut is the highest-attention instant; keep the card's payload until
+  // the blade takes the frame.)
+  const exitFade = tMs < durMs - 340 ? 1 : clamp01((durMs - tMs) / 340);
   // AUDIT I-03 — schedule the signature light on chapter-open beats: the
   // volumetric pass sits BEHIND the card on every walk-on (8 cards ≈ 34s of
   // runtime), so the cinematic look is no longer confined to host scenes.
@@ -533,7 +574,7 @@ export function drawChapterWalkOn(
     pose.look = clamp((W * 0.5 - homeX) / 420, -1, 1);
     const fade = 1 - clamp01((exitAge - 80) / 420);
     if (fade > 0.01) {
-      drawStickman(ctx, homeX, groundY, rigScale, tMs, {
+      tagGraphic('figure', () => drawStickman(ctx, homeX, groundY, rigScale, tMs, {
         pose,
         flipScale: 1,
         faceScale: 1.5,
@@ -541,7 +582,7 @@ export function drawChapterWalkOn(
         rimBoost: 0.06,
         alpha: fade,
         vel: { lean: 0, rootY: 0, rAL: 0, rAU: 0 },
-      }, 2);
+      }, 2));
     }
     lightBlade(ctx, W, H, clamp01(exitAge / 500));
     return;
@@ -562,12 +603,12 @@ export function drawChapterWalkOn(
     const pPrev = poseAt(`chapter-${index}`, Math.max(0, tMs - 90 - WALK_MS), tMs - 90, [], []);
     velTurn = { lean: pose.lean - pPrev.lean, rootY: 0, rAL: 0, rAU: 0 };
   }
-  drawStickman(ctx, px, groundY, rigScale, tMs, {
+  tagGraphic('figure', () => drawStickman(ctx, px, groundY, rigScale, tMs, {
     pose,
     flipScale,
     faceScale: 1.5, // C-02 — same mobile face floor as the host scenes
     reflection: true,
     rimBoost: 0.06,
     vel: velTurn,
-  }, 2);
+  }, 2));
 }

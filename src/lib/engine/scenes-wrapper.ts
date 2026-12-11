@@ -166,13 +166,21 @@ export function plumbingScene(g: SceneCtx): void {
 
   // UP-3 (review report) — the Principal presents the wrapper diagram: palm at
   // the flow band's near edge (the sentence's box) in either branch.
+  // P0-3 (BGA visual review L4) — the three flow boxes are declared obstacles
+  // and the focal drops BELOW the box band (y=670): the old focal sat inside
+  // the "You redeem" box's band, so the figure stood over the box and the
+  // baton crossed its label (verified t=835-865s). With the obstacles the
+  // stand clamps clear and the palm presents from under the diagram.
   dataSceneFigure(g, 2.1, {
     seed: 45,
     mood: 'neutral',
     mode: 'present',
+    beamObstacles: [0, 1, 2].map((i) => ({
+      x: x + [60, w * 0.38, w * 0.66][i], y: y + 120, w: 360, h: 110,
+    })),
     focal: (si) => {
       const step = ((si % 3) + 3) % 3;
-      return { x: x + [60, w * 0.38, w * 0.66][step] - 8, y: 540 };
+      return { x: x + [60, w * 0.38, w * 0.66][step] - 8, y: 670 };
     },
   });
 }
@@ -196,11 +204,16 @@ export function heartbeatScene(g: SceneCtx): void {
   const TOKEN_X = W * 0.42, CARD_X = W * 0.62;
   ctx.save();
   ctx.globalAlpha = Math.max(0.30, 0.5 * (1 - pulse)) * (hi === 0 || hi < 0 ? 1 : RECEDE.graphic);
-  ctx.beginPath();
-  ctx.arc(TOKEN_X, H * 0.52, 90 + pulse * 160, 0, Math.PI * 2);
-  ctx.strokeStyle = rgba(PALETTE.gold, 0.5);
-  ctx.lineWidth = 3;
-  ctx.stroke();
+  // H2 — the pulse ring is owned room atmosphere (the same class as the
+  // landing ring in scenes-figure); tagging it keeps the gate's graphic law
+  // consistent instead of flagging the token chip that sits inside its reach.
+  tagGraphic('ring', () => {
+    ctx.beginPath();
+    ctx.arc(TOKEN_X, H * 0.52, 90 + pulse * 160, 0, Math.PI * 2);
+    ctx.strokeStyle = rgba(PALETTE.gold, 0.5);
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  });
   ctx.restore();
   ctx.save();
   ctx.globalAlpha = hi === 0 || hi < 0 ? 1 : RECEDE.graphic;
@@ -229,6 +242,13 @@ export function heartbeatScene(g: SceneCtx): void {
     setFont(ctx, 28, 600, FONT_UI);
     ctx.fillStyle = PALETTE.inkSoft;
     ctx.fillText('the top 1% collect most of the benefit', CARD_X + 40, 525);
+    // P1-9 (BGA visual review L7) — per-sentence event on the 42s hold: a
+    // fresh gold rule re-sweeps under the $48B numeral at every sentence
+    // boundary while this zone is hot (the same device longShort/elm use).
+    if (hi === 1 && g.sentenceT != null) {
+      const fr = clamp01(g.sentenceT / 600);
+      goldRule(ctx, CARD_X + 40 + 300, 500, 560 * fr, fr, 0.85, 2.6);
+    }
     ctx.restore();
     if (hi === 1) focusPing(ctx, CARD_X + 320, 470, g.sentenceT, 110);
     // A9 fix (review report) — the impact ring moves to the card's TOP EDGE

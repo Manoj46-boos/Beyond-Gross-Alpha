@@ -168,7 +168,7 @@ export function armIk(
   // FIX C11/M2 — reach honesty: the IK clamps at 90% of arm length (was 98.5%,
   // board-straight rods). Real gesture carriage keeps a visible elbow bend;
   // only the pointer's length bridges the last distance to the target.
-  d = Math.min(d, (lenU + lenL) * (fullExtend ? 0.985 : 0.90));
+  d = Math.min(d, (lenU + lenL) * (fullExtend ? 0.985 : 0.78));
   const base = Math.atan2(dx, dy) / D2R; // angle from vertical-down
   const cosA = clamp((lenU * lenU + d * d - lenL * lenL) / (2 * lenU * d), -1, 1);
   const a1 = Math.acos(cosA) / D2R;
@@ -263,21 +263,35 @@ function quadPt(a: number, c: number, b: number, t: number): number {
   return mt * mt * a + 2 * mt * t * c + t * t * b;
 }
 
-/** C-03 — shoulder sleeve cap: a rounded deltoid pad that overlaps the torso
- *  edge and the arm root. Replaces the polished floating sphere — the shoulder
- *  now reads as one tailored silhouette. */
+/** C-03 — shoulder sleeve cap: a TAILORED DELTOID WEDGE that overlaps the
+ *  torso edge and the arm root and stays INSIDE the shoulder silhouette.
+ *  P0-4 (BGA visual review R1) — the previous rounded capsule read as two
+ *  dark spheres sticking out of the torso at every rig scale (the articulated
+ *  mannequin tell, verified on the t=100s and t=430s crops). The wedge keeps a
+ *  flat shoulder crown, tapers INTO the arm axis, and never crosses the
+ *  silhouette line. (Benchmark: premium-character silhouette law — designed
+ *  cloth shapes, no ball joints.) */
 function sleeveCap(ctx: CanvasRenderingContext2D, sx: number, sy: number, angDeg: number, w: number, far: boolean, ink = 0): void {
   ctx.save();
   ctx.translate(sx, sy);
   ctx.rotate((angDeg + 90) * D2R); // local +x along the arm axis
   const litC = far ? hexLerp(SUIT.mid, SUIT.dark, 0.32) : SUIT.mid;
   const darkC = far ? hexLerp(SUIT.dark, '#05080F', 0.18) : SUIT.dark;
-  const g = ctx.createLinearGradient(-w * 0.6, -w * 0.5, w * 0.7, w * 0.55);
-  g.addColorStop(0, hexLerp(litC, '#F4E5BF', 0.12));
+  const g = ctx.createLinearGradient(-w * 0.5, -w * 0.45, w * 0.6, w * 0.5);
+  g.addColorStop(0, hexLerp(litC, '#F4E5BF', 0.10));
   g.addColorStop(0.55, litC);
   g.addColorStop(1, darkC);
-  // extends back over the torso edge and forward over the bone root
-  roundRectPath(ctx, -w * 0.78, -w * 0.56, w * 1.72, w * 1.12, w * 0.54);
+  // wedge panel round 3: the deltoid's SILHOUETTE job belongs to the torso's
+  // own shoulder curves — the cap is only a root-blend patch, kept fully
+  // inside the torso outline (crown below the jacket's crown line), so no
+  // bump can break the shoulder slope at any arm angle.
+  ctx.beginPath();
+  ctx.moveTo(-w * 0.26, -w * 0.34);
+  ctx.quadraticCurveTo(w * 0.10, -w * 0.44, w * 0.46, -w * 0.08);
+  ctx.quadraticCurveTo(w * 0.44, w * 0.30, w * 0.26, w * 0.42);
+  ctx.lineTo(-w * 0.24, w * 0.38);
+  ctx.quadraticCurveTo(-w * 0.44, w * 0.02, -w * 0.26, -w * 0.34);
+  ctx.closePath();
   ctx.fillStyle = g;
   ctx.fill();
   if (ink > 0) {
@@ -311,14 +325,15 @@ function jointCap(ctx: CanvasRenderingContext2D, x: number, y: number, r: number
   // FLAW A2 (BGA visual review) — the cap previously filled LIGHTER than the
   // surrounding bone (lit-heavy stops at r*0.98), which rendered the classic
   // wooden-mannequin ball joint at every elbow and knee. The cap now fills
-  // from the MID bone tone (never lighter than the limb) and shrinks to 0.80r
-  // so it hides under the cloth: the joint reads as a sleeve bend, not a disc.
-  // (Benchmark: premium-character silhouette law — designed shapes, no
-  // articulated-dummy tells; verified on host 64s + wash-sale 598s crops.)
-  g.addColorStop(0, far ? SUIT.mid : hexLerp(SUIT.mid, SUIT.lit, 0.18));
-  g.addColorStop(1, far ? SUIT.dark : SUIT.mid);
+  // from the MID bone tone (never lighter than the limb).
+  // P2b (BGA visual review R6) — radius 0.80r → 0.62r and the fill darkened
+  // toward the LOWER bone tone: the residual knee/elbow disc bulges in the
+  // t=35s/345s crops shrink under the cloth crease, so the joint reads as a
+  // sleeve bend, not a disc. (Benchmark: no articulated-dummy tells.)
+  g.addColorStop(0, far ? hexLerp(SUIT.mid, SUIT.dark, 0.30) : SUIT.mid);
+  g.addColorStop(1, far ? SUIT.dark : hexLerp(SUIT.mid, SUIT.dark, 0.45));
   ctx.beginPath();
-  ctx.arc(x, y, r * 0.80, 0, Math.PI * 2);
+  ctx.arc(x, y, r * 0.62, 0, Math.PI * 2);
   ctx.fillStyle = g;
   ctx.fill();
 }
@@ -840,14 +855,16 @@ function drawFace(
 
   // brows — thin tapered strokes above the glasses line (the old filled blobs
   // vanished against the ridge shelf). The LEADING brow takes the word strike.
+  // R9 (BGA visual review) — at 'lo' detail the brows are the main face
+  // signature; the stroke floors higher so the expression survives data scale.
   const browLift = p.brow * 4.6 * k;
-  ctx.strokeStyle = rgba('#3E4A62', 0.96);
+  ctx.strokeStyle = rgba('#3E4A62', lo ? 1 : 0.96);
   ctx.lineCap = 'round';
   for (const s of [-1, 1]) {
     const liftS = browLift + (s === 1 ? (p.browAsym ?? 0) * 4.6 * k : 0);
     const bx = s * eyeX;
     const by = eyeY - 7.4 * k - liftS + (p.brow < 0 ? p.brow * 2.2 * k : 0);
-    ctx.lineWidth = sw(2.4 * k);
+    ctx.lineWidth = lo ? Math.max(sw(2.4 * k), 2.9) : sw(2.4 * k);
     ctx.beginPath();
     ctx.moveTo(bx - s * 6.2 * k, by + 1.1 * k);
     ctx.quadraticCurveTo(bx, by - 2.3 * k, bx + s * 6.4 * k, by + 0.4 * k);
@@ -873,7 +890,10 @@ function drawFace(
     ctx.fillStyle = '#F4F2EC';
     ctx.fill();
     if (lidEff < 0.85) {
-    const irisR = R * 0.085 * (lo ? 1.18 : 1) * (1 + surprise * 0.25);
+    // R9 (BGA visual review) — at 'lo' detail the iris grows a touch more
+    // (1.18 → 1.22) and the pupil keeps its glint: the data-scale face keeps
+    // a readable gaze instead of collapsing into two dark dots under a helmet.
+    const irisR = R * 0.085 * (lo ? 1.22 : 1) * (1 + surprise * 0.25);
     ctx.beginPath();
     ctx.arc(ex + gaze, eyeY, irisR, 0, Math.PI * 2);
     ctx.fillStyle = '#2E3B55';
@@ -1750,9 +1770,21 @@ export function drawStickman(
       ctx.moveTo(wrist.x + ux * rodW * 0.9, wrist.y + uy * rodW * 0.9);
       ctx.lineTo(tipP.x + ux * rodW * 0.9, tipP.y + uy * rodW * 0.9);
       ctx.stroke();
-      // ink shaft
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = rodW;
+      // ink shaft — P1-7 (BGA visual review R4): the old INK shaft (rgba
+      // (14,20,38,0.92)) sat ON the navy room and vanished; only the gold tip
+      // registered as a floating dot. The rod is now an ivory instrument: a
+      // light shaft (visible against navy AND gold fills) with a dark core
+      // hairline, 1.25× the old width. (Benchmark: contact-truth law — the
+      // character-to-data pointer must read at phone size.)
+      ctx.strokeStyle = 'rgba(236,230,214,0.92)';
+      ctx.lineWidth = rodW * 1.25;
+      ctx.beginPath();
+      ctx.moveTo(buttP.x, buttP.y);
+      ctx.lineTo(tipP.x, tipP.y);
+      ctx.stroke();
+      // dark core hairline keeps the instrument's weight
+      ctx.strokeStyle = 'rgba(10,14,26,0.55)';
+      ctx.lineWidth = Math.max(1, rodW * 0.28);
       ctx.beginPath();
       ctx.moveTo(buttP.x, buttP.y);
       ctx.lineTo(tipP.x, tipP.y);
@@ -1944,12 +1976,20 @@ function drawHand(
           size * (0.26 + fl * 0.06));
       }
     } else {
-      // the mitten: two soft capsules (index mass + folded trio) — reads as a
-      // hand, never a rake, at data-scene scale
-      twoTone(size * 0.5, -size * 0.05, size * 0.95, size * 0.02, size * 1.3, size * 0.1, size * 0.42);
+      // P0-5 (BGA visual review R2) — the small-scale hand was a two-capsule
+      // mitten whose capsules extended ALONG the arm axis: with the arm
+      // hanging, the fingers pointed at the floor and the hand read as a
+      // drooping pale fin in every data scene (verified t=55/200/345/430s).
+      // The rest pose is now a RELAXED HALF-CURL: two capsule masses arcing
+      // back UP toward the palm line (fingers curl inward, never downward)
+      // plus the opposing thumb across. (Benchmark: 12-principles posing —
+      // the hand must read as intentional at every scale.)
+      twoTone(-size * 0.15, size * 0.10, size * 0.35, -size * 0.18, size * 0.62, -size * 0.02, size * 0.40);
+      twoTone(-size * 0.05, size * 0.26, size * 0.30, size * 0.02, size * 0.58, size * 0.20, size * 0.34);
+      // knuckle mass where the curl meets the palm
       ctx.fillStyle = fk;
       ctx.beginPath();
-      ctx.ellipse(size * 0.38, size * 0.24, size * 0.34, size * 0.28, 0, 0, Math.PI * 2);
+      ctx.ellipse(size * 0.10, size * 0.06, size * 0.40, size * 0.34, 0, 0, Math.PI * 2);
       ctx.fill();
     }
     // thumb wraps across the near edge (AUDIT C-02 — thickened so the wrap
@@ -2170,12 +2210,26 @@ export function companionArmL(
   target: { x: number; y: number }, mode: 'point' | 'present' = 'present',
   opts: { fullExtend?: boolean; instance?: string; now?: number } = {}
 ): void {
-  const shx = px + Math.sin((pose.lean + pose.torsoTilt) * D2R) * TORSO * rigScale;
+  const shx = px + (Math.sin((pose.lean + pose.torsoTilt) * D2R) * TORSO - SHOULDER_HW * 0.74) * rigScale;
   const shy = groundY + (-(U_LEG + L_LEG) + pose.rootY - TORSO) * rigScale;
   const dx = (target.x - shx) / rigScale;
   const dy = (target.y - shy) / rigScale;
+  // FIX (BGA visual review L1) — the solve's shoulder approximation now
+  // INCLUDES the lateral shoulder offset (−SHOULDER_HW·0.74 local), matching
+  // palmPosition's FK root. The old approximation solved from the torso
+  // centreline while the drawn arm roots ~69px further left at rig 2.6, so
+  // the drawn palm landed well short of the target and the left weigh plate
+  // drifted to the frame edge. With the matched root the palm lands ON the
+  // target the scene passes.
   const at = arcTarget(`L_${Math.round(px)}_${Math.round(groundY)}_${rigScale.toFixed(2)}_${opts.instance ?? ''}`, -dx, dy, opts.now ?? 0);
-  const ik = armIk(0, 0, at.x, at.y, U_ARM, L_ARM, 1, opts);
+  // R8 (BGA visual review) — reach honesty for the far arm too: the mirrored
+  // solve clamps at 78% of arm length (same carriage law as armIk), so a far
+  // weigh target can no longer stretch the arm into a straight rod across the
+  // frame (the eraBars horizontal stretch, t=665s).
+  const farReach = (U_ARM + L_ARM) * (opts.fullExtend ? 0.985 : 0.78);
+  const atd = Math.hypot(at.x, at.y);
+  const atc = atd > farReach ? { x: at.x / atd * farReach, y: at.y / atd * farReach } : at;
+  const ik = armIk(0, 0, atc.x, atc.y, U_ARM, L_ARM, 1, opts);
   pose.lAU = -ik.aU;
   pose.lAL = -ik.aL;
   if (mode !== 'point') pose.hand = 'open';
@@ -2251,7 +2305,8 @@ export function shoulderScreen(
   return { x: shx, y: shy };
 }
 /** Maximum honest reach of the near arm in screen px: full arm extension
- *  (the armIk clamp) plus the presentation pointer's 200px when carried. */
+ *  (the armIk clamp — P1-7: 0.90 → 0.78 carriage) plus the presentation
+ *  pointer's length when carried. */
 export function armReachPx(rigScale: number, pointerPx = 0): number {
-  return (U_ARM + L_ARM) * 0.90 * rigScale + pointerPx;
+  return (U_ARM + L_ARM) * 0.78 * rigScale + pointerPx;
 }

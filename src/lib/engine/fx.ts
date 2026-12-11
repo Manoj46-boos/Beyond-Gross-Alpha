@@ -40,7 +40,10 @@ export function goldDust(ctx: CanvasRenderingContext2D, W: number, H: number, t:
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fillStyle = rgba(i % 5 === 0 ? PALETTE.goldPale : PALETTE.gold, a);
-    ctx.fill();
+    // H2 — the dust mote is room atmosphere, owned like the glows (the same
+    // law the bokeh field already follows); tagging it keeps the gate's
+    // graphic-proximity law from reading drifting motes as layout obstacles.
+    tagGraphic('glow', () => ctx.fill());
     if (i % 7 === 0) {
       glowBlob(ctx, x, y, r * 6, PALETTE.gold, a * 0.5);
     }

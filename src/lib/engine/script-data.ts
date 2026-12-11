@@ -248,19 +248,17 @@ export const SCRIPT: ChapterSpec[] = [
         scene: { type: 'tlhMechanic', sceneKey: 'c5-mechanic', mode: 'mechanic' },
       },
       {
-        vo: 'The guardrail is the wash-sale rule: buy the same thing back within thirty days — before or after the sale, a sixty-one-day window — and the loss vanishes. Swapping between two S&P 500 ETFs is common practice, but the IRS has never blessed it; conservative harvesters switch index families entirely.',
+        // P1-10 (BGA visual review L7) — the calendar and destroyed-loss beats
+        // MERGE into one ~26s beat (the swap-tile event now plays mid-beat):
+        // the "Swapping between two S&P 500 ETFs" aside is dropped as a
+        // repeat, and the destroyed composition cuts in on sentence 1 via
+        // phase:'auto' (the hard cut the two-phase split introduced remains).
+        vo: 'The guardrail is the wash-sale rule: buy the same thing back within thirty days — before or after the sale, a sixty-one-day window — and the loss vanishes. And the trap that catches even professionals: trigger a wash sale by repurchasing inside your IRA — or your spouse\'s — and the loss isn\'t deferred. It\'s destroyed. Permanently. The IRS ruled on this in 2008; there\'s no basis adjustment on the other side.',
         pauseAfter: 400,
-        voStyle: 'reveal',
-        source: S7,
-        scene: { type: 'washSale', sceneKey: 'c5-wash-calendar', phase: 'calendar' },
-      },
-      {
-        vo: 'And here\'s the trap that catches even professionals: trigger a wash sale by repurchasing inside your IRA — or your spouse\'s — and the loss isn\'t deferred. It\'s destroyed. Permanently. The IRS ruled on this in 2008; there\'s no basis adjustment on the other side.',
-        pauseAfter: 360,
         voStyle: 'reveal',
         dropOut: true,
         source: S7,
-        scene: { type: 'washSale', sceneKey: 'c5-wash-destroyed', phase: 'destroyed' },
+        scene: { type: 'washSale', sceneKey: 'c5-wash', phase: 'auto' },
       },
       {
         vo: 'So what is harvesting actually worth? The independent benchmark is a 2020 study in the Financial Analysts Journal — Chaudhuri, Burnham, and Andrew Lo — simulating monthly harvesting on the five hundred largest US stocks from 1926 to 2018. Average alpha: about one point one percent a year. Force it to obey the wash-sale rule: zero point eight. Subtract trading costs: about zero point nine five.',
@@ -293,7 +291,7 @@ export const SCRIPT: ChapterSpec[] = [
         scene: { type: 'wealthfrontCase', sceneKey: 'c5-wealthfront' },
       },
       {
-        vo: "But their own data shows the catch. Brand-new accounts harvested losses worth nearly eight percent of portfolio value in 2025. Older accounts: far less. As markets rise, your cost basis rises, and the harvest thins. Tax alpha decays. And the deepest truth: harvesting is deferral, not forgiveness. Every harvested loss lowers your basis — a bigger gain waiting later. It becomes permanent only if those shares are eventually donated, or stepped up at death. More on that in a minute.",
+        vo: "But their own data shows the catch. Brand-new accounts harvested losses worth nearly eight percent of portfolio value in 2025. Older accounts: far less. Tax alpha decays. And the deepest truth: harvesting is deferral, not forgiveness. Every harvested loss lowers your basis — a bigger gain waiting later. It becomes permanent only if those shares are eventually donated, or stepped up at death. More on that in a minute.",
         pauseAfter: 300,
         voStyle: 'calm',
         source: S10,
@@ -351,20 +349,17 @@ export const SCRIPT: ChapterSpec[] = [
         scene: { type: 'distribBars', sceneKey: 'c6-distrib', closeup: { x: 80, y: 180, w: 1660, h: 560 } },
       },
       {
-        vo: "What about funds literally labeled tax-managed? Here the evidence is humbler than the marketing. A 2017 White Coat Investor analysis compared Vanguard's tax-managed small-cap fund to its plain small-cap index fund: ten-year after-tax returns of seven point one six versus six point seven six. An edge — but his own verdict was that most of it came from tracking a different index, and the large-cap tax-managed version added essentially nothing over a plain index fund.",
+        // P1-10 (BGA visual review L7) — the two taxManaged phases MERGE into
+        // one ~22s beat: the "evidence is humbler" aside and the WCI verdict
+        // sentence are dropped as repeats (the verdict card already carries
+        // "The edge mostly came from a different index."), so the 47s two-
+        // phase hold becomes one composition with one cadence walk.
+        vo: "What about funds literally labeled tax-managed? A 2017 White Coat Investor analysis compared Vanguard's tax-managed small-cap fund to its plain small-cap index fund: ten-year after-tax returns of seven point one six versus six point seven six. The lesson: a low-turnover index fund is already a tax-managed fund. The label matters less than the turnover, the yield, and the wrapper.",
         pauseAfter: 400,
         voStyle: 'calm',
         source: S15,
-        gestures: { 2: 'count', 3: 'weigh' },
-        scene: { type: 'taxManaged', sceneKey: 'c6-taxmanaged-bars', phase: 'bars', closeup: { x: 430, y: 290, w: 1400, h: 480 } },
-      },
-      {
-        vo: "The lesson: a low-turnover index fund is already a tax-managed fund. The label matters less than the turnover, the yield, and the wrapper.",
-        pauseAfter: 400,
-        voStyle: 'calm',
-        source: S15,
-        gestures: { 0: 'present', 1: 'chin' },
-        scene: { type: 'taxManaged', sceneKey: 'c6-taxmanaged-verdict', phase: 'verdict', closeup: { x: 900, y: 290, w: 1000, h: 480 } },
+        gestures: { 0: 'count', 2: 'present', 3: 'chin' },
+        scene: { type: 'taxManaged', sceneKey: 'c6-taxmanaged', phase: 'both', closeup: { x: 430, y: 290, w: 1400, h: 480 } },
       },
       {
         vo: "And one honest caveat on the whole ETF story: that forty-eight billion is a policy choice, not a law of physics. Congress has noticed. The wrapper's advantage is real today — but it exists at the pleasure of the tax code. Build on it. Don't worship it.",
@@ -395,7 +390,7 @@ export const SCRIPT: ChapterSpec[] = [
         gestures: { 0: 'open', 3: 'weigh' },
       },
       {
-        vo: "The costs, from Schwab's own disclosure: thirty to forty basis points a year, versus a few basis points for a broad index ETF. Hundreds of cost-basis lots to administer. And — their words — diminishing tax benefits over time as the portfolio appreciates. How fast does it decay? In one study's simulations, the tax benefit averaged sixty-nine basis points a year in years one through five — and nine basis points in years six through ten. Pay forty basis points forever to harvest a benefit that decays: that's the trade. Run the math on your situation, not the brochure's.",
+        vo: "The costs, from Schwab's own disclosure: thirty to forty basis points a year, versus a few basis points for a broad index ETF. And — their words — diminishing tax benefits over time as the portfolio appreciates. How fast does it decay? In one study's simulations, the tax benefit averaged sixty-nine basis points a year in years one through five — and nine basis points in years six through ten. Pay forty basis points forever to harvest a benefit that decays: that's the trade. Run the math on your situation, not the brochure's.",
         pauseAfter: 420,
         voStyle: 'calm',
         source: S16,

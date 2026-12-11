@@ -5,7 +5,7 @@
  */
 
 import { SceneCtx } from './scene-context';
-import { PALETTE, RECEDE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, FONT_DISPLAY, FONT_UI, kicker, chip, hexLerp, fitText, dimRect, tagGraphic, takeaway } from './theme';
+import { PALETTE, RECEDE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, FONT_DISPLAY, FONT_UI, kicker, chip, hexLerp, fitText, dimRect, tagGraphic, takeaway, gradientFill } from './theme';
 import { clamp01, easeOutCubic, easeInOutCubic, springTo, hash01, fmtComma } from './easing';
 import { goldDust, impactRing, softBloom, glowLine, spinToken, floatY, microShake, focusPing, impactPuff } from './fx';
 import { panelTitle, waterfall, donut, column, dotGrid, barRow, statCard, lineChart } from './charts';
@@ -507,7 +507,13 @@ export function washSaleScene(g: SceneCtx): void {
   // bracket phase and the destroyed-loss phase (script-data splits the beat
   // into sceneKeys 'c5-wash-calendar' / 'c5-wash-destroyed'); each phase gets
   // a hard cut, a fresh entrance clock and its own composition.
-  const phase = (s.phase ?? 'both') as 'calendar' | 'destroyed' | 'both';
+  // P1-10 — with the calendar/destroyed beats MERGED into one (script-data),
+  // the phase can ride the narration: 'auto' switches to the destroyed-loss
+  // composition at sentence 1 (the "trap that catches even professionals"
+  // sentence), keeping the hard mid-beat cut.
+  const phase = ((s.phase ?? 'both') === 'auto'
+    ? ((g.sentenceIdx ?? 0) >= 1 ? 'destroyed' : 'calendar')
+    : (s.phase ?? 'both')) as 'calendar' | 'destroyed' | 'both';
   const showCal = phase !== 'destroyed';
   const showCard = phase !== 'calendar';
   // calendar bracket: 30 days before + sale + 30 days after
@@ -522,7 +528,11 @@ export function washSaleScene(g: SceneCtx): void {
   // AUDIT R-02 — D17 sentence-cadence wiring: sentences 0-1 walk the 61-day
   // calendar, sentences 2+ walk the destroyed-loss card — the zone in play
   // lifts, the other recedes.
-  const hotZone = g.sentenceIdx != null && g.sentenceIdx >= 0 ? (g.sentenceIdx <= 1 ? 0 : 1) : -1;
+  // hotZone: in the merged 'auto' beat sentence 0 owns the calendar and 1+
+  // the destroyed card (P1-10); in the split beats the old 0-1 / 2+ map holds.
+  const hotZone = (s.phase ?? 'both') === 'auto'
+    ? ((g.sentenceIdx ?? 0) === 0 ? 0 : 1)
+    : (g.sentenceIdx != null && g.sentenceIdx >= 0 ? (g.sentenceIdx <= 1 ? 0 : 1) : -1);
   if (showCal) {
     // U-07 rebuild (frame-review §C1) — the calendar was a 56px strip of
     // anonymous cells with a tiny SALE dot: the act's most dramatic beat held
@@ -705,12 +715,67 @@ export function waterfallScene(g: SceneCtx): void {
   const chartHot = wi < 0 || wi >= 2;
   ctx.save();
   ctx.globalAlpha = chartHot ? 1 : RECEDE.cardGlass;
-  // S-05 — chart zone shifts right of the figure margin (figure spans x≈90..330)
-  waterfall(ctx, W * 0.34, 300, W * 0.40, 390, [
-    { label: 'Gross alpha', value: 1.08, tone: 'gold', valueText: '1.08%' },
-    { label: 'Wash-sale rule', value: 0.82, tone: 'down', valueText: '0.82%' },
-    { label: 'After 13 bps costs', value: 0.95, tone: 'up', valueText: '0.95%' },
-  ], clamp01(t / 2400), t);
+  // P1-8 (BGA visual review L5) — the FAJ chart is a TRUE BRIDGE now. The old
+  // cumulative waterfall stacked three bars of unrelated heights (1.08 → 1.90
+  // → 2.85 of maxSum), so "alpha decays to what survives" read as an arbitrary
+  // bar chart (the film's core credibility chart, verified t=630-660s). The
+  // bridge draws the three levels the narration speaks at their real heights
+  // from a common baseline, dashed LEVEL LINES from the gross top edge to each
+  // outcome, and explicit DELTA chips (wash-sale −0.26, costs −0.13) so the
+  // visual performs the subtraction the VO describes. (Benchmark: the chart
+  // the high-RPM audience screenshots must not mislead.)
+  const S5X = W * 0.34, S5W = W * 0.40, S5Y = 300, S5H = 390;
+  const bridge = [
+    { label: 'Gross alpha', v: 1.08, tone: 'gold', col: PALETTE.goldBright, deep: PALETTE.goldDeep },
+    { label: 'Wash-sale compliant', v: 0.82, tone: 'down', col: PALETTE.down, deep: PALETTE.downDeep },
+    { label: 'After 13 bps costs', v: 0.95, tone: 'up', col: PALETTE.up, deep: PALETTE.upDeep },
+  ];
+  const stepW5 = S5W / 3, bw5 = Math.min(130, stepW5 * 0.52);
+  const yOf5 = (v: number) => S5Y + S5H - (v / 1.08) * S5H;
+  bridge.forEach((st, i) => {
+    const sp = clamp01((clamp01(t / 2400) - i * 0.16) / 0.3);
+    if (sp <= 0) return;
+    const cx5 = S5X + stepW5 * i + stepW5 / 2;
+    const yTop5 = yOf5(st.v * easeOutCubic(sp));
+    const hh5 = S5Y + S5H - yTop5;
+    gradientFill(ctx, cx5 - bw5 / 2, yTop5, bw5, hh5, st.col, st.deep, 6);
+    roundRect(ctx, cx5 - bw5 / 2 - 2, yTop5 - 2.5, bw5 + 4, 4, 2);
+    ctx.fillStyle = '#FFF3D6';
+    ctx.fill();
+    goldFillText(ctx, st.v.toFixed(2) + '%', cx5, yTop5 - 32, 34, 800, FONT_DISPLAY, 'center');
+    setFont(ctx, 28, 600, FONT_UI);
+    ctx.fillStyle = PALETTE.inkMuted;
+    ctx.textAlign = 'center';
+    // P1-8 — the delta arithmetic rides in the column's own label band (the
+    // gate gives each column a private text column there): the outcome the
+    // narration describes is named WITH its subtraction from gross.
+    const deltaTxt = i === 1 ? 'wash-sale −0.26' : i === 2 ? 'costs −0.13' : 'the full return';
+    wrapText(ctx, st.label + ' · ' + deltaTxt, stepW5 * 0.94, 28, 600, FONT_UI).forEach((ln, li) => {
+      ctx.fillText(ln, cx5, S5Y + S5H + 26 + li * 32);
+    });
+    ctx.textAlign = 'left';
+  });
+  // dashed level lines from the gross top edge to each outcome — the deltas
+  // themselves are named in each column's sub-label (the floating delta chips
+  // collided with the column value labels and each other: 12 gate violations
+  // on the first after-render, fixed by moving the arithmetic into the
+  // label band where the gate gives every column its own text column).
+  const grossTop = yOf5(1.08);
+  [1, 2].forEach((dl) => {
+    const cx5 = S5X + stepW5 * dl + stepW5 / 2;
+    const yl = yOf5(bridge[dl].v);
+    ctx.save();
+    ctx.globalAlpha *= clamp01((clamp01(t / 2400) - 0.55) / 0.3);
+    ctx.strokeStyle = rgba(PALETTE.inkSoft, 0.4);
+    ctx.setLineDash([4, 5]);
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(S5X + stepW5 * 0.5 + bw5 / 2 + 6, grossTop);
+    ctx.lineTo(cx5 - bw5 / 2 - 6, yl);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  });
   ctx.restore();
   if (wi >= 4) focusPing(ctx, W * 0.34 + W * 0.40 * (5 / 6), 340, g.sentenceT, 84);
   // AUDIT §2.4 — each waterfall column LANDS with a gold puff at its base
@@ -1123,7 +1188,10 @@ export function secCaseScene(g: SceneCtx): void {
     try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
     ctx.textAlign = 'left';
     ctx.restore();
-    impactRing(ctx, W * 0.78, H * 0.42, t, 3200, 200, 1.2, PALETTE.down);
+    // P2e (BGA visual review) — the stamp's impact ring caps at 1.0 scale and
+    // 170px radius: the old 200px ring at 1.2× momentarily circled the press
+    // card itself (t=785s), reading as a UI ping stamped over the document.
+    impactRing(ctx, W * 0.78, H * 0.42, t, 3200, 170, 1.0, PALETTE.down);
     // AUDIT §2.4 — the stamp SLAMS: gold puff + tightened shadow at contact
     impactPuff(ctx, W * 0.78, H * 0.42 + 58, t, 3200, { scale: 1.25 });
   }
