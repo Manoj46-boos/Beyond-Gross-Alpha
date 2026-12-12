@@ -542,7 +542,7 @@ const FIGURE_SCENE_TYPES = new Set([
 // and FIGURE_SCENE_TYPES is a wiring bug.
 export const STATEMENT_FAMILY = new Set([
   'coldOpen', 'statement', 'turnCard', 'policyRisk', 'quietBeat', 'rehook',
-  'titleCard', 'finalLines', 'circleBack', 'stampCard', 'endScreen',
+  'titleCard', 'finalLines', 'circleBack', 'endScreen',
 ]);
 
 function gestureFor(text: string, idx: number, sceneType: string): string {

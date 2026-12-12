@@ -10,12 +10,13 @@ import { CaptionLine, drawCaptions, drawSourceChip, drawWatermark, drawBrandLock
 import { PALETTE, rgba, setFont } from './theme';
 import { clamp01, easeOutCubic, easeInOutSine, drift } from './easing';
 import { paintStage, toneOf } from './stage';
+import { restageHotZone, RESTAGE_FALLBACK } from './pacing';
 import { setCamState, goldDust, bokehField, drawGrain, vignette, dofPass, lightBlade, scalePunch, softBloom, godRays } from './fx';
 import { SceneCtx, SceneDrawer } from './scene-context';
 import { splitSentences } from './easing';
 import { SCRIPT } from './script-data';
 
-import { coldOpenScene, gapBarsScene, titleCardScene, rehookScene, statementScene, turnCardScene, quietBeatScene, policyRiskScene, finalLinesScene, circleBackScene, stampCardScene } from './scenes-open';
+import { coldOpenScene, gapBarsScene, titleCardScene, rehookScene, statementScene, turnCardScene, quietBeatScene, policyRiskScene, finalLinesScene, circleBackScene } from './scenes-open';
 import { hostScene, drawChapterWalkOn } from './scenes-host';
 import { brokerageStatementScene, feeChipsScene, memoCardScene, taxRatesScene, turnoverBarsScene, growthCurvesScene, characterMatrixScene, signatureCurveScene, benchmarkBarScene } from './scenes-drag';
 import { locationMapScene, trapTileScene, iraSplitScene, bpsCompareScene, tlhMechanicScene, washSaleScene, waterfallScene, eraBarsScene, vendorCompareScene, wealthfrontCaseScene, decayCurveScene, secCaseScene } from './scenes-tlh';
@@ -33,7 +34,6 @@ export const SCENES: Record<string, SceneDrawer> = {
   policyRisk: policyRiskScene,
   finalLines: finalLinesScene,
   circleBack: circleBackScene,
-  stampCard: stampCardScene,
   host: hostScene,
   brokerageStatement: brokerageStatementScene,
   feeChips: feeChipsScene,
@@ -241,23 +241,31 @@ export function drawFrame(
         // get the house-grid fallback — everything stays visible.
         const statementFam = sceneType === 'statement' || sceneType === 'finalLines' || sceneType === 'turnCard' || sceneType === 'policyRisk';
         const cu = (beat.beat.scene.closeup ?? DEFAULT_CLOSEUP) as { x: number; y: number; w: number; h: number };
-        // FIX F4/F5 — the safe-area margin is the report's 120px for the
-        // payoff focus; the FULL-content bbox gets a 70px content margin and
-        // caps the zoom: the composition can recompose toward the payoff but
-        // never slice its edges (or drop the figure) again.
+        // UP-6 (S-06) — the close-up must CROSS the perception threshold or it
+        // is not a cut: the old full-bbox no-crop clamp (mF=70) computed
+        // ~1.07-1.12× effective zoom on data scenes — invisible at phone size,
+        // so the 8s alternation paid runtime for nothing. The zoom now floors
+        // at 1.18× (payoff fit, capped 1.30) and the FULL-content bbox may
+        // crop up to 40px per edge (the report's allowance) — the payoff
+        // genuinely recomposes while declared content only trims at the rim.
         const m = 120;
-        const mF = 70;
+        const CROP = 40;
         const full = SCENE_FULL_BBOX[sceneType] ?? DEFAULT_FULL;
         const fit = Math.min((W - 2 * m) / cu.w, (H - 2 * m) / cu.h);
-        const fitFull = Math.min((W - 2 * mF) / full.w, (H - 2 * mF) / full.h);
-        const s = Math.min(statementFam ? 1.22 : 1.30, Math.max(1.0, Math.min(fit, fitFull)));
+        // the crop allowance caps the zoom: bbox must fit frame+2·CROP
+        const capFull = Math.min((W + 2 * CROP) / full.w, (H + 2 * CROP) / full.h);
+        const s = Math.min(statementFam ? 1.22 : 1.30, Math.max(1.18, Math.min(fit, capFull)), capFull);
         let cdx = -(cu.x + cu.w / 2 - W / 2) * s + drift(gt, 3) * 10;
         let cdy = -(cu.y + cu.h / 2 - H / 2) * s + drift(gt, 9) * 6;
-        // full-content-bbox clamp — every declared element stays on-frame even
-        // with drift; the payoff centering yields to it (F4), and scenes that
-        // carry the Principal keep his margin inside the frame (F5)
-        cdx = Math.min((W - mF) - W / 2 - (full.x + full.w - W / 2) * s, Math.max(mF - W / 2 - (full.x - W / 2) * s, cdx));
-        cdy = Math.min((H - mF) - H / 2 - (full.y + full.h - H / 2) * s, Math.max(mF - H / 2 - (full.y - H / 2) * s, cdy));
+        // full-content-bbox clamp with the 40px-per-edge crop allowance — if
+        // the allowance inverts (bbox wider than frame+2·CROP), center the
+        // bbox so the trim splits evenly across both edges.
+        const loX = -CROP - W / 2 - (full.x - W / 2) * s;
+        const hiX = (W + CROP) - W / 2 - (full.x + full.w - W / 2) * s;
+        const loY = -CROP - H / 2 - (full.y - H / 2) * s;
+        const hiY = (H + CROP) - H / 2 - (full.y + full.h - H / 2) * s;
+        cdx = loX <= hiX ? Math.min(hiX, Math.max(loX, cdx)) : (loX + hiX) / 2;
+        cdy = loY <= hiY ? Math.min(hiY, Math.max(loY, cdy)) : (loY + hiY) / 2;
         camEff = { dx: cdx, dy: cdy, scale: s };
       }
       // FIX M3 — the cut punch raised to 3.8% (was 3%) with scalePunch's
@@ -290,7 +298,11 @@ export function drawFrame(
   // t=805s read dim overall). One measured bg2 wash lifts the room so navy
   // reads as navy at auto-brightness without touching text contrast.
   if (isStatement) {
-    ctx.fillStyle = rgba(PALETTE.bg2, 0.16);
+    // S-09 — the wash lifts 0.16 → 0.24: even after U6/X-4 the statement
+    // family still stacked into the bottom brightness decile (quietBeat 790s,
+    // rehook 805s still measured near-black on the rendered sweep). One
+    // measured step lifts navy to navy at phone auto-brightness.
+    ctx.fillStyle = rgba(PALETTE.bg2, 0.24);
     ctx.fillRect(0, 0, W, H);
   }
 
@@ -319,7 +331,13 @@ export function drawFrame(
         startedCount++;
       }
       for (const w of sen.words) {
-        const wt = w.t - beat.startMs;
+        // WORD-CLOCK FIX — word times from tts-manifest.py (est_words) are
+        // SENTENCE-LOCAL (t starts at 0 inside each clip); subtracting
+        // beat.startMs from them produced a window that no word ever entered,
+        // so wordTimes/wordTexts arrived EMPTY at every scene (the viseme
+        // mouth and every word-driven trigger silently dead). Absolutize with
+        // the sentence's own start, then map to beat-local.
+        const wt = sen.startMs + w.t - beat.startMs;
         if (wt >= speakLocal - 2000 && wt <= speakLocal + 400) {
           wordTimes.push(wt);
           wordTexts.push(w.w);
@@ -378,10 +396,27 @@ export function drawFrame(
     }
 
     // ambient dust layer (scene-independent, screen-space-ish)
+    // S-10 — atmosphere cap: on dense data scenes the dust halves (0.5→0.22)
+    // and the bokeh field drops its stroked rings — eight stacked layers made
+    // chart frames read busy at phone size; the room keeps its depth without
+    // competing with data hairlines. Layered/text scenes keep the full look.
+    const dataScene = !['host', 'coldOpen', 'endScreen', 'quietBeat', 'titleCard', 'chapterCard'].includes(type) && !isStatement && type !== 'secCase';
     if (!isStatement && type !== 'secCase') {
-      goldDust(ctx, W, H, t + chapterIdx * 1300, chapterIdx * 7 + 3, 0.5);
+      goldDust(ctx, W, H, t + chapterIdx * 1300, chapterIdx * 7 + 3, dataScene ? 0.22 : 0.5);
     }
-    bokehField(ctx, W, H, t, chapterIdx * 3 + 1, true, isStatement ? 0.5 : 0.75);
+    bokehField(ctx, W, H, t, chapterIdx * 3 + 1, true, isStatement ? 0.5 : (dataScene ? 0.4 : 0.75), !dataScene);
+
+    // UP-4 — the pacing contract: any beat whose average sentence exceeds
+    // 2.5s carries a per-sentence hot-zone restage (the D17 sweep marks the
+    // content rect at every sentence boundary), so no flagged group holds one
+    // static layout for its whole runtime. Scenes with hand-wired per-
+    // sentence devices satisfy the law themselves (pacingGateV2); the sweep
+    // is additive for them and load-bearing for the rest.
+    const perState = (beat.endMs - beat.startMs) / Math.max(1, beat.sentences.length);
+    if (perState > 2500) {
+      const rect = (gBeat.scene.closeup as { x: number; y: number; w: number; h: number } | undefined) ?? RESTAGE_FALLBACK;
+      restageHotZone(ctx, rect, sentenceT);
+    }
 
     // DOF reaction pass on host scenes late in the group (subtle — U1.1:
     // band-limited cheap gaussian, composited at 20% alpha)
@@ -455,7 +490,10 @@ export function drawFrame(
   // room, dim veils and the 0.75 vignette stacked (quietBeat 811s, policyRisk
   // 990s). (Benchmark: dark is a mood tool — it must not tax phone viewers
   // repeatedly across a 24-minute runtime.)
-  vignette(ctx, W, H, isStatement ? 0.6 : 0.75);
+  // S-09 — the statement-family vignette drops 0.6 → 0.5: with the stronger
+  // bg2 wash above, the residual corner crush no longer pulls the bottom
+  // third to near-black on OLED auto-brightness.
+  vignette(ctx, W, H, isStatement ? 0.5 : 0.75);
   drawGrain(ctx, W, H, t, isStatement ? 0.06 : 0.10);
 
   // global fades: fade-in from dark (navy, not white) + fade-out

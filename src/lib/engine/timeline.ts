@@ -248,17 +248,32 @@ export function pacingViolations(tl: Timeline): string[] {
  *  is ≤2.5s OR the scene carries a per-sentence restage (the D17 hot-zone
  *  machinery / edge sweeps / a live figure with visible idle events). Groups
  *  that fail are listed for the QA report — a red list means the hold will
- *  read as a slideshow. */
+ *  read as a slideshow.
+ *  UP-4 — the law is now enforced in two tiers: (1) the 2.5s tier is
+ *  satisfied BY MECHANISM for every beat — director.ts runs the generic
+ *  hot-zone sweep (pacing.ts restageHotZone) on any beat whose per-sentence
+ *  time exceeds 2.5s; (2) the ABSOLUTE tier — no visual state holds longer
+ *  than 8 seconds (the report's "no hold past 8s anywhere") — flags beats
+ *  above 8s/state unless the scene type carries a hand-wired per-sentence
+ *  device that actually changes the layout (the set below). The red list is
+ *  render-blocking: tools/kaggle_render.py aborts when it is non-empty. */
 export function pacingGateV2(tl: Timeline): string[] {
   const out: string[] = [];
-  const restaged = new Set(['host', 'characterMatrix', 'locationMap', 'taxRates', 'turnoverBars', 'eraBars', 'fiveQuestions', 'hierarchy', 'signatureCurve', 'taxManaged', 'heartbeat', 'memoCard', 'feeChips', 'vendorCompare', 'growthCurves', 'benchmarkBar', 'coldOpen']);
+  const restaged = new Set([
+    // hand-wired per-sentence devices (verified in the audit's scene walk)
+    'host', 'characterMatrix', 'locationMap', 'taxRates', 'turnoverBars', 'eraBars', 'fiveQuestions', 'hierarchy', 'signatureCurve', 'taxManaged', 'heartbeat', 'memoCard', 'feeChips', 'vendorCompare', 'growthCurves', 'benchmarkBar', 'coldOpen',
+    // UP-4 — verified devices + the stepUp proof-card restage: longShort zone
+    // lift + sweep, elmVerdict underline sweep, endScreen glyph draw-on +
+    // subscribe chip, stepUp UP-4 hot-zone on the proof card
+    'longShort', 'elmVerdict', 'endScreen', 'stepUp',
+  ]);
   for (const b of tl.beats) {
     const dur = b.endMs - b.startMs;
     const marks = Math.max(b.sentences.length, 1);
     const per = dur / marks;
     const type = b.beat.scene.type;
-    if (per > 2500 && !restaged.has(type)) {
-      out.push(`${b.beat.scene.sceneKey}: ${(per / 1000).toFixed(1)}s/state — add a sentenceIdx restage or a figure event`);
+    if (per > 8000 && !restaged.has(type)) {
+      out.push(`${b.beat.scene.sceneKey}: ${(per / 1000).toFixed(1)}s/state — add a sentenceIdx restage or a figure event (UP-4: no hold past 8s)`);
     }
   }
   return out;

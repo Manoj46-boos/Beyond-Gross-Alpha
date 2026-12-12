@@ -19,7 +19,7 @@
  * by a presenter-laser read: dark casing + gold core + landing pulse + dot.
  */
 import { SceneCtx } from './scene-context';
-import { poseAt, drawStickman, applyMood, companionArm, companionArmL, palmPosition, rodTipScreen, shoulderScreen, armReachPx, walkIn, ROD_LEN_LOCAL, type Pose } from './stickman';
+import { poseAt, drawStickman, applyMood, companionArm, companionArmL, palmPosition, palmScreenSquashed, rodTipScreen, shoulderScreen, armReachPx, walkIn, ROD_LEN_LOCAL, type Pose } from './stickman';
 import { PALETTE, rgba, tagGraphic } from './theme';
 import { clamp01, clamp, easeOutCubic } from './easing';
 
@@ -158,6 +158,8 @@ function planStandPx(f: { x: number; y: number } | null, base: number, W: number
 
 export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts): void {
   const { ctx, W, H, t, speaking, wordTimes, wordTexts, sentenceId, prevSentenceId, sentenceT, sentenceIdx } = g;
+  const bt0 = g.beatT; // beat-local ms — wordTimes are beat-local too (UP-5c/UP-9a word-onset ages)
+  let versusPulse = 0; // UP-9a — comparison-word pulse, applied after the companion contract
   const groundY = H * 0.885;
   const basePx = W * 0.108;
   const sid = sentenceId ?? `data-${g.chapterIdx}`;
@@ -167,6 +169,55 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   const scripted = opts.gesture ?? g.beat.gestures?.[sentenceIdx ?? -1];
   const pose = poseAt(sid, sentenceT ?? t, t, speaking ? wordTimes : [], speaking ? wordTexts : [], prevSentenceId, scripted);
   applyMood(pose, opts.mood ?? 'calm', t, g.chapterIdx);
+  // ── UP-5c (numeric-accent reaction) — the body ANSWERS the number: when the
+  // word stream carries a figure inside the first 600ms of a sentence, the
+  // brows lift, the chin dips toward the datum and the torso leans in — the
+  // market-standard "react to the number" tell (the presenter weighs the
+  // figure he just spoke, instead of talking over it). Deterministic.
+  // S-14 fix follow-up — the VO is SPOKEN words ("forty point eight percent",
+  // "five point one million dollars"): the first regex /[$%\d]/ almost never
+  // fired on real narration. The trigger now matches spoken numerals too, and
+  // fires on the WORD ONSET (a number spoken mid-sentence pulses the body at
+  // that word, not just at the sentence head).
+  {
+    const stN = sentenceT ?? 0;
+    const NUM_RE = /[$%\d]|\b(percent|million|billion|thousand|hundred|dollars|point|eight|seven|six|five|four|three|two|one|ten|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)\b/i;
+    let numAge = -1;
+    for (let i = 0; i < wordTimes.length; i++) {
+      if (NUM_RE.test(wordTexts[i] ?? '')) numAge = bt0 - wordTimes[i];
+    }
+    const numHit = (speaking && stN >= 0 && stN < 600 && wordTexts.some((w) => NUM_RE.test(w)))
+      || (numAge >= 0 && numAge < 600);
+    if (numHit) {
+      const k = Math.sin(Math.PI * clamp01(numAge >= 0 && numAge < 600 ? numAge / 600 : stN / 600));
+      // magnitudes sit inside the rig's own event ranges (brow 0.6 urgent,
+      // headNod 0.7·kEv idle events, lean 3.2·kEv) — the reaction must READ at
+      // phone size, not whisper (round-2 review: 0.45/0.45/1.6 measured as
+      // rendering noise at rig 2.1).
+      pose.brow += 0.9 * k;
+      pose.headNod = Math.max(pose.headNod, 1.5 * k);
+      pose.lean += 3.2 * k;
+      pose.lid += 0.12 * k;
+    }
+    // UP-9a — the comparison pulse FACTOR is computed here but APPLIED after
+    // the companion contract below: the contract's else-branch writes
+    // pose.lAU/lAL (quiet rest), which clobbered the round-1 delta.
+    if (speaking && opts.weigh !== true) {
+      let vsAge = -1;
+      for (let i = 0; i < wordTimes.length; i++) {
+        if (/\b(versus|vs|compared|against|trade[- ]off)\b/i.test(wordTexts[i] ?? '')) vsAge = bt0 - wordTimes[i];
+      }
+      if (vsAge >= 0 && vsAge < 900) versusPulse = Math.sin(Math.PI * clamp01(vsAge / 900));
+    }
+    // UP-9b — the verdict head-cock: on the LAST sentence of a reveal beat,
+    // the head cocks 4° with a 90ms lead before the clause lands — the
+    // "weighing the conclusion" read on the film's verdict lines.
+    if (g.beat.voStyle === 'reveal' && (g.sentenceIdx ?? 0) === Math.max(0, (g.sentenceCount ?? 1) - 1)) {
+      const k3 = Math.sin(Math.PI * clamp01(((sentenceT ?? 0) + 90) / 700));
+      pose.headTilt += 4 * k3;
+      pose.brow += 0.22 * k3;
+    }
+  }
 
   const si = sentenceIdx ?? 0;
   const focalRaw = opts.focal(si);
@@ -294,7 +345,16 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
       // element at a clean target (90px under its cap), never a clamp-mangled
       // point on the far side of the body: the companionArmL solve lands the
       // hand ON the given target, so the scene's job is to pass a real one.
-      const next = opts.focal(si + 1) ?? focal;
+      // S-12 — convergence clamp: eraBars' era map saturates (sentence 6 maps
+      // to era 3, so focal(si+1) returned the SAME column and both palms
+      // collapsed onto one bar — a doubled hand). When the neighbour target
+      // coincides with the near target, the far palm offsets one column pitch
+      // toward frame centre so the weigh brackets TWO elements again.
+      const nearT = focal;
+      let next = opts.focal(si + 1) ?? focal;
+      if (next && nearT && Math.abs(next.x - nearT.x) < 60 && Math.abs(next.y - nearT.y) < 60) {
+        next = { x: next.x + (next.x < W / 2 ? 260 : -260), y: next.y };
+      }
       companionArmL(pose, px, groundY, rigScale, { x: next.x, y: next.y + 90 }, 'present', { instance: `d${g.chapterIdx}`, now: t });
     } else {
       // R8 (BGA visual review) — the far-arm guard: with no companion target
@@ -306,6 +366,20 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
       pose.lAU = -13 + Math.sin(t / 3400 + 1.9) * 2.4;
       pose.lAL = 11;
     }
+  }
+
+  // UP-9a — the comparison weigh, applied AFTER the whole companion chain
+  // (every branch writes pose.lAU/lAL and would clobber the delta): on a
+  // spoken comparison word the far palm rises into a two-hand counter-pose
+  // for ~900ms from the word's onset — the body performs the comparison the
+  // narration is making (signature motion vocabulary, learned by repetition).
+  if (versusPulse > 0) {
+    // SIGN LAW: the far arm hangs at lAU ≈ −13; the mirrored draw raises the
+    // arm toward POSITIVE lAU (companionArmL writes −ik.aU for raised palms —
+    // round 3 pushed the angle further negative and the arm pressed down).
+    pose.lAU += 22 * versusPulse;
+    pose.lAL += 14 * versusPulse;
+    pose.brow += 0.25 * versusPulse;
   }
 
   // D4 — finite-difference velocities drive head lag / tie / wrists
@@ -323,10 +397,17 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   // datum read as a rendering error (verified: turnoverBars 305.5s,
   // diDecay 1045-1060s, benchmarkBar 1270s).
   let laserOn = false;
-  if (armFocal && !opts.avoid && !walking && opts.mode !== 'present' && !holding) {
+  if (focal && !opts.avoid && !walking && opts.mode !== 'present' && !holding) {
     const shPre = shoulderScreen(pose, px, groundY, rigScale);
     const reachPre = armReachPx(rigScale, pointerPx);
-    laserOn = Math.hypot(armFocal.x - shPre.x, armFocal.y - shPre.y) > reachPre;
+    // S-14 — pointer modality is decided PER SENTENCE, from the sentence's own
+    // focal. The old check ran on armFocal, which flips to the PREVIOUS datum
+    // for the 260ms look-lead window — so a far→near sentence change drew the
+    // beam for 260ms and then swapped to the baton mid-sentence (a two-frame
+    // instrument flicker at every boundary). The beam still aims at armFocal
+    // while the arm catches up (aim-truth), but the instrument itself switches
+    // exactly once, at the boundary.
+    laserOn = Math.hypot(focal.x - shPre.x, focal.y - shPre.y) > reachPre;
   }
 
   // Phase 2.3 law (report §6.4) — the figure owns the left margin and may
@@ -349,7 +430,18 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   // a damped settle bounce, and a contact shadow gathers under it. Paints
   // AFTER the figure so the fingers wrap the prop (the S-01 contact law).
   if (holding && opts.hold && holdAge > -1e8) {
-    const palm = palmPosition(pose, 1, px, groundY, rigScale);
+    // UP-A — anchor to the SQUASH-TRUE palm: during the catch the body compresses
+    // (impactT runs through the same 900ms window), so the un-squashed FK palm
+    // floats ~110-130px above the drawn hand — the U7 plate rendered in mid-air
+    // over an empty fist. palmScreenSquashed mirrors the draw-time squash chain.
+    const impactAge = holdAge >= 0 && holdAge < 900 ? holdAge : undefined;
+    const palm = palmScreenSquashed(pose, 1, px, groundY, rigScale, {
+      extra: 5,
+      walkPhase: pose.walkPhase,
+      walkSpeed: pose.walkSpeed,
+      velRootY: vel.rootY,
+      impactAge,
+    });
     const enter = clamp01((holdAge + 650) / 650);
     const fall = Math.pow(easeOutCubic(enter), 2.0);
     const settle = holdAge > 0 ? Math.sin(holdAge / 90) * 4 * Math.exp(-holdAge / 260) : 0;

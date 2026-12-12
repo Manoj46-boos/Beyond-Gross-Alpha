@@ -16,7 +16,7 @@ import { SceneCtx } from './scene-context';
 import { PALETTE, rgba, setFont, wrapText, glassCard, roundRect, drawAlphaGlyph, chip, FONT_DISPLAY, FONT_UI, kicker, headline, goldRule, tagGraphic } from './theme';
 import { clamp, clamp01, easeOutCubic, easeInOutSine } from './easing';
 import { goldDust, godRays, bokehField, floatY, impactRing, lightBlade } from './fx';
-import { poseAt, drawStickman, walkIn, applyMood, companionArm, companionArmL, palmPosition, ROD_LEN_LOCAL, type Pose } from './stickman';
+import { poseAt, drawStickman, walkIn, applyMood, companionArm, companionArmL, palmPosition, palmScreenSquashed, ROD_LEN_LOCAL, type Pose } from './stickman';
 import { statCard } from './charts';
 import { drawChapterCard } from './textfx';
 import { paintStage } from './stage';
@@ -67,6 +67,13 @@ export function hostScene(g: SceneCtx): void {
     // enumerated-list index tap.
     if (s.gesture === 'behind') { pose.rAU = -14; pose.rAL = -20; pose.lAU = -10; pose.lAL = 12; }
     if (s.gesture === 'pointcount') { pose.rAU = 55; pose.rAL = 60; pose.lAU = -8; pose.lAL = 10; }
+    // S-18 — the script's 'catch' gesture is no longer dead data: the receiving
+    // stance — near palm cupped at chest height, brow lifted, a 2° lean-in —
+    // reads as "ready to receive the number" on the beats that set it.
+    if (s.gesture === 'catch') {
+      pose.rAU = 46; pose.rAL = 30; pose.hand = 'cup';
+      pose.brow += 0.25; pose.lean += 2;
+    }
     // gaze toward the headline when it first appears
     if (t < 2400) pose.look = Math.min(0.5, (2400 - t) / 2400);
   }
@@ -132,6 +139,21 @@ export function hostScene(g: SceneCtx): void {
       // open palm read as a plank stapled to the chest, not a catch)
       companionArm(pose, px, groundY, rigScale, { x: palmR.x + 55, y: palmR.y - 6 }, 'present', { now: t });
       pose.hand = 'cup';
+      // S-18 — the script's 'catch' gesture is no longer dead data: a TWO-HAND
+      // receive — the far palm joins under the drop zone, brow lifts, torso
+      // leans in — the body reads as ready to catch the falling $5.1M bar
+      // instead of standing beside it (the old single override nudged only
+      // brow/lean and measured pixel-identical on the review pair).
+      if (s.gesture === 'catch') {
+        // far palm cups under the bar's LEFT portion, clearly OUTSIDE the
+        // torso silhouette (the round-2 target sat at the body centreline and
+        // the hand rendered hidden behind the jacket — "one hand hangs").
+        companionArmL(pose, px, groundY, rigScale, { x: palmR.x - 28, y: palmR.y - 2 }, 'present', { now: t });
+        pose.hand = 'cup';
+        pose.brow += 0.5;
+        pose.lean += 4;
+        pose.headNod = Math.max(pose.headNod ?? 0, 1.2);
+      }
     } else if (comp?.kind === 'coin' && (g.sentenceIdx ?? 0) >= 1) {
       // UPG R5b (BGA visual review) — the c0-intro companion SWAPS with the
       // narration: sentence 0 holds the coin, sentences 1+ present the
@@ -445,13 +467,17 @@ export function hostScene(g: SceneCtx): void {
         ctx.beginPath();
         ctx.ellipse(0, 56, 62, 6.5, 0, 0, Math.PI * 2);
         ctx.fill();
-        glassCard(ctx, -105, -52, 210, 104, { r: 12, goldEdge: true });
+        // S-13 — plate 210×104 → 236×118 and label 21px → 26px: held props are
+        // read as documents on pause, and the film's own phone floor for
+        // narration-critical text is 26px — the old 21px labels sat below it
+        // on the frame-rules beat (the "both sides" contract).
+        glassCard(ctx, -118, -59, 236, 118, { r: 12, goldEdge: true });
         setFont(ctx, 28, 800, FONT_UI);
         try { (ctx as any).letterSpacing = '2px'; } catch { /* noop */ }
         ctx.fillStyle = PALETTE.ink;
         ctx.textAlign = 'center';
-        wrapText(ctx, label, 170, 21, 800, FONT_UI).forEach((ln, i) => {
-          ctx.fillText(ln, 0, -6 + i * 28);
+        wrapText(ctx, label, 196, 26, 800, FONT_UI).forEach((ln, i) => {
+          ctx.fillText(ln, 0, -8 + i * 34);
         });
         try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
         ctx.textAlign = 'left';
@@ -464,21 +490,37 @@ export function hostScene(g: SceneCtx): void {
   }
   }; // end drawCompanions
 
-  // S-01..S-04 — the props anchor to the hands' REAL rendered positions
-  // (forward kinematics), so "resting on the palm" is exact
-  const palmRS = palmPosition(pose, 1, px, groundY, rigScale);
-  const palmLS = palmPosition(pose, -1, px, groundY, rigScale);
-
   // M-03 — the body ANSWERS the $5.1M catch: the bar lands at sentenceT 650,
   // so the impact envelope starts there (same time base as t = group time)
-  const barLandT = comp?.kind === 'gapbar' && !walking ? t - (g.sentenceT ?? 0) + 650 : undefined;
   // UPG R4c / FLAW A8 (BGA visual review) — the coin EARNs its entrance: the
   // entrance clock starts when the walk ENDS (the old t−1300 clock spawned the
   // coin mid-stride — verified at 54.0–54.2s on the filmstrip). The coin then
   // drops its last 12px onto the palm and the body takes a contact squash
   // through the impactT path — a settling beat, not a spawn.
+  // (UP-A: hoisted ABOVE the palm anchors so the squash-true palm can see it.)
   const walkEnd = entrance === 'walk' ? (s.walkMs ?? 3400) : 0;
+  const barLandT = comp?.kind === 'gapbar' && !walking ? t - (g.sentenceT ?? 0) + 650 : undefined;
   const coinLandT = comp?.kind === 'coin' && !walking ? walkEnd + 540 : undefined;
+
+  // S-01..S-04 — the props anchor to the hands' REAL rendered positions
+  // (forward kinematics), so "resting on the palm" is exact
+  // UP-A — the anchor passes through the SAME draw-time squashes (impact
+  // compress at the coin/bar landing): the un-squashed FK palm floated the
+  // prop above the drawn hand during exactly the catch window it must touch.
+  const hostImpactAge = (() => {
+    const it = barLandT ?? coinLandT;
+    if (it == null) return undefined;
+    const age = t - it;
+    return age >= 0 && age < 900 ? age : undefined;
+  })();
+  const palmOpts = {
+    walkPhase: pose.walkPhase,
+    walkSpeed: pose.walkSpeed,
+    velRootY: vel.rootY,
+    impactAge: hostImpactAge,
+  } as const;
+  const palmRS = palmScreenSquashed(pose, 1, px, groundY, rigScale, { extra: 5, ...palmOpts });
+  const palmLS = palmScreenSquashed(pose, -1, px, groundY, rigScale, { extra: 5, ...palmOpts });
 
   // ── The Principal — grounded (D2): no decorative bob, tight contact
   // shadow, true-mirror reflection

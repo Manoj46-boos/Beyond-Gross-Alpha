@@ -246,6 +246,23 @@ export interface BarRowOpts {
   tag?: string;
   landT?: number;        // impact time for micro-shake + ring
   valueSize?: number;
+  /** UP-7 — scene-wide label column width: pass the SAME value for every
+   *  barRow in a scene so all tracks share one baseline (the one thing
+   *  horizontal bars exist to guarantee). Computed with labelColWidth(). */
+  labelColW?: number;
+  /** UP-8 — real floor y for the landing puff's ground pool (omitted = the
+   *  pool is skipped; the motes still fire at the contact point). */
+  groundY?: number;
+}
+/** UP-7 — measure a scene's label column once: the widest label + 26px air.
+ *  Every barRow in the scene receives this same value, so tracks start at
+ *  one x regardless of per-row label length ('Vanguard simulations' vs
+ *  'Goldman Sachs AM' no longer shift their baselines). */
+export function labelColWidth(ctx: CanvasRenderingContext2D, labels: string[], size = 30): number {
+  setFont(ctx, size, 700, FONT_UI);
+  let wMax = 0;
+  for (const l of labels) wMax = Math.max(wMax, ctx.measureText(l).width);
+  return wMax + 26;
 }
 export function barRow(ctx: CanvasRenderingContext2D, o: BarRowOpts): number {
   const { x, y, w, h, label, value, maxV, p } = o;
@@ -257,7 +274,8 @@ export function barRow(ctx: CanvasRenderingContext2D, o: BarRowOpts): number {
   setFont(ctx, 30, 700, FONT_UI);
   ctx.fillStyle = PALETTE.inkSoft;
   ctx.fillText(label, x, y + h * 0.5 + 10);
-  const labelW = Math.max(ctx.measureText(label).width + 26, o.tag ? 0 : 0);
+  // UP-7 — shared scene-wide column when provided (misaligned baselines fix)
+  const labelW = o.labelColW ?? Math.max(ctx.measureText(label).width + 26, 0);
   // track
   const bx = x + labelW, bw = w - labelW;
   roundRect(ctx, bx, y + h * 0.18, bw, h * 0.64, 8);
@@ -357,8 +375,9 @@ export function barRow(ctx: CanvasRenderingContext2D, o: BarRowOpts): number {
   }
   if (o.landT != null && o.t != null) {
     impactRing(ctx, bx + fw, y + h * 0.5, o.t, o.landT, h * 0.9, 0.7, col);
-    // AUDIT §2.4 — the bar catch punctuates: 6-mote gold puff + shadow tighten
-    impactPuff(ctx, bx + fw, y + h * 0.5, o.t, o.landT, { scale: 1.1 });
+    // AUDIT §2.4 — the bar catch punctuates: 6-mote gold puff; UP-8 — the
+    // ground pool only when the scene passes a real floor y (no mid-air smear)
+    impactPuff(ctx, bx + fw, y + h * 0.5, o.t, o.landT, { scale: 1.1, groundY: o.groundY });
   }
   return bx + fw;
 }
@@ -370,6 +389,8 @@ export interface ColOpts {
   tone?: 'gold' | 'up' | 'down' | 'platinum' | 'steel';
   valueText?: string; label?: string; width?: number;
   landT?: number;
+  /** UP-8 — real floor y for the landing puff's ground pool */
+  groundY?: number;
 }
 export function column(ctx: CanvasRenderingContext2D, o: ColOpts): void {
   const grow = easeOutBack(clamp01(o.p / 0.55));
@@ -406,8 +427,9 @@ export function column(ctx: CanvasRenderingContext2D, o: ColOpts): void {
     }
     if (o.landT != null && o.t != null) {
       impactRing(ctx, o.cx, y, o.t, o.landT, 120, 0.8, col);
-      // AUDIT §2.4 — the column lands with a gold puff + shadow tighten
-      impactPuff(ctx, o.cx, y, o.t, o.landT, { scale: 1.1 });
+      // AUDIT §2.4 — the column lands with a gold puff; UP-8 — pool on the
+      // stage floor only (never a mid-air smear at the cap)
+      impactPuff(ctx, o.cx, y, o.t, o.landT, { scale: 1.1, groundY: o.groundY });
     }
   }
   if (o.label) {

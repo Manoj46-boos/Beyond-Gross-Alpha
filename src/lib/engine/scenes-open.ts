@@ -9,7 +9,7 @@ import { PALETTE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, F
 import { clamp01, easeOutCubic, easeInOutCubic, springTo, hash01, fmtMoney } from './easing';
 import { goldDust, impactRing, softBloom, microShake, spinToken, floatY, focusPing, lightBlade, godRays } from './fx';
 import { drawStatement, statementAnchor } from './textfx';
-import { panelTitle, barRow } from './charts';
+import { panelTitle, barRow, labelColWidth } from './charts';
 import { paintStage } from './stage';
 import { dataSceneFigure, nearLanding } from './scenes-figure';
 
@@ -50,7 +50,12 @@ function splitStatement(
     // (t−200−i·320 / 800, count at t−500) spent the film's first 0.9s on
     // emptiness inside the 3-second hook window. (Benchmark: hooks are
     // decided in the first 3s — drop-off is steepest there.)
-    const ent = easeOutCubic(clamp01((t - 40 - i * 160) / 700));
+    // UP-6 — the pre-roll contract was aspirational: at t=0 the raw clock
+    // computes ent=0 for BOTH cards ((0−40)/700 < 0), so the rendered frame 0
+    // was an empty navy void with only the footnote line — the worst possible
+    // poster frame. A hard 30%/24% floor across the first 120ms puts the two
+    // statements ON the first frame, and the clock takes over from 120ms.
+    const ent = Math.max(t < 120 ? 0.30 - i * 0.06 : 0, easeOutCubic(clamp01((t - 40 - i * 160) / 700)));
     if (ent <= 0) continue;
     const x = x0 + i * (cardW + gap);
     const good = i === 0;
@@ -69,7 +74,9 @@ function splitStatement(
     ctx.fillStyle = PALETTE.inkSoft;
     ctx.fillText('$2,000,000 · 8% gross · 25 years', x + cardW / 2, y0 + 92);
     // the number
-    const countP = clamp01((t - 120 - i * 160) / 1100);
+    // the number — UP-6: the count rides the same 30% pre-roll (a $0.0M
+    // start on frame 0 read as a broken render); it opens ~15% in.
+    const countP = Math.max(t < 120 ? 0.15 : 0, clamp01((t - 120 - i * 160) / 1100));
     const value = good ? 13700000 : 8600000;
     const shown = fmtMoney(value * countP, 1);
     setFont(ctx, 96, 800, FONT_DISPLAY);
@@ -389,8 +396,10 @@ export function gapBarsScene(g: SceneCtx): void {
   // AUDIT K-03 — barRow returns the filled tip (bx+fw). The old ping sat at a
   // fixed track fraction (x + w·0.62), which on the 17% row floats ~290px past
   // the fill in empty track — a gold ring on nothing, read as a render glitch.
-  const tipA = barRow(ctx, { x, y, w, h: rh, label: 'Asked for tax guidance', value: 92, maxV: 100, p: clamp01((t - 100) / 900), t, landT: 1250, tone: 'gold', valueText: '92%' });
-  const tipB = barRow(ctx, { x, y: y + rh + 70, w, h: rh, label: 'After-tax drives decisions', value: 17, maxV: 100, p: clamp01((t - 650) / 900), t, landT: 2250, tone: 'down', valueText: '17%' });
+  // UP-7 — one label column for the scene: both tracks share a baseline
+  const gapLabelW = labelColWidth(ctx, ['Asked for tax guidance', 'After-tax drives decisions']);
+  const tipA = barRow(ctx, { x, y, w, h: rh, label: 'Asked for tax guidance', value: 92, maxV: 100, p: clamp01((t - 100) / 900), t, landT: 1250, tone: 'gold', valueText: '92%', labelColW: gapLabelW, groundY: g.H * 0.86 });
+  const tipB = barRow(ctx, { x, y: y + rh + 70, w, h: rh, label: 'After-tax drives decisions', value: 17, maxV: 100, p: clamp01((t - 650) / 900), t, landT: 2250, tone: 'down', valueText: '17%', labelColW: gapLabelW, groundY: g.H * 0.86 });
   // U4.1 — the survey chip arrives with sentence 2, not with the layout
   if (idx >= 1) {
     const chipA = g.sentenceIdx != null ? clamp01((g.sentenceT ?? 0) / 500) : clamp01((t - 1500) / 500);

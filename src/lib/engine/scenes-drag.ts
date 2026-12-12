@@ -8,7 +8,7 @@ import { SceneCtx } from './scene-context';
 import { PALETTE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, FONT_DISPLAY, FONT_UI, kicker, chip, hexLerp, dimRect, takeaway, tagGraphic, goldRule } from './theme';
 import { clamp01, easeOutCubic, springTo, hash01, fmtComma, fmtMoney, entClock, chartDrawP } from './easing';
 import { goldDust, impactRing, softBloom, glowLine, spinToken, floatY, focusPing, impactPuff, sentenceEdgeSweep } from './fx';
-import { panelTitle, lineChart, column, statCard, barRow } from './charts';
+import { panelTitle, lineChart, column, statCard, barRow, labelColWidth } from './charts';
 import { RECEDE } from './theme';
 import { paintStage } from './stage';
 import { dataSceneFigure, nearLanding } from './scenes-figure';
@@ -461,13 +461,15 @@ export function turnoverBarsScene(g: SceneCtx): void {
   // sentence 2 the 100% bar — the listening bar lifts, the other recedes.
   const ti = g.sentenceIdx != null && g.sentenceIdx >= 0 ? g.sentenceIdx : -1;
   const hotBar = ti === 1 ? 0 : ti === 2 ? 1 : -1;
+  // UP-7 — one label column for the scene: both tracks share a baseline
+  const labelColW = labelColWidth(ctx, ['5% turnover', '100% turnover']);
   // U-01 — the listening bar recedes via its own alpha (the veil covered the
   // row label + value text)
   {
     const recedeBar1 = hotBar === 1;
     ctx.save();
     ctx.globalAlpha = recedeBar1 ? RECEDE.cardGlass : 1;
-    barRow(ctx, { x, y: 345, w, h: 120, label: '5% turnover', value: 0.71, maxV: 2.0, p: clamp01((t - 100) / 900), t, landT: 1250, tone: 'up', valueText: '−0.71 pts/yr', sub: 'barely trading' });
+    barRow(ctx, { x, y: 345, w, h: 120, label: '5% turnover', value: 0.71, maxV: 2.0, p: clamp01((t - 100) / 900), t, landT: 1250, tone: 'up', valueText: '−0.71 pts/yr', sub: 'barely trading', labelColW, groundY: g.H * 0.86 });
     ctx.restore();
   }
   if (hotBar === 0) focusPing(ctx, x + w * 0.26, 405, g.sentenceT, 104);
@@ -475,7 +477,7 @@ export function turnoverBarsScene(g: SceneCtx): void {
     const recedeBar2 = hotBar === 0;
     ctx.save();
     ctx.globalAlpha = recedeBar2 ? RECEDE.cardGlass : 1;
-    barRow(ctx, { x, y: 535, w, h: 120, label: '100% turnover', value: 1.94, maxV: 2.0, p: clamp01((t - 650) / 900), t, landT: 2250, tone: 'down', valueText: '−1.94 pts/yr', sub: 'normal for many active funds' });
+    barRow(ctx, { x, y: 535, w, h: 120, label: '100% turnover', value: 1.94, maxV: 2.0, p: clamp01((t - 650) / 900), t, landT: 2250, tone: 'down', valueText: '−1.94 pts/yr', sub: 'normal for many active funds', labelColW, groundY: g.H * 0.86 });
     ctx.restore();
   }
   if (hotBar === 1) focusPing(ctx, x + w * 0.52, 595, g.sentenceT, 104);
@@ -930,11 +932,14 @@ export function benchmarkBarScene(g: SceneCtx): void {
   // beat) renders as a quiet ghost row above the floor, same proven barRow
   // component at recede alpha, so "beat this benchmark" has a visible
   // opponent instead of a slab in a void.
+  // UP-7 — one label column for the scene: both tracks share a baseline
+  const benchLabelW = labelColWidth(ctx, ['Active-fund drag (for scale)', 'Plain index ETF, held for decades']);
   ctx.save();
   ctx.globalAlpha = (hotZone === 1 ? RECEDE.cardGlass : 0.72) * clamp01((t - 800) / 600);
   barRow(ctx, {
     x, y: 248, w, h: 76, label: 'Active-fund drag (for scale)', value: 1.94, maxV: 2.0,
     p: clamp01((t - 900) / 900), t, tone: 'platinum', valueText: '≈ 1.94 pts/yr', valueSize: 30,
+    labelColW: benchLabelW,
   });
   ctx.restore();
   ctx.save();
@@ -943,6 +948,7 @@ export function benchmarkBarScene(g: SceneCtx): void {
     x, y: 360, w, h: 150, label: 'Plain index ETF, held for decades', value: 0.3, maxV: 0.5,
     p: clamp01((t - 300) / 900), t, landT: 1250, tone: 'gold', valueText: '≈ 0.3%/yr', valueSize: 44,
     sub: 'roughly the tax on its dividends',
+    labelColW: benchLabelW, groundY: g.H * 0.86,
   });
   ctx.restore();
   // U3.3 — focus ping ON the value the narration is talking about.

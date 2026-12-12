@@ -94,7 +94,7 @@ const SKIN = { lit: '#EFE3CF', dark: '#C6B296', deep: '#A08B70' };
 // FIX C1 (frame audit) — charcoal-silver: the old #A7B0C0/#5F6B80 sat in the
 // same value family as the navy suit, so the whole head read as one blue mass
 // wearing a fitted cap. Charcoal-silver gives hair its own value identity.
-const HAIR = { lit: '#9AA6B8', dark: '#39445A' }; // U5/C-1 — one value step apart from the navy suit
+const HAIR = { lit: '#A9B6CA', dark: '#39445A' }; // UP-10 — lit raised one step (#9AA6B8→#A9B6CA): the crown sheen survives the 'lo' detail gate and the 320px CHARACTER-LAW test reads "groomed silver", not a swim-cap
 const SHOE = { lit: '#1C2438', dark: '#0B101E' };
 
 // ── pose contract ────────────────────────────────────────────────────────────
@@ -310,7 +310,8 @@ function clothCrease(ctx: CanvasRenderingContext2D, x: number, y: number, axisDe
   // UP-2.6 (review report) — alpha 0.30 → 0.18: a crease, not a pin ring.
   // FLAW A2 (BGA visual review) — back up to 0.26: with the smaller, darker
   // joint cap the crease must carry the bend read again.
-  ctx.strokeStyle = 'rgba(5,8,16,0.26)';
+  // UP-2 — 0.26 → 0.20: with the 0.46r dark cap the pair now reads as cloth.
+  ctx.strokeStyle = 'rgba(5,8,16,0.20)';
   ctx.lineWidth = 1.5;
   ctx.lineCap = 'round';
   ctx.stroke();
@@ -330,10 +331,13 @@ function jointCap(ctx: CanvasRenderingContext2D, x: number, y: number, r: number
   // toward the LOWER bone tone: the residual knee/elbow disc bulges in the
   // t=35s/345s crops shrink under the cloth crease, so the joint reads as a
   // sleeve bend, not a disc. (Benchmark: no articulated-dummy tells.)
-  g.addColorStop(0, far ? hexLerp(SUIT.mid, SUIT.dark, 0.30) : SUIT.mid);
-  g.addColorStop(1, far ? SUIT.dark : hexLerp(SUIT.mid, SUIT.dark, 0.45));
+  // UP-2 — cap drops to 0.46r and starts from the DARK blend: on the full-res
+  // crops the 0.62r mid-tone disc still read as a hinge pin at both elbows
+  // and both knees; at 0.46r under the crease it is a shadow, not a part.
+  g.addColorStop(0, far ? hexLerp(SUIT.mid, SUIT.dark, 0.55) : hexLerp(SUIT.mid, SUIT.dark, 0.42));
+  g.addColorStop(1, far ? SUIT.dark : hexLerp(SUIT.mid, SUIT.dark, 0.62));
   ctx.beginPath();
-  ctx.arc(x, y, r * 0.62, 0, Math.PI * 2);
+  ctx.arc(x, y, r * 0.46, 0, Math.PI * 2);
   ctx.fillStyle = g;
   ctx.fill();
 }
@@ -814,8 +818,11 @@ function drawFace(
     ctx.clip();
     // FLAW A1 (BGA visual review) — strands drop 0.40 → 0.28: with the smaller
     // silhouette the silver reads as sheen on groomed hair, not as a pale cap.
-    ctx.strokeStyle = rgba('#DDE4EF', 0.28);
-    ctx.lineWidth = sw(1.3);
+    // UP-10 — alpha 0.28 → 0.34 and width 1.3 → 1.6: the crown band survives
+    // the 'lo' detail gate at data-scene scale (S-16), where the previous
+    // strands blurred into the mass and the hair read as moulded on.
+    ctx.strokeStyle = rgba('#DDE4EF', 0.34);
+    ctx.lineWidth = sw(1.6);
     ctx.lineCap = 'round';
     const strands: Array<[number, number, number, number, number, number]> = [
       [0.16, -0.98, -0.30, -1.04, -0.66, -0.72],
@@ -1044,8 +1051,12 @@ function drawFace(
     ctx.stroke();
   }
   // the restrained gold accent on the top rims
-  ctx.strokeStyle = 'rgba(233,196,106,0.55)';
-  ctx.lineWidth = sw(1.0 * k);
+  // UP-10 — alpha 0.55 → 0.75 and width 1.0k → 1.2k: the signature accessory
+  // must survive the 'lo' detail gate and the 320px thumbnail test (the
+  // CHARACTER LAW's own acceptance) — at data-scene scale the old rim sat
+  // at the visibility edge and the face lost its identity read.
+  ctx.strokeStyle = 'rgba(233,196,106,0.75)';
+  ctx.lineWidth = sw(1.2 * k);
   for (const s of [-1, 1]) {
     const ex = s * eyeX + gaze * 0.6;
     ctx.beginPath();
@@ -1307,9 +1318,10 @@ export function drawStickman(
     const knee = pt(hipX, hipY, thighAng, U_LEG);
     const knee2 = pt(knee.x, knee.y, thighAng + kneeBend, L_LEG);
     const foot = pt(knee2.x, knee2.y, thighAng + kneeBend + 90 + ankleAng, 7.5);
-    // UP-2.7 (review report) — thigh 15.6→17.4 (far 13.3→14.8): legs read as
-    // trousered limbs with mass, not tubes; shin widens at the break.
-    const W = near ? 17.4 : 14.8;
+    // S-01 — trouser column up (near 17.4→18.6, far 14.8→15.8): on the full-res
+    // crops the legs read as tight tubes with knee bands (leggings); a wider
+    // trouser column under the jacket hem restores the tailored read.
+    const W = near ? 18.6 : 15.8;
     // FIX M1 — the far leg keeps a 3-4px LIGHTER value than the near leg
     // (shade 0.24 vs the shared 0.34 darkening): at the pass position the two
     // legs read as two limbs, not one merged mass.
@@ -1321,7 +1333,7 @@ export function drawStickman(
     // trouser hem MEETS the shoe instead of ending above it (the 'socks' read)
     // FIX C4/M1 leg widths + UP-2.7 — shin widens at the break (w1 → W*0.74)
     // so the trouser hem MEETS the shoe instead of ending above it.
-    bone(ctx, kSx, kSy, knee2.x, knee2.y, 2, { w0: W * 0.86, w1: W * 0.74, lit: SUIT.lit, dark: SUIT.dark, rim: near ? rim * 0.5 : 0, far: !near, ink: inkW, shade: 0.24 });
+    bone(ctx, kSx, kSy, knee2.x, knee2.y, 2, { w0: W * 0.90, w1: W * 0.76, lit: SUIT.lit, dark: SUIT.dark, rim: near ? rim * 0.5 : 0, far: !near, ink: inkW, shade: 0.24 });
     // UP-2.7 — trouser centre crease on the near leg: a 1px dark line knee→ankle
     // turns the shin tube into tailored cloth.
     if (near) {
@@ -1703,8 +1715,11 @@ export function drawStickman(
     ctx.closePath();
     ctx.fillStyle = 'rgba(16,23,42,0.9)';      // darker than the jacket → reads as fold
     ctx.fill();
-    ctx.strokeStyle = 'rgba(244,229,191,0.28)';
-    ctx.lineWidth = 1.0;
+    // UP-10 — lapel edge-light 1.0px/0.28 → 2.0px/0.38: at full res the old
+    // hairline read as two dark straps (S-01); a 2px pale edge along the fold
+    // turns the pair into a jacket opening (tailored-cloth read).
+    ctx.strokeStyle = 'rgba(244,229,191,0.38)';
+    ctx.lineWidth = 2.0;
     ctx.stroke();
   };
   lapel(-1);
@@ -1727,7 +1742,11 @@ export function drawStickman(
     bone(ctx, shX2, shY2, elbow.x, elbow.y, 2.2, { w0: W, w1: W * 0.8, lit: SUIT.lit, dark: SUIT.dark, rim: near ? rim * 0.75 : 0, far: !near, ink: inkW });
     // C-03 — deltoid sleeve cap over the arm root: overlaps the torso edge and
     // the bone root, so the shoulder reads as one tailored silhouette
-    sleeveCap(ctx, shX2 + Math.sin(aU * D2R) * 5, shY2 + Math.cos(aU * D2R) * 5, aU, W * 1.18, !near, inkW);
+    // UP-2 — the cap shrinks (1.18→0.96 of the arm width) and loses its ink
+    // outline: at 1080p the old cap rendered as a dark BALL on each shoulder
+    // (the articulated-mannequin tell, verified on full-res crops) — the torso
+    // gradient now carries the shoulder and the cap is only a root blend.
+    sleeveCap(ctx, shX2 + Math.sin(aU * D2R) * 5, shY2 + Math.cos(aU * D2R) * 5, aU, W * 0.96, !near, 0);
     // C-08 — sleeved elbow: the forearm starts 2.5px inside the joint and a
     // soft cloth crease replaces the polished sphere
     const eSx = elbow.x - Math.sin(aU * D2R) * 2.5, eSy = elbow.y - Math.cos(aU * D2R) * 2.5;
@@ -1766,7 +1785,11 @@ export function drawStickman(
     // two-value finger pass in drawHand keeps fingers as fingers.
     // UP-2.9 (review report) — below ~11px of hand on screen the 4-finger fan
     // collapses into a claw; drawHand switches to a two-segment mitten + thumb.
-    drawHand(ctx, wrist.x, wrist.y, handAng, near ? 12.5 : 10.5, near, p.hand ?? 'open', W, inkW, (near ? 12.5 : 10.5) * scale < 24);
+    // S-01 — small-hand threshold 24px → 20px of on-screen size: at data-scene
+    // rigs (2.1) the far hand measured 22px and collapsed into the two-capsule
+    // mitten branch; the full finger-fan draw at 22px is legible and kills the
+    // cream-fin read. Below 20px the mitten branch still protects legibility.
+    drawHand(ctx, wrist.x, wrist.y, handAng, near ? 12.5 : 10.5, near, p.hand ?? 'open', W, inkW, (near ? 12.5 : 10.5) * scale < 20);
     // FIX C11 — the presentation pointer is a REAL PROP: a presenter's baton
     // with an ink shaft 7-9px wide on screen at any rig scale, a gold pommel,
     // ferrule and tip with a rim-light catch, a 3° carriage droop, and a soft
@@ -2107,6 +2130,23 @@ export function walkIn(
   const speed = walking ? clamp01(dist / 320 + 0.55) : 0;
   const phase = ((ease * dist) / stride) % 1;
   const pose = walking ? walkPose(phase, speed) : poseAt(`arrive-${seed}`, t, t, [], []);
+  // S-15 — settle-and-plant: over the last ~4.5% of the walk the stride pose
+  // blends into the standing base pose, so the frame where the `walking` flag
+  // flips no longer swaps a mid-stride leg for the stance leg in one frame
+  // (the 30ms leg snap on every walk-out). Pure function of p — scrub-exact.
+  if (walking && p > 0.94) {
+    const b = clamp01((p - 0.94) / 0.045);
+    const base = basePose();
+    const mixv = (a: number, c: number): number => a + (c - a) * b;
+    pose.rKnee = mixv(pose.rKnee, base.rKnee);
+    pose.lKnee = mixv(pose.lKnee, base.lKnee);
+    pose.rAU = mixv(pose.rAU, base.rAU);
+    pose.rAL = mixv(pose.rAL, base.rAL);
+    pose.lAU = mixv(pose.lAU, base.lAU);
+    pose.lAL = mixv(pose.lAL, base.lAL);
+    pose.rootY = mixv(pose.rootY, 0);
+    pose.lean = mixv(pose.lean, base.lean);
+  }
   const x = fromX + (toX - fromX) * ease;
   return { x, pose, walking, phase };
 }
@@ -2293,6 +2333,50 @@ export function palmPosition(
   // the palm centre rides ~5 local units past the wrist along the hand axis
   const palm = pt(wrist.x, wrist.y, aU + aL, 5 + extra);
   return { x: cx + palm.x * scale, y: groundY + palm.y * scale };
+}
+
+/** ── UP-A (contact truth) — the palm anchor THROUGH the draw-time squashes ──
+ *  palmPosition() returns the FK palm in the UNsquashed rig, but drawStickman
+ *  scales the whole figure about the feet: walk contact/push-off, the analytic
+ *  vertical-velocity stretch, and the prop-impact compress (up to −16% at the
+ *  exact moment a prop lands). Any prop anchored to palmPosition() therefore
+ *  floats up to ~110-130px above the DRAWN hand during the impact window —
+ *  measured on the rendered U7 catch (signatureCurve t≈422s): the $5.1M plate
+ *  hung in the air over an empty cupped fist. This mirror of the squash chain
+ *  (drawStickman lines: walk contact/push → vel vy → impact envelope, clamp
+ *  0.82..1.10, sx = 1 − (sy−1)·0.6) maps the FK palm to where the hand is
+ *  actually DRAWN. Every palm-anchored prop must use this, never palmPosition. */
+export function palmScreenSquashed(
+  pose: Pose, side: 1 | -1, cx: number, groundY: number, scale: number,
+  opts: { extra?: number; walkPhase?: number; walkSpeed?: number; velRootY?: number; impactAge?: number; t?: number } = {}
+): { x: number; y: number } {
+  const palm = palmPosition(pose, side, cx, groundY, scale, opts.extra ?? 0);
+  // (1) stride squash — walk contact compress / push-off stretch (M-01)
+  let sy = 1;
+  const walkPhase = opts.walkPhase ?? pose.walkPhase;
+  const walkSpeed = opts.walkSpeed ?? pose.walkSpeed;
+  if (walkPhase >= 0) {
+    const sqSpd = Math.max(0.62, walkSpeed);
+    const contact = Math.max(0, -Math.cos(walkPhase * Math.PI * 4));
+    const push = Math.max(0, Math.cos(walkPhase * Math.PI * 4));
+    sy += -contact * 0.05 * sqSpd + push * 0.03 * sqSpd;
+  }
+  // (2) analytic vertical velocity (D4 finite-difference vel, px per 90ms)
+  const vyPS = (opts.velRootY ?? 0) * (1000 / 90);
+  sy += clamp(-0.0009 * vyPS, -0.05, 0.05);
+  // (3) impact envelope — the exact M-03/C-09 curve drawStickman applies
+  if (opts.impactAge != null && opts.impactAge >= 0 && opts.impactAge < 900) {
+    const age = opts.impactAge;
+    let a: number;
+    if (age < 100) a = 0.16 * (age / 100);
+    else if (age < 140) a = 0.16 + 0.015 * ((age - 100) / 40);
+    else a = 0.175 * Math.exp(-(age - 140) / 210) * Math.cos((age - 140) / 160);
+    sy -= Math.max(0, a);
+  }
+  sy = clamp(sy, 0.82, 1.10);
+  const sx = 1 - (sy - 1) * 0.6;
+  // the squash pivots at the FEET (origin), so y compresses toward groundY
+  return { x: cx + (palm.x - cx) * sx, y: groundY + (palm.y - groundY) * sy };
 }
 
 // ── UP-1.1 (review report) — ONE rod axis for solve, draw and sight line ────

@@ -8,7 +8,7 @@ import { SceneCtx } from './scene-context';
 import { PALETTE, RECEDE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, FONT_DISPLAY, FONT_UI, kicker, chip, hexLerp, fitText, dimRect, tagGraphic, takeaway, gradientFill } from './theme';
 import { clamp01, easeOutCubic, easeInOutCubic, springTo, hash01, fmtComma, entClock, chartDrawP } from './easing';
 import { goldDust, impactRing, softBloom, glowLine, spinToken, floatY, microShake, focusPing, impactPuff, sentenceEdgeSweep } from './fx';
-import { panelTitle, waterfall, donut, column, dotGrid, barRow, statCard, lineChart } from './charts';
+import { panelTitle, waterfall, donut, column, dotGrid, barRow, statCard, lineChart, labelColWidth } from './charts';
 import { paintStage } from './stage';
 import { dataSceneFigure, nearLanding } from './scenes-figure';
 
@@ -313,6 +313,8 @@ export function bpsCompareScene(g: SceneCtx): void {
   const hotEl = bi < 1 ? -1 : bi === 1 ? 0 : bi === 2 ? 1 : 2;
   // A5/U-10 — the bar zone clears the figure silhouette
   const x = W * 0.30, w = W * 0.52;
+  // UP-7 — one label column for the scene: both tracks share a baseline
+  const labelColW = labelColWidth(ctx, ['Vanguard simulations', 'Goldman Sachs AM']);
   // FIX F10 — the whole stack lifts so the last content line ends ~140px
   // above CAPTION_SAFE_TOP: the last 90px above the guard hold nothing but
   // air, and the two bottom lines can no longer merge into the caption pill
@@ -322,7 +324,7 @@ export function bpsCompareScene(g: SceneCtx): void {
     const r1 = hotEl === 1 || hotEl === 2;
     ctx.save();
     ctx.globalAlpha = r1 ? RECEDE.cardGlass : 1;
-    barRow(ctx, { x, y: 370, w, h: 120, label: 'Vanguard simulations', value: 30, maxV: 60, p: clamp01((t - 100) / 900), t, landT: 1250, tone: 'up', valueText: 'up to 30 bps/yr' });
+    barRow(ctx, { x, y: 370, w, h: 120, label: 'Vanguard simulations', value: 30, maxV: 60, p: clamp01((t - 100) / 900), t, landT: 1250, tone: 'up', valueText: 'up to 30 bps/yr', labelColW, groundY: g.H * 0.86 });
     ctx.restore();
   }
   if (hotEl === 0) focusPing(ctx, x + w * 0.52, 430, g.sentenceT, 104);
@@ -330,7 +332,7 @@ export function bpsCompareScene(g: SceneCtx): void {
     const r2 = hotEl === 0 || hotEl === 2;
     ctx.save();
     ctx.globalAlpha = r2 ? RECEDE.cardGlass : 1;
-    barRow(ctx, { x, y: 550, w, h: 120, label: 'Goldman Sachs AM', value: 45, maxV: 60, p: clamp01((t - 650) / 900), t, landT: 2250, tone: 'gold', valueText: '45+ bps/yr', sub: 'high brackets + strategic allocation' });
+    barRow(ctx, { x, y: 550, w, h: 120, label: 'Goldman Sachs AM', value: 45, maxV: 60, p: clamp01((t - 650) / 900), t, landT: 2250, tone: 'gold', valueText: '45+ bps/yr', sub: 'high brackets + strategic allocation', labelColW, groundY: g.H * 0.86 });
     ctx.restore();
   }
   if (hotEl === 1) focusPing(ctx, x + w * 0.78, 610, g.sentenceT, 104);
@@ -857,6 +859,7 @@ export function eraBarsScene(g: SceneCtx): void {
       cx, baseY, maxH, maxV: 2.2, value: c.value,
       p: ent, t, tone: c.tone as any, valueText: `${c.value.toFixed(2)}%`,
       label: c.label.split('\n')[0], width: colW, landT: 300 + i * 380 + 700,
+      groundY: H * 0.86, // UP-8 — the landing pool paints on the stage floor
     });
     setFont(ctx, 28, 500, FONT_UI);
     // AUDIT T-07 — dimmed era sub-labels are narration-critical; inkMuted

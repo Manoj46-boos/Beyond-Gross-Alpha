@@ -58,6 +58,28 @@ def main():
     sh(['node', 'tools/render-frames.mjs', '--out', 'qa-gate', '--check-text',
         '--step', '5'])
 
+    # UP-4 — the pacing gate is a CONTRACT, not advice: the QA sweep above
+    # already builds the timeline; pacingGateV2's red list (any visual state
+    # holding longer than 8s without a per-sentence restage) aborts the render
+    # here — before the multi-hour frame pass — instead of shipping as
+    # warnings. The report's S-04 fix: the gate's own red list must be empty
+    # on the timeline that actually renders.
+    gate = subprocess.check_output([
+        'node', '-e',
+        "const {buildTimeline,pacingGateV2}=require('./.qa-build/timeline.js');"
+        f"const m={JSON.stringify(manifest)};"
+        "let man={lines:{}};"
+        "if(m){man=JSON.parse(require('fs').readFileSync(m,'utf8'));}"
+        "else{const {SCRIPT}=require('./.qa-build/script-data.js');const {splitSentences}=require('./.qa-build/easing.js');"
+        "const est=(t)=>{const ws=t.split(/\\s+/);let x=0;return ws.map((w)=>{const d=Math.min(680,170+w.replace(/[^A-Za-z0-9$%.,-]/g,'').length*55);const it={t:x,d,w};x+=d+15;return it;});};"
+        "SCRIPT.forEach((c,ci)=>c.beats.forEach((b,bi)=>{if(!b.vo.trim())return;splitSentences(b.vo).forEach((s,si)=>{const ws=est(s);man.lines[`${ci}-${bi}-${si}`]={key:'qa',durationMs:ws.length?ws[ws.length-1].t+ws[ws.length-1].d:800,words:ws};});}));}"
+        "console.log(JSON.stringify(pacingGateV2(buildTimeline(man," + str(args.fps) + "))));"
+    ]).decode().strip()
+    red = __import__('json').loads(gate)
+    if red:
+        sys.exit('pacing gate red (UP-4: no hold past 8s without a restage):\n  ' + '\n  '.join(red))
+    print('pacing gate green: no hold past 8s without a per-sentence restage')
+
     # 3) parallel chunks (Kaggle: 4 vCPU → 4 workers; each writes its own dir)
     per = math.ceil(total / args.workers)
     procs = []

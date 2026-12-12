@@ -55,7 +55,7 @@ function driftCamX(i: number): number {
 
 // ── bokeh field ──────────────────────────────────────────────────────────────
 const BOKEH = 9;
-export function bokehField(ctx: CanvasRenderingContext2D, W: number, H: number, t: number, seed = 3, gold = true, intensity = 1): void {
+export function bokehField(ctx: CanvasRenderingContext2D, W: number, H: number, t: number, seed = 3, gold = true, intensity = 1, rings = true): void {
   for (let i = 0; i < BOKEH; i++) {
     const h1 = hash01(i * 9.7 + seed);
     const h2 = hash01(i * 4.3 + seed + 8);
@@ -72,6 +72,11 @@ export function bokehField(ctx: CanvasRenderingContext2D, W: number, H: number, 
     const col = gold && i % 3 === 0 ? PALETTE.gold : PALETTE.steel;
     glowBlob(ctx, x, y, r, col, a);
     // ring edge — the lens feel (H2 — atmosphere, owned)
+    // S-10 — the rings are opt-in: on dense data scenes the soft blobs stay
+    // (depth) but the 1.4px stroked circles go — eight stacked atmosphere
+    // layers made chart frames read busy at phone size; the blobs alone
+    // keep the lens feel without competing with data hairlines.
+    if (!rings) continue;
     tagGraphic('glow', () => {
       ctx.beginPath();
       ctx.arc(x, y, r * 0.62, 0, Math.PI * 2);
@@ -302,19 +307,24 @@ export function impactRing(ctx: CanvasRenderingContext2D, cx: number, cy: number
  *  name it. Pure additive pass; safe to drop after any landing draw. */
 export function impactPuff(
   ctx: CanvasRenderingContext2D, x: number, y: number, t: number, t0: number,
-  opts: { scale?: number } = {},
+  opts: { scale?: number; groundY?: number } = {},
 ): void {
   const age = t - t0;
   if (age < 0 || age > 900) return;
   const k = opts.scale ?? 1;
-  // the ground pool tightens 20% for the first 150ms, then relaxes
-  if (age < 150) {
+  // UP-8 — the dark ground pool renders ONLY when the caller passes a real
+  // floor y (opts.groundY). The old unconditional pool painted the contact
+  // shadow AT the contact point — which for bars and columns is mid-air, a
+  // 92px dark smear beside the fill tip for 150ms after every landing (S-08).
+  // With groundY the pool tightens on the stage floor instead; the motes
+  // below always fire at the contact point either way.
+  if (age < 150 && opts.groundY != null) {
     const tight = 1 - 0.2 * (1 - age / 150);
     ctx.save();
     ctx.globalAlpha = 0.55 * (1 - age / 150);
     ctx.fillStyle = 'rgba(1,2,6,0.6)';
     ctx.beginPath();
-    ctx.ellipse(x, y + 6, 92 * k * tight, 15 * k, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, opts.groundY + 6, 92 * k * tight, 15 * k, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }

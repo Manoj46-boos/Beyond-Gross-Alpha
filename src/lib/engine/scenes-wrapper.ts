@@ -8,7 +8,7 @@ import { SceneCtx } from './scene-context';
 import { PALETTE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, FONT_DISPLAY, FONT_UI, kicker, chip, hexLerp, fitText, dimRect, tagGraphic, goldRule } from './theme';
 import { clamp01, clamp, easeOutCubic, easeInOutCubic, springTo, hash01, entClock, chartDrawP } from './easing';
 import { goldDust, impactRing, softBloom, glowLine, spinToken, floatY, microShake, focusPing, sentenceEdgeSweep } from './fx';
-import { panelTitle, barRow, statCard, lineChart } from './charts';
+import { panelTitle, barRow, statCard, lineChart, labelColWidth } from './charts';
 import { RECEDE } from './theme';
 import { paintStage } from './stage';
 import { dataSceneFigure, nearLanding } from './scenes-figure';
@@ -217,7 +217,11 @@ export function heartbeatScene(g: SceneCtx): void {
   ctx.restore();
   ctx.save();
   ctx.globalAlpha = hi === 0 || hi < 0 ? 1 : RECEDE.graphic;
-  spinToken(ctx, TOKEN_X, H * 0.52, 64, t, PALETTE.goldBright, PALETTE.gold, 'ETF', 1500);
+  // S-11 — spin period 1500ms → 2600ms: the ETF face is now legible for most
+  // of each cycle and the rotation no longer strobes beside an otherwise calm
+  // scene (the token is the act's mascot; a flickering symbol reads as a
+  // glitch, not machinery — benchmark: symbol legibility at every phase).
+  spinToken(ctx, TOKEN_X, H * 0.52, 64, t, PALETTE.goldBright, PALETTE.gold, 'ETF', 2600);
   ctx.restore();
   // the anchor's label — a quiet gold chip that keeps the zone NAMED even
   // while the $48B card holds the spotlight
@@ -303,13 +307,15 @@ export function distribBarsScene(g: SceneCtx): void {
   const x = W * 0.30, w = W * 0.42;
   ctx.save();
   ctx.globalAlpha = hotZone === 1 || hotZone === 2 ? RECEDE.cardGlass : 1;
-  barRow(ctx, { x, y: 345, w, h: 120, label: 'Equity mutual funds', value: 57, maxV: 100, p: clamp01((t - 100) / 900), t, landT: 1250, tone: 'down', valueText: '57%' });
+  // UP-7 — one label column for the scene: both tracks share a baseline
+  const distribLabelW = labelColWidth(ctx, ['Equity mutual funds', 'Equity ETFs']);
+  barRow(ctx, { x, y: 345, w, h: 120, label: 'Equity mutual funds', value: 57, maxV: 100, p: clamp01((t - 100) / 900), t, landT: 1250, tone: 'down', valueText: '57%', labelColW: distribLabelW, groundY: g.H * 0.86 });
   ctx.restore();
   ctx.save();
   ctx.globalAlpha = hotZone === 0 || hotZone === 2 ? RECEDE.cardGlass : 1;
   // FIX F3 — barRow returns the ETF row's FILLED TIP: the punchline's contact
   // devices anchor to it instead of painting over the verdict text.
-  const tipEtf = barRow(ctx, { x, y: 535, w, h: 120, label: 'Equity ETFs', value: 6, maxV: 100, p: clamp01((t - 650) / 900), t, landT: 2250, tone: 'up', valueText: '6%' });
+  const tipEtf = barRow(ctx, { x, y: 535, w, h: 120, label: 'Equity ETFs', value: 6, maxV: 100, p: clamp01((t - 650) / 900), t, landT: 2250, tone: 'up', valueText: '6%', labelColW: distribLabelW, groundY: g.H * 0.86 });
   ctx.restore();
   // U-01 — the dimRect veils over the labeled rows are retired (the rows
   // recede via their own alpha); nothing sits over text.
@@ -383,11 +389,13 @@ export function taxManagedScene(g: SceneCtx): void {
   // the scene's punchline (7.16 − 6.76 = 0.40%/yr) inside the card.
   ctx.save();
   ctx.globalAlpha = hotZone === 1 ? RECEDE.cardGlass : 1;
-  barRow(ctx, { x, y: 345, w, h: 150, label: 'Tax-managed small-cap', value: 7.16, maxV: 8, p: clamp01((t - 100) / 900), t, landT: 1250, tone: 'gold', valueText: '7.16%', sub: '10-yr after-tax return' });
+  // UP-7 — one label column for the scene: both tracks share a baseline
+  const tmLabelW = labelColWidth(ctx, ['Tax-managed small-cap', 'Plain small-cap index']);
+  barRow(ctx, { x, y: 345, w, h: 150, label: 'Tax-managed small-cap', value: 7.16, maxV: 8, p: clamp01((t - 100) / 900), t, landT: 1250, tone: 'gold', valueText: '7.16%', sub: '10-yr after-tax return', labelColW: tmLabelW, groundY: g.H * 0.86 });
   ctx.restore();
   ctx.save();
   ctx.globalAlpha = hotZone === 0 ? RECEDE.cardGlass : 1;
-  barRow(ctx, { x, y: 555, w, h: 150, label: 'Plain small-cap index', value: 6.76, maxV: 8, p: clamp01((t - 650) / 900), t, landT: 2250, tone: 'platinum', valueText: '6.76%', sub: '10-yr after-tax return' });
+  barRow(ctx, { x, y: 555, w, h: 150, label: 'Plain small-cap index', value: 6.76, maxV: 8, p: clamp01((t - 650) / 900), t, landT: 2250, tone: 'platinum', valueText: '6.76%', sub: '10-yr after-tax return', labelColW: tmLabelW, groundY: g.H * 0.86 });
   ctx.restore();
   // the zone a sentence does NOT own recedes; the hot zone gets a fresh gold
   // edge pulse on every sentence boundary (barRow manages its own alpha)
@@ -674,11 +682,13 @@ export function diDecayScene(g: SceneCtx): void {
   const fresh = g.sentenceT != null ? clamp01(1 - g.sentenceT / 900) : 0;
   ctx.save();
   ctx.globalAlpha = hotZone === 1 || hotZone === 2 ? RECEDE.cardGlass : 1;
-  barRow(ctx, { x, y: 345, w, h: 120, label: 'Years 1–5', value: 69, maxV: 80, p: clamp01((t - 100) / 900), t, landT: 1250, tone: 'up', valueText: '69 bps/yr', sub: 'average tax benefit' });
+  // UP-7 — one label column for the scene: both tracks share a baseline
+  const ddLabelW = labelColWidth(ctx, ['Years 1–5', 'Years 6–10']);
+  barRow(ctx, { x, y: 345, w, h: 120, label: 'Years 1–5', value: 69, maxV: 80, p: clamp01((t - 100) / 900), t, landT: 1250, tone: 'up', valueText: '69 bps/yr', sub: 'average tax benefit', labelColW: ddLabelW, groundY: g.H * 0.86 });
   ctx.restore();
   ctx.save();
   ctx.globalAlpha = hotZone === 0 || hotZone === 2 ? RECEDE.cardGlass : 1;
-  barRow(ctx, { x, y: 590, w, h: 120, label: 'Years 6–10', value: 9, maxV: 80, p: clamp01((t - 650) / 900), t, landT: 2250, tone: 'down', valueText: '9 bps/yr', sub: 'as the portfolio appreciates' });
+  barRow(ctx, { x, y: 590, w, h: 120, label: 'Years 6–10', value: 9, maxV: 80, p: clamp01((t - 650) / 900), t, landT: 2250, tone: 'down', valueText: '9 bps/yr', sub: 'as the portfolio appreciates', labelColW: ddLabelW, groundY: g.H * 0.86 });
   ctx.restore();
   // U-01 — veils over the labeled rows retired (rows recede via own alpha)
   if (hotZone === 0) focusPing(ctx, x + w * 0.5, 405, g.sentenceT, 100);
@@ -873,7 +883,9 @@ export function exchangeFundScene(g: SceneCtx): void {
     ctx.fill();
     ctx.fillRect(-3, 6, 6, 16);
     setFont(ctx, 28, 800, FONT_UI);
-    ctx.fillStyle = PALETTE.inkFaint;
+    // UP-11 — inkFaint → inkMuted: the lockup label is narration-critical and
+    // was below the film's own phone-contrast floor next to the padlock gold.
+    ctx.fillStyle = PALETTE.inkMuted;
     ctx.textAlign = 'center';
     ctx.fillText('7-YEAR LOCKUP', 0, 86);
     ctx.textAlign = 'left';

@@ -9,6 +9,7 @@ import { clamp01, easeOutCubic, springTo, hash01, entClock } from './easing';
 import { goldDust, impactRing, softBloom, godRays, bokehField, floatY, focusPing, sentenceEdgeSweep } from './fx';
 import { panelTitle } from './charts';
 import { paintStage } from './stage';
+import { restageHotZone } from './pacing';
 import { dataSceneFigure } from './scenes-figure';
 
 // ── the quietest fact: stepped-up basis ──────────────────────────────────────
@@ -56,6 +57,10 @@ export function stepUpScene(g: SceneCtx): void {
     ctx.fillText('donate appreciated shares: the gain disappears + deduction on top', W * 0.24 + 40, 734);
     ctx.restore();
   }
+  // UP-4 — the 35s hold's hand restage (report §3.2 UP-4 call site): the proof
+  // card is the beat's hot zone; the D17 sweep marks its perimeter at every
+  // sentence boundary so the save-asset hold never reads as a slideshow.
+  restageHotZone(ctx, { x: W * 0.24, y: 480, w: 780, h: 300 }, g.sentenceT, { ping: true });
   // S-05 — the Principal presents the quietest fact (report §6.4)
   dataSceneFigure(g, 2.1, {
     seed: 51,
