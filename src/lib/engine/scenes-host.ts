@@ -16,7 +16,7 @@ import { SceneCtx } from './scene-context';
 import { PALETTE, rgba, setFont, wrapText, glassCard, roundRect, drawAlphaGlyph, chip, FONT_DISPLAY, FONT_UI, kicker, headline, goldRule, tagGraphic } from './theme';
 import { clamp, clamp01, easeOutCubic, easeInOutSine } from './easing';
 import { goldDust, godRays, bokehField, floatY, impactRing, lightBlade } from './fx';
-import { poseAt, drawStickman, walkIn, applyMood, companionArm, companionArmL, palmPosition, type Pose } from './stickman';
+import { poseAt, drawStickman, walkIn, applyMood, companionArm, companionArmL, palmPosition, ROD_LEN_LOCAL, type Pose } from './stickman';
 import { statCard } from './charts';
 import { drawChapterCard } from './textfx';
 import { paintStage } from './stage';
@@ -81,15 +81,23 @@ export function hostScene(g: SceneCtx): void {
     | undefined;
   const headX = W * 0.44;
   const headMaxW = W * 0.47;
+  // X-1 fix (visual audit) — the stat plate is placed from MEASURED text, not
+  // a fixed y=430: the wrapped headline's second-line baseline (356+96=452)
+  // sat BELOW the fixed plate top, so the plate's glass + shadow cut through
+  // "gross." on every two-line host beat (verified t=235s/250s). plateY now
+  // starts below the headline block's measured bottom (+46px gutter), also
+  // below the sub line when one exists, and never crosses the caption guard.
+  const hLines0 = wrapText(ctx, s.headline ?? 'After-tax returns.', headMaxW, 78, 700, FONT_DISPLAY);
+  const sub0: string = s.sub ?? '';
+  const subLines0 = sub0 ? wrapText(ctx, sub0, headMaxW, 30, 500, FONT_UI).length : 0;
+  const subBottom0 = sub0 ? 400 + hLines0.length * 96 + 40 + (subLines0 - 1) * 42 + 30 : 0;
+  const headlineBottom = 356 + (hLines0.length - 1) * 96 + 34;
   // stat plate anchored inside the arm's reach envelope: left edge 160px right
   // of the figure — FIX D2 + S7 fix (review report): the plate and every palm-
-  // present target move to TRUE chest height (plateY 478→430, palm at
-  // plateY+42 = 472). The old 478 top put the 190px card's CENTER at y≈573 —
-  // just above the hip line (611) — so the render still read waist-level.
-  // 430 centers the card at ≈525, under the headline descenders (~474) and
-  // clear of the caption zone (786).
+  // present target move to TRUE chest height. (Historical note retained:
+  // plateY 478→430 predated the measured guard.)
   const plateX = px + 160;
-  const plateY = 430;
+  const plateY = Math.min(Math.max(430, Math.max(headlineBottom, subBottom0) + 46), 786 - 200);
   // S-06 — the palm aims just OUTSIDE the plate's left edge (was 14px INSIDE
   // the box): the hand presents the plate without ever entering it
   const palmR = { x: plateX - 42, y: plateY + 42 };  // right palm — chest present height
@@ -176,7 +184,7 @@ export function hostScene(g: SceneCtx): void {
   goldDust(ctx, W, H, t, 11, 0.8);
 
   // ── headline column (right two-thirds) ──
-  const headEnt = clamp01((t - 250) / 700);
+  const headEnt = clamp01((t - 220) / 420);
   kicker(ctx, s.kicker ?? 'After-Tax Returns', headX, 262, headEnt);
   ctx.save();
   ctx.globalAlpha = headEnt;
@@ -188,7 +196,7 @@ export function hostScene(g: SceneCtx): void {
   const hlIdx = g.sentenceIdx != null && g.sentenceIdx >= 0
     ? Math.min(g.sentenceIdx, hLines.length - 1) : -1;
   hLines.forEach((ln, i) => {
-    const a = clamp01((t - 380 - i * 180) / 520);
+    const a = clamp01((t - 260 - i * 120) / 420);
     ctx.save();
     ctx.globalAlpha = a;
     ctx.fillStyle = PALETTE.ink;
@@ -237,14 +245,18 @@ export function hostScene(g: SceneCtx): void {
     if (ruleA > 0) {
       ctx.save();
       ctx.globalAlpha = ruleA * 0.95;
-      chip(ctx, 'RULES SHOWN: US FEDERAL · THE FRAMEWORK TRAVELS', headX, 640, { size: 26, gold: true, maxW: headMaxW });
+      // X-1 companion fix — the chip rides BELOW the (possibly lowered) plate
+      // so a two-line headline can never put the plate and chip in one band.
+      chip(ctx, 'RULES SHOWN: US FEDERAL · THE FRAMEWORK TRAVELS', headX, plateY + 216, { size: 26, gold: true, maxW: headMaxW });
       ctx.restore();
     }
   }
 
   // stat plate — the companion prop (D1): anchored to the figure's hand
   if (s.stat) {
-    const ent = clamp01((t - 1400) / 700);
+    // T-1 fix — the plate lands early (was t−1400/700: a 1.4s empty plate zone
+    // after the cut, the under-construction read).
+    const ent = clamp01((t - 420) / 500);
     if (ent > 0) {
       ctx.save();
       ctx.globalAlpha = ent;
@@ -344,29 +356,33 @@ export function hostScene(g: SceneCtx): void {
       // short of the headline column — the gate's "sent the answers." ×
       // "in writing, every year" Δ21px collision can no longer occur at any
       // headline wrap.
+      // SB-8 fix (visual audit) — the card grows to 380px wide with 30px type:
+      // at 320px it rendered as a small badge at his hip (verified t=1375s);
+      // a held document must read as one.
       const lines: string[] = comp.lines ?? ['answered'];
-      const cw = 320, chh = 96 + lines.length * 34;
+      const cw = 380, chh = 104 + lines.length * 38;
       const colBottom = 400 + hLines.length * 96 + (sub ? 44 : 0);
-      const cx = Math.min(palmRS.x + 90, headX - cw / 2 - 48);
+      const cx = Math.min(palmRS.x + 100, headX - cw / 2 - 48);
       const cy = Math.max(palmRS.y - 118 - chh / 2, colBottom + 56) + floatY(t, 5, 5, 4200);
       glassCard(ctx, cx - cw / 2, cy, cw, chh, { r: 14, goldEdge: true });
-      setFont(ctx, 28, 700, FONT_UI);
+      setFont(ctx, 30, 700, FONT_UI);
       try { (ctx as any).letterSpacing = '3px'; } catch { /* noop */ }
       ctx.fillStyle = PALETTE.inkMuted;
       ctx.textAlign = 'center';
-      ctx.fillText('ON FILE', cx, cy + 40);
+      ctx.fillText('ON FILE', cx, cy + 44);
       try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
-      setFont(ctx, 28, 600, FONT_UI);
+      setFont(ctx, 30, 600, FONT_UI);
       ctx.fillStyle = PALETTE.ink;
-      lines.forEach((ln, i) => ctx.fillText(ln, cx, cy + 74 + i * 34));
+      lines.forEach((ln, i) => ctx.fillText(ln, cx, cy + 82 + i * 38));
       ctx.textAlign = 'left';
     } else if (comp.kind === 'gapbar') {
       // S-02 — the falling gap bar drops onto HIS PALM: anchored to the FK
       // palm position, centred over it, bottom edge ON the palm centreline.
-      // Review fix #5/#51 — the bar narrows to 210px so it clears the tie and
-      // reads as held; the height rises to 54 and the value to 32px so the
-      // beat's payload number lands at a glance.
-      const bw = 210, bh = 54;
+      // U7/SB-7 fix (visual audit) — the bar grows to 300×66 with a 42px
+      // value: the film's hero number caught in hand must read from the
+      // thumbnail; at 210px it read as a badge on his chest (verified
+      // t=1185-1210s). (Benchmark: the shareable beat — "he holds the number".)
+      const bw = 300, bh = 66;
       const restY = palmRS.y - 4 - bh / 2;
       const dropT = g.sentenceT ?? t;
       const fall = dropT < 650 ? Math.pow(clamp01(dropT / 650), 2.2) : 1;
@@ -395,17 +411,17 @@ export function hostScene(g: SceneCtx): void {
         ctx.fillStyle = bg;
         ctx.fill();
         // dark cap zone + white value (the U1.2 rule — 75% rides inside)
-        const capW = Math.min(fw * 0.5, 120);
+        const capW = Math.min(fw * 0.5, 170);
         const cg2 = ctx.createLinearGradient(bx + fw - capW, 0, bx + fw, 0);
         cg2.addColorStop(0, 'rgba(10,14,26,0)');
         cg2.addColorStop(1, 'rgba(10,14,26,0.5)');
         roundRect(ctx, bx + fw - capW, by, capW, bh, 10);
         ctx.fillStyle = cg2;
         ctx.fill();
-        setFont(ctx, 32, 800, FONT_DISPLAY);
+        setFont(ctx, 42, 800, FONT_DISPLAY);
         ctx.fillStyle = 'rgba(246,241,230,0.96)';
         ctx.textAlign = 'right';
-        ctx.fillText(comp.value ?? '$5.1M', bx + fw - 14, by + bh / 2 + 10);
+        ctx.fillText(comp.value ?? '$5.1M', bx + fw - 18, by + bh / 2 + 15);
         ctx.textAlign = 'left';
       }
       if (dropT >= 640 && dropT < 900) impactRing(ctx, bx + bw * 0.75, palmRS.y, dropT - 640, 40, 60, 0.5, PALETTE.gold);
@@ -499,6 +515,17 @@ export function drawChapterWalkOn(
   ctx: CanvasRenderingContext2D, W: number, H: number,
   tMs: number, durMs: number, index: number, title: string, totalChapters: number
 ): void {
+  // P-2 fix (visual audit) — aim the tip at the MEASURED title. The old fixed
+  // { x: W*0.5, y: H*0.42 } target sits ~240px ABOVE the 74px title baseline
+  // (H/2+70) and the un-solved rod then stopped ~150-250px short of the words
+  // — the film's most-replayed move pointed into dead air on all 8 cards
+  // (verified 799.1-800.0s). The target is now the first line's first glyph
+  // (left edge − 16px), and the companion solve runs tip-true (tipLen) so the
+  // BATON TIP lands on the title.
+  const titleLines = wrapText(ctx, title, 1150, 74, 700, FONT_DISPLAY);
+  setFont(ctx, 74, 700, FONT_DISPLAY);
+  const titleFirstW = ctx.measureText(titleLines[0] || title).width;
+  const titleTarget = { x: W / 2 - titleFirstW / 2 - 16, y: H / 2 + 70 - 26 };
   // AUDIT K-06 — the exit used to walk the figure THROUGH the centred title
   // (his head overlapped "How to Read This Video" mid-exit) — a depth-grammar
   // break on the most-replayed moment of every chapter card. Phase 1.5: the
@@ -549,9 +576,13 @@ export function drawChapterWalkOn(
     pose = poseAt(`chapter-${index}`, tMs - WALK_MS, tMs, [], []);
     applyMood(pose, 'calm');
     // FIX M2 — the rehearsed title point is the deliberate full-extension
-    // beat: it opts into the straightened arm; every data-scene gesture keeps
-    // the carriage bend.
-    companionArm(pose, homeX, groundY, rigScale, { x: W * 0.5, y: H * 0.42 }, 'point', { fullExtend: true });
+    // beat. P-2 fix (visual audit + panel round 2) — fullExtend is RETIRED
+    // here: with the rod-solve, fullExtend pins the tip to a fixed ~230-local
+    // radius, and the title's left edge (≈130 local from the shoulder) sits
+    // INSIDE that radius — the 3-pass solve oscillated and the arm pointed at
+    // the ceiling (verified 799.6s). The carriage-bend solve lands the tip ON
+    // the glyph at any distance — contact truth beats pose preference.
+    companionArm(pose, homeX, groundY, rigScale, titleTarget, 'point', { tipLen: ROD_LEN_LOCAL });
     // FIX C10 — the walk-on OWNS both arms: the near hand points at the title
     // (companionArm above), the far arm takes a deliberate quiet rest instead
     // of whatever gesture poseAt hashed for this sentence id (the old hash
@@ -559,7 +590,7 @@ export function drawChapterWalkOn(
     // "salute with a toothpick" read at the most-replayed moment).
     pose.lAU = -13;
     pose.lAL = 11;
-    pose.look = clamp((W * 0.5 - homeX) / 420, -1, 1);
+    pose.look = clamp((titleTarget.x - homeX) / 420, -1, 1);
   } else {
     // UP-4.1 (review report) — the walk-across exit is RETIRED: the figure
     // STOPS at his mark, the light blade crosses HIM (0.5s) and the card cuts.
@@ -568,10 +599,10 @@ export function drawChapterWalkOn(
     const exitAge = tMs - EXIT_AT;
     pose = poseAt(`chapter-${index}`, EXIT_AT - WALK_MS + exitAge, tMs, [], []);
     applyMood(pose, 'calm');
-    companionArm(pose, homeX, groundY, rigScale, { x: W * 0.5, y: H * 0.42 }, 'point', { fullExtend: true });
+    companionArm(pose, homeX, groundY, rigScale, titleTarget, 'point', { tipLen: ROD_LEN_LOCAL });
     pose.lAU = -13;
     pose.lAL = 11;
-    pose.look = clamp((W * 0.5 - homeX) / 420, -1, 1);
+    pose.look = clamp((titleTarget.x - homeX) / 420, -1, 1);
     const fade = 1 - clamp01((exitAge - 80) / 420);
     if (fade > 0.01) {
       tagGraphic('figure', () => drawStickman(ctx, homeX, groundY, rigScale, tMs, {

@@ -94,7 +94,7 @@ const SKIN = { lit: '#EFE3CF', dark: '#C6B296', deep: '#A08B70' };
 // FIX C1 (frame audit) — charcoal-silver: the old #A7B0C0/#5F6B80 sat in the
 // same value family as the navy suit, so the whole head read as one blue mass
 // wearing a fitted cap. Charcoal-silver gives hair its own value identity.
-const HAIR = { lit: '#8E99AC', dark: '#4A5468' };
+const HAIR = { lit: '#9AA6B8', dark: '#39445A' }; // U5/C-1 — one value step apart from the navy suit
 const SHOE = { lit: '#1C2438', dark: '#0B101E' };
 
 // ── pose contract ────────────────────────────────────────────────────────────
@@ -545,46 +545,48 @@ export function poseAt(
   p.lid += Math.max(0, acc) * 0.18;
 
   // ── idle life ──
-  // FLAW A3 (BGA visual review) — micro-gesture scheduler. The breath channels
-  // stay, but a DETERMINISTIC pose event now fires every 2.9–3.8s: weight
-  // shift, head turn, arm re-carriage or a prop glance, rising and falling on
-  // a 620ms ease. The old ±3–5px sine channels computed to a sub-perceptual
-  // shimmer — stopped frames were near-identical across 2s+ holds (verified on
-  // the 53–57s filmstrip). (Benchmark: high-retention explainers re-focus the
-  // eye with a visible body event every 2–4s; the repo's own claim "stopped
-  // frames visibly differ every ~2s" is now actually met on screen.)
+  // U2 / C-2 fix (visual audit) — LIVING IDLE. The scheduler's cadence was
+  // right (2.9-3.8s) but every amplitude computed below the perception
+  // threshold at data-scene rig scales (9px hip shift ≈ 19px screen... the
+  // rendered SEC-case strip 778-782s was pixel-static across 4.0s). All
+  // channels are raised to film-visible values and the event windows widen
+  // (780ms rise / 900ms fall) so a move reads as WEIGHT, not jitter.
+  // (Benchmark: high-retention explainers re-focus the eye with a visible
+  // body event every 2-4s; 12-principles secondary motion.)
   const br = Math.sin(t / 2400);
-  p.torsoTilt += br * 1.1;
-  p.rootY = Math.sin(t / 2400 + 1.2) * 3.4 + Math.sin(t / 4600) * 5.2; // weight shift
-  p.lean += Math.sin(t / 6200) * 1.4;
-  p.headTilt += Math.sin(t / 5100 + 1.7) * 2.0;
+  p.torsoTilt += br * 2.0;
+  p.rootY = Math.sin(t / 2400 + 1.2) * 4.5 + Math.sin(t / 4600) * 6.5; // breathing rise
+  p.lean += Math.sin(t / 6200) * 1.8;
+  p.headTilt += Math.sin(t / 5100 + 1.7) * 2.6;
   const cyc = 2900 + (h % 900);                    // 2.9–3.8s per event
   const local = t % cyc;
   const evI = Math.floor(t / cyc);
   const ev = hash01(evI + h);                      // which micro-gesture
-  const kEv = easeInOutSine(clamp01(local / 620)) * (1 - easeInOutSine(clamp01((local - cyc * 0.55) / 620)));
+  const kEv = easeInOutSine(clamp01(local / 780)) * (1 - easeInOutSine(clamp01((local - cyc * 0.55) / 900)));
   let lookKick = 0;
   if (ev < 0.34) {
-    // weight shift + counter-lean
-    p.rootY += 9 * kEv * (hash01(evI + h + 9) > 0.5 ? 1 : -1);
-    p.lean += 2.2 * kEv;
-    p.pelvisTilt += 2 * kEv;
+    // weight shift: hip drop + pelvis tilt + counter-lean, head stays level
+    const dir = hash01(evI + h + 9) > 0.5 ? 1 : -1;
+    p.rootY += 14 * kEv * dir;
+    p.pelvisTilt += 3.4 * kEv * dir;
+    p.lean += 3.2 * kEv * dir;
+    p.headTilt -= 1.8 * kEv * dir;
   } else if (ev < 0.62) {
     // head turn (kicks the gaze after the saccade block below) + tilt
-    lookKick = (hash01(evI + h + 3) - 0.5) * 1.2;
-    p.headTilt += 3.2 * kEv;
+    lookKick = (hash01(evI + h + 3) - 0.5) * 1.4;
+    p.headTilt += 5.5 * kEv;
   } else if (ev < 0.84) {
-    // arm re-carriage (both hands, small)
-    p.rAU += 7 * kEv; p.rAL += 9 * kEv; p.lAU -= 6 * kEv;
+    // arm re-carriage (both hands, opposing — reads as settling the hands)
+    p.rAU += 12 * kEv; p.rAL += 13 * kEv; p.lAU -= 10 * kEv;
   } else {
     // prop glance: chin dips toward the hand
-    p.headNod = Math.max(p.headNod, 0.5 * kEv);
-    p.headTilt += 2.4 * kEv;
+    p.headNod = Math.max(p.headNod, 0.7 * kEv);
+    p.headTilt += 3.0 * kEv;
   }
-  p.rAU += Math.sin(t / 3100 + 0.5) * 3.0;
-  p.lAU -= Math.sin(t / 3400 + 1.9) * 3.0;
-  p.rAL += Math.sin(t / 2900) * 3.4;
-  p.lAL += Math.sin(t / 3300 + 2) * 3.4;
+  p.rAU += Math.sin(t / 3100 + 0.5) * 3.6;
+  p.lAU -= Math.sin(t / 3400 + 1.9) * 3.6;
+  p.rAL += Math.sin(t / 2900) * 3.8;
+  p.lAL += Math.sin(t / 3300 + 2) * 3.8;
   // shoulder counter-motion
   p.shoulderTilt -= p.lean * 0.5;
 
@@ -853,21 +855,28 @@ function drawFace(
     ctx.stroke();
   }
 
-  // brows — thin tapered strokes above the glasses line (the old filled blobs
-  // vanished against the ridge shelf). The LEADING brow takes the word strike.
-  // R9 (BGA visual review) — at 'lo' detail the brows are the main face
-  // signature; the stroke floors higher so the expression survives data scale.
+  // brows — U5/C-1 fix (visual audit): TAPERED two-pass strokes (thin tail →
+  // thick head) instead of the uniform 2.4k bars that read as a permanent
+  // worried arch. The LEADING brow keeps the word strike.
   const browLift = p.brow * 4.6 * k;
-  ctx.strokeStyle = rgba('#3E4A62', lo ? 1 : 0.96);
   ctx.lineCap = 'round';
   for (const s of [-1, 1]) {
     const liftS = browLift + (s === 1 ? (p.browAsym ?? 0) * 4.6 * k : 0);
     const bx = s * eyeX;
     const by = eyeY - 7.4 * k - liftS + (p.brow < 0 ? p.brow * 2.2 * k : 0);
-    ctx.lineWidth = lo ? Math.max(sw(2.4 * k), 2.9) : sw(2.4 * k);
+    // tail pass — outer half, thin
+    ctx.strokeStyle = rgba('#3E4A62', lo ? 1 : 0.92);
+    ctx.lineWidth = Math.max(1.3, sw(1.6 * k));
     ctx.beginPath();
-    ctx.moveTo(bx - s * 6.2 * k, by + 1.1 * k);
-    ctx.quadraticCurveTo(bx, by - 2.3 * k, bx + s * 6.4 * k, by + 0.4 * k);
+    ctx.moveTo(bx - s * 7.2 * k, by + 2.4 * k);
+    ctx.quadraticCurveTo(bx - s * 1.5 * k, by - 1.8 * k, bx + s * 1.0 * k, by - 0.4 * k);
+    ctx.stroke();
+    // head pass — inner half, thick
+    ctx.strokeStyle = rgba('#3E4A62', lo ? 1 : 0.96);
+    ctx.lineWidth = lo ? Math.max(sw(2.4 * k), 2.9) : sw(2.6 * k);
+    ctx.beginPath();
+    ctx.moveTo(bx + s * 1.0 * k, by - 0.4 * k);
+    ctx.quadraticCurveTo(bx + s * 4.4 * k, by - 0.2 * k, bx + s * 6.4 * k, by + 1.2 * k);
     ctx.stroke();
   }
 
@@ -879,21 +888,21 @@ function drawFace(
   const gaze = look * 9;
   for (const s of [-1, 1]) {
     const ex = s * eyeX + gaze * 0.6;
-    // review fix #6 + UP-2 (review report) — calm eyes at 'lo' detail: the
-    // 0.128R aperture with a small iris still read as a startled stare at
-    // data-scene scale. The 'lo' pass now floors a 0.10 lid (half-lidded,
-    // composed) and draws the 0.112R aperture with the larger iris.
-    const lidEff = lo ? Math.max(lid, 0.10) : lid;
-    const openH = R * (lo ? 0.112 : 0.150) * (1 - lidEff * 0.92) * (1 + surprise * 0.5);
+    // U5/C-1 fix (visual audit) — the composed, half-lidded gaze: aperture
+    // 0.150R with a small iris read as a startled stare in EVERY frame (the
+    // t=235s crop). Now: 0.118R aperture, a lid floor of 0.10 at BOTH detail
+    // levels, and a larger iris — the "listener" read of a composed gentleman.
+    const lidEff = Math.max(lid, 0.10);
+    const openH = R * (lo ? 0.104 : 0.118) * (1 - lidEff * 0.92) * (1 + surprise * 0.5);
     ctx.beginPath();
     ctx.ellipse(ex, eyeY, R * 0.165, Math.max(0.6, openH), 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#F4F2EC';
+    ctx.fillStyle = '#EFE9DC'; // warm ivory — matches the skin family, kills the white-hole read
     ctx.fill();
     if (lidEff < 0.85) {
     // R9 (BGA visual review) — at 'lo' detail the iris grows a touch more
     // (1.18 → 1.22) and the pupil keeps its glint: the data-scale face keeps
     // a readable gaze instead of collapsing into two dark dots under a helmet.
-    const irisR = R * 0.085 * (lo ? 1.22 : 1) * (1 + surprise * 0.25);
+    const irisR = R * 0.098 * (lo ? 1.18 : 1) * (1 + surprise * 0.25);
     ctx.beginPath();
     ctx.arc(ex + gaze, eyeY, irisR, 0, Math.PI * 2);
     ctx.fillStyle = '#2E3B55';
@@ -992,6 +1001,14 @@ function drawFace(
     ctx.strokeStyle = 'rgba(74,46,40,0.85)';
     ctx.lineWidth = sw(2.0 * k);
     ctx.lineCap = 'round';
+    ctx.stroke();
+    // U5/C-1 fix — the lower-lip plane: a soft shade 2.4k below the mouth line
+    // so the resting face has a mouth READ at every scale, not a flat void
+    ctx.strokeStyle = 'rgba(160,110,96,0.30)';
+    ctx.lineWidth = Math.max(1.2, 2.2 * k);
+    ctx.beginPath();
+    ctx.moveTo(-mw * 0.8, my + 2.4 * k);
+    ctx.quadraticCurveTo(0, my + drop + 1.4 * k, mw * 0.8, my + 2.4 * k);
     ctx.stroke();
     if (smile >= 0.25) {
       ctx.fillStyle = 'rgba(74,46,40,0.7)';
@@ -1172,6 +1189,12 @@ export interface RenderOpts {
   /** AUDIT C-08 — continuous mirror scale for the paper turn (−1..1);
    *  overrides `flip` when present. */
   flipScale?: number;
+  /** P-1 fix (visual audit) — ONE POINTER law: when the datum lies beyond
+   *  reach, the presenter LASER is the instrument and the baton must NOT
+   *  also be drawn (two overlapping sight lines read as a rendering error).
+   *  scenes-figure passes hideRod:true on exactly those frames; the hand
+   *  keeps its pointing pose so the wrist geometry is unchanged. */
+  hideRod?: boolean;
 }
 
 export function drawStickman(
@@ -1743,13 +1766,13 @@ export function drawStickman(
     // two-value finger pass in drawHand keeps fingers as fingers.
     // UP-2.9 (review report) — below ~11px of hand on screen the 4-finger fan
     // collapses into a claw; drawHand switches to a two-segment mitten + thumb.
-    drawHand(ctx, wrist.x, wrist.y, handAng, near ? 12.5 : 10.5, near, p.hand ?? 'open', W, inkW, (near ? 12.5 : 10.5) * scale < 33);
+    drawHand(ctx, wrist.x, wrist.y, handAng, near ? 12.5 : 10.5, near, p.hand ?? 'open', W, inkW, (near ? 12.5 : 10.5) * scale < 24);
     // FIX C11 — the presentation pointer is a REAL PROP: a presenter's baton
     // with an ink shaft 7-9px wide on screen at any rig scale, a gold pommel,
     // ferrule and tip with a rim-light catch, a 3° carriage droop, and a soft
     // under-shadow so it carries weight — not a 2.1px needle the eye reads as
     // an artifact line.
-    if (near && (p.hand ?? 'open') === 'point') {
+    if (near && (p.hand ?? 'open') === 'point' && !r.hideRod) {
       // U1 — the drawn rod length EQUALS the IK-solve rod length (ROD_LEN_LOCAL),
       // so the solved tip, the drawn tip and the sight-line origin agree.
       // UP-5.3 (review report) — baton FOLLOW-THROUGH: the tip lags the wrist
@@ -2152,7 +2175,13 @@ export function companionArm(
   target: { x: number; y: number }, mode: 'point' | 'present' = 'point',
   opts: { fullExtend?: boolean; tipLen?: number; instance?: string; now?: number } = {}
 ): void {
-  const shx = px + Math.sin((pose.lean + pose.torsoTilt) * D2R) * TORSO * rigScale;
+  // P-3 fix (visual audit) — the solve root now INCLUDES the lateral shoulder
+  // offset (+SHOULDER_HW·0.74), matching palmPosition's FK root and
+  // companionArmL's solve. The old torso-centreline root put the solve
+  // ~56px left of the drawn shoulder at rig 2.1, so every near-arm target
+  // landed right of where the hand actually reached (characterMatrix's
+  // ~200px datum miss, verified t=370s).
+  const shx = px + (Math.sin((pose.lean + pose.torsoTilt) * D2R) * TORSO + SHOULDER_HW * 0.74) * rigScale;
   const shy = groundY + (-(U_LEG + L_LEG) + pose.rootY - TORSO) * rigScale;
   const dx = (target.x - shx) / rigScale;
   const dy = (target.y - shy) / rigScale;
@@ -2167,8 +2196,15 @@ export function companionArm(
   // FIX D1 — solve the wrist target so the ROD TIP lands on the datum
   let tx = at.x, ty = at.y;
   const tipLen = opts.tipLen ?? 0;
+  // P-2 fix (visual audit, round 3) — the auto-fullExtend threshold now uses
+  // the BENT-ARM + rod envelope (0.78·112 + rod), not the straight-arm reach:
+  // the old 0.90·112 clause fired at ~100 local, so a datum at 120-200 local
+  // (the chapter title's left edge) forced a straight arm whose tip can only
+  // sit at ~230 local — the 3-pass solve oscillated and the arm pointed at
+  // the ceiling (verified 799.6s). Inside the envelope the wrist pulls IN
+  // and the rod covers the remainder — the tip lands ON the datum.
   const fullEx = opts.fullExtend === true
-    || (tipLen > 0 && Math.hypot(tx, ty) > (U_ARM + L_ARM) * 0.90);
+    || (tipLen > 0 && Math.hypot(tx, ty) > (U_ARM + L_ARM) * 0.78 + tipLen * 0.996);
   if (mode === 'point' && tipLen > 0) {
     for (let pass = 0; pass < 3; pass++) {
       const ik = armIk(0, 0, tx, ty, U_ARM, L_ARM, 1, { fullExtend: fullEx });
@@ -2300,7 +2336,9 @@ export function rodTipScreen(
 export function shoulderScreen(
   pose: Pose, px: number, groundY: number, rigScale: number
 ): { x: number; y: number } {
-  const shx = px + Math.sin((pose.lean + pose.torsoTilt) * D2R) * TORSO * rigScale;
+  // P-3 fix — same lateral offset as companionArm's solve root, so the
+  // reach test and the drawn geometry agree.
+  const shx = px + (Math.sin((pose.lean + pose.torsoTilt) * D2R) * TORSO + SHOULDER_HW * 0.74) * rigScale;
   const shy = groundY + (-(U_LEG + L_LEG) + pose.rootY - TORSO) * rigScale;
   return { x: shx, y: shy };
 }

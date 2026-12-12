@@ -494,6 +494,18 @@ export function donut(
 ): void {
   const { thickness = r * 0.22, centerBig, centerSub } = opts;
   const total = slices.reduce((a, s) => a + s.value, 0) || 1;
+  // SB-4 fix (visual audit) — a faint FULL track ring renders from frame 0:
+  // mid-draw the donut used to read as a loading spinner (a bare gold arc on
+  // empty navy, verified t=490s). The quiet track declares the final shape
+  // while the sweep animates into it.
+  ctx.save();
+  ctx.globalAlpha = 0.16;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.strokeStyle = PALETTE.inkSoft;
+  ctx.lineWidth = thickness;
+  ctx.stroke();
+  ctx.restore();
   let a0 = -Math.PI / 2;
   slices.forEach((s, i) => {
     const sp = clamp01((p - i * 0.14) / 0.3);
@@ -606,22 +618,32 @@ export function statCard(ctx: CanvasRenderingContext2D, o: StatCardOpts): void {
     try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
   });
   const labDrop = (labLines.length - 1) * (labSize + 8);
+  void labDrop;
   const countP = clamp01((o.p - 0.18) / 0.5);
   // P2a (BGA visual review L10) — the hero value AUTO-FITS the card interior:
   // "0.8–1.0%" at 84px filled the plate edge-to-edge with ~5% margins (the
-  // t=705s crop). The size steps down to a 56px floor so long values always
-  // keep ≥12% side margins. (Benchmark: numbers are the product — a value
-  // kissing its border reads as an accident and blocks localization strings.)
+  // t=705s crop). The size steps down so long values always keep margins.
+  // (Benchmark: numbers are the product — a value kissing its border reads as
+  // an accident and blocks localization strings.)
+  // X-2 fix (visual audit) — the fit is now TWO-DIMENSIONAL and the baseline
+  // is MEASURED: the old fixed base (iy + labDrop + bigSize·0.86) let a tall
+  // numeral's cap line climb INTO the label's last line on label-heavy cards
+  // — "$1T+" printed over "SINGLE STOCK" at t=1090s. The value baseline is
+  // derived from the label's measured bottom (+14px gutter) and the size
+  // also shrinks to fit the remaining card height.
+  const labelBottom = iy + (labLines.length - 1) * (labSize + 8) + labSize;
+  const cardFoot = o.y + o.h - 34;
   let bigSize = o.bigSize ?? 120;
   {
     setFont(ctx, bigSize, 800, FONT_DISPLAY);
     const maxBigW = o.w - 112;
-    while (ctx.measureText(o.big).width > maxBigW && bigSize > 56) {
+    const maxBigH = Math.max(44, cardFoot - (labelBottom + 14));
+    while ((ctx.measureText(o.big).width > maxBigW || bigSize * 0.86 > maxBigH) && bigSize > 40) {
       bigSize -= 2;
       setFont(ctx, bigSize, 800, FONT_DISPLAY);
     }
   }
-  const bigBase = iy + labDrop + bigSize * 0.86;
+  const bigBase = Math.min(labelBottom + 14 + bigSize * 0.74, cardFoot - bigSize * 0.06);
   // count-up for numeric-looking values
   const m = o.big.match(/^[$€]?([\d,]+(?:\.\d+)?)\s*([%MBK]?)$/);
   if (m && countP < 1) {

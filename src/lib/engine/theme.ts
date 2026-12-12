@@ -334,9 +334,14 @@ export function chipWidth(ctx: CanvasRenderingContext2D, text: string, size = 30
 // recede via their own alpha. Text inside a receded card draws at full alpha
 // of its (already quiet) colour, so the phone contrast floor survives.
 export const RECEDE = {
-  cardGlass: 0.72, // text-bearing cards / plates / legends
+  // R-1 fix (visual audit) — the card floor rises 0.72 → 0.82: at 0.72 the
+  // glass fills of 4-9% white computed below the phone contrast floor, so
+  // receded context read as MISSING rather than quiet (eraBars' dimmed
+  // columns, hierarchy's benchmark tiers, heartbeat's hidden $48B card).
+  // Quiet must still be present — the viewer glances back at it.
+  cardGlass: 0.82, // text-bearing cards / plates / legends
   cardText: 1.0,   // text drawn INSIDE a receded card
-  graphic: 0.5,    // bare graphics with no text on them
+  graphic: 0.62,   // bare graphics with no text on them (0.5 → 0.62, same law)
 } as const;
 
 // ── U-02 (frame-review P2.4) — the contrast floor, as code ───────────────────

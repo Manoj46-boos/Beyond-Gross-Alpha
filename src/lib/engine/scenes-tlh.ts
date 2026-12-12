@@ -6,8 +6,8 @@
 
 import { SceneCtx } from './scene-context';
 import { PALETTE, RECEDE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, FONT_DISPLAY, FONT_UI, kicker, chip, hexLerp, fitText, dimRect, tagGraphic, takeaway, gradientFill } from './theme';
-import { clamp01, easeOutCubic, easeInOutCubic, springTo, hash01, fmtComma } from './easing';
-import { goldDust, impactRing, softBloom, glowLine, spinToken, floatY, microShake, focusPing, impactPuff } from './fx';
+import { clamp01, easeOutCubic, easeInOutCubic, springTo, hash01, fmtComma, entClock, chartDrawP } from './easing';
+import { goldDust, impactRing, softBloom, glowLine, spinToken, floatY, microShake, focusPing, impactPuff, sentenceEdgeSweep } from './fx';
 import { panelTitle, waterfall, donut, column, dotGrid, barRow, statCard, lineChart } from './charts';
 import { paintStage } from './stage';
 import { dataSceneFigure, nearLanding } from './scenes-figure';
@@ -32,7 +32,9 @@ export function locationMapScene(g: SceneCtx): void {
   // others recede — the 38s build changes its emphasis with the sentences.
   const hotIdx = g.sentenceIdx != null && g.sentenceIdx >= 0 ? g.sentenceIdx % LOC_COLUMNS.length : -1;
   LOC_COLUMNS.forEach((c, i) => {
-    const ent = clamp01((t - 300 - i * 500) / 700);
+    // T-1 fix — the three columns ride the entrance contract (hero column at
+    // 40ms, all three up inside ~0.8s; was 300 + i·500 over 700ms).
+    const ent = entClock(t, i);
     if (ent <= 0) return;
     const dim = hotIdx >= 0 && i !== hotIdx;
     ctx.save();
@@ -48,9 +50,9 @@ export function locationMapScene(g: SceneCtx): void {
     ctx.fillText(c.title, x + colW / 2, y + 56);
     try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
     ctx.textAlign = 'left';
-    // items slide in
+    // items slide in (T-1 — item stagger tightens to the contract)
     c.items.forEach((item, ii) => {
-      const ia = clamp01((t - 700 - i * 500 - ii * 220) / 400);
+      const ia = clamp01((t - 360 - i * 260 - ii * 160) / 400);
       if (ia <= 0) return;
       ctx.save();
       ctx.globalAlpha = ia;
@@ -68,7 +70,7 @@ export function locationMapScene(g: SceneCtx): void {
     // sub-card with the slot's WHY (the narration's own words), so the card
     // the eye lands on is not two-thirds air.
     if (c.items.length < 3) {
-      const ra = clamp01((t - 1500 - i * 500) / 500);
+      const ra = clamp01((t - 800 - i * 260) / 500);
       if (ra > 0) {
         ctx.save();
         ctx.globalAlpha = ra;
@@ -91,7 +93,14 @@ export function locationMapScene(g: SceneCtx): void {
     ctx.fillStyle = dim ? PALETTE.inkMuted : PALETTE.inkSoft;
     ctx.fillText(c.note, x + 36, y + h - 32);
     ctx.restore();
-    if (i === hotIdx) focusPing(ctx, x + colW / 2, y - 16, g.sentenceT, 92);
+    // X-3 fix (visual audit, round 2) — the ping anchors ON the column's
+    // top-LEFT corner (x+54, y+8, r 44): the centred top-edge ring crossed
+    // the "TAX-DEFERRED" header glyphs (panel round 2); the corner anchor is
+    // on the card and clear of the header text.
+    if (i === hotIdx) {
+      focusPing(ctx, x + 54, y + 8, g.sentenceT, 44);
+      sentenceEdgeSweep(ctx, { x, y, w: colW, h }, g.sentenceT);
+    }
   });
 
   // UP-3 (review report) — the Principal presents the location map: open palm
@@ -231,13 +240,14 @@ export function iraSplitScene(g: SceneCtx): void {
   donut(ctx, cx, cy, 170, [
     { value: 70, tone: 'gold', label: 'yours' },
     { value: 30, tone: 'down', label: "government's" },
-  ], clamp01((t - 300) / 1200), t, { thickness: 42, centerBig: '$1M', centerSub: 'pre-tax face value' });
+  ], clamp01((t - 100) / 1000), t, { thickness: 42, centerBig: '$1M', centerSub: 'pre-tax face value' });
   if (hotZone === 0) focusPing(ctx, cx, cy - 176, g.sentenceT, 104);
   // legend — AUDIT T-03: the gold line measured ~854px from x=1066 and was
   // cut at the right frame edge (the scene's core money sentence, truncated).
   // Wrapped to two lines and the stack raised so the red line clears the
-  // risk-note card at y=620.
-  const la = clamp01((t - 1400) / 500);
+  // risk-note card at y=620. T-1 fix — the legend arrives at 0.8s (was 1.4s:
+  // the trap-two beat opened as title + half-drawn donut only).
+  const la = clamp01((t - 800) / 500);
   if (la > 0) {
     ctx.save();
     const lx = cx + 260, ly = cy - 92;
@@ -312,7 +322,7 @@ export function bpsCompareScene(g: SceneCtx): void {
     const r1 = hotEl === 1 || hotEl === 2;
     ctx.save();
     ctx.globalAlpha = r1 ? RECEDE.cardGlass : 1;
-    barRow(ctx, { x, y: 370, w, h: 120, label: 'Vanguard simulations', value: 30, maxV: 60, p: clamp01((t - 300) / 900), t, landT: 1250, tone: 'up', valueText: 'up to 30 bps/yr' });
+    barRow(ctx, { x, y: 370, w, h: 120, label: 'Vanguard simulations', value: 30, maxV: 60, p: clamp01((t - 100) / 900), t, landT: 1250, tone: 'up', valueText: 'up to 30 bps/yr' });
     ctx.restore();
   }
   if (hotEl === 0) focusPing(ctx, x + w * 0.52, 430, g.sentenceT, 104);
@@ -320,11 +330,11 @@ export function bpsCompareScene(g: SceneCtx): void {
     const r2 = hotEl === 0 || hotEl === 2;
     ctx.save();
     ctx.globalAlpha = r2 ? RECEDE.cardGlass : 1;
-    barRow(ctx, { x, y: 550, w, h: 120, label: 'Goldman Sachs AM', value: 45, maxV: 60, p: clamp01((t - 1300) / 900), t, landT: 2250, tone: 'gold', valueText: '45+ bps/yr', sub: 'high brackets + strategic allocation' });
+    barRow(ctx, { x, y: 550, w, h: 120, label: 'Goldman Sachs AM', value: 45, maxV: 60, p: clamp01((t - 650) / 900), t, landT: 2250, tone: 'gold', valueText: '45+ bps/yr', sub: 'high brackets + strategic allocation' });
     ctx.restore();
   }
   if (hotEl === 1) focusPing(ctx, x + w * 0.78, 610, g.sentenceT, 104);
-  const na = clamp01((t - 2300) / 500);
+  const na = clamp01((t - 1700) / 500);
   if (na > 0) {
     ctx.save();
     ctx.globalAlpha = na;
@@ -332,8 +342,11 @@ export function bpsCompareScene(g: SceneCtx): void {
     ctx.fillStyle = PALETTE.inkSoft;
     // A5 follow-up — with the bar zone at 0.52W the note column crossed the
     // right margin (gate: ended x=1999); narrower wrap, tighter gutter.
-    wrapText(ctx, 'Which is why the next lever matters more.', 240, 32, 600, FONT_DISPLAY).forEach((ln, i) => {
-      ctx.fillText(ln, x + w + 44, 470 + i * 44);
+    // SB-5 fix (visual audit) + GATE FIX (round 2) — wrap 244 at x+w+24: the
+    // note reads as 4 tidy lines and its widest line ends ≤1880 (the 260 wrap
+    // at +40 crossed the 40px frame margin — the sweep caught it).
+    wrapText(ctx, 'Which is why the next lever matters more.', 244, 32, 600, FONT_DISPLAY).forEach((ln, i) => {
+      ctx.fillText(ln, x + w + 24, 470 + i * 44);
     });
     ctx.restore();
   }
@@ -832,7 +845,8 @@ export function eraBarsScene(g: SceneCtx): void {
   const idx = g.sentenceIdx ?? -1;
   const hotEra = idx < 0 ? -1 : idx <= 1 ? 0 : idx === 2 ? 1 : idx <= 4 ? 2 : 3;
   cols.forEach((c, i) => {
-    const ent = clamp01((t - 300 - i * 380) / 700);
+    // T-1 fix — era columns ride the entrance contract
+    const ent = entClock(t, i);
     if (ent <= 0) return;
     const dim = hotEra >= 0 && i !== hotEra;
     const cx = x0 + i * (colW + gap) + colW / 2;
@@ -857,6 +871,8 @@ export function eraBarsScene(g: SceneCtx): void {
       // FIX F9 — the ping rides ABOVE the value label (the label occupies
       // the y-72..y-32 band over the column cap; the ring must not share it)
       focusPing(ctx, cx, baseY - maxH * (c.value / 2.2) - 108, g.sentenceT, 84);
+      // T-2 fix — the sweep marks the narrated column's cap band per sentence
+      sentenceEdgeSweep(ctx, { x: cx - colW / 2, y: baseY - maxH * (c.value / 2.2) - 78, w: colW, h: 46 }, g.sentenceT);
     }
   });
   // verdict (right column) — FIX F1: starts BELOW the title block's measured
@@ -907,7 +923,8 @@ export function vendorCompareScene(g: SceneCtx): void {
   const vi = g.sentenceIdx != null && g.sentenceIdx >= 0 ? g.sentenceIdx : -1;
   const hotCard = vi < 0 ? -1 : vi === 0 || vi === 3 ? 1 : vi === 2 || vi === 5 ? 0 : -1;
   cards.forEach((c, i) => {
-    const ent = clamp01((t - 300 - i * 500) / 700);
+    // T-1 fix — the two plates ride the entrance contract
+    const ent = entClock(t, i);
     if (ent <= 0) return;
     const dim = hotCard >= 0 && i !== hotCard;
     ctx.save();

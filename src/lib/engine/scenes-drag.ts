@@ -6,8 +6,8 @@
 
 import { SceneCtx } from './scene-context';
 import { PALETTE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, FONT_DISPLAY, FONT_UI, kicker, chip, hexLerp, dimRect, takeaway, tagGraphic, goldRule } from './theme';
-import { clamp01, easeOutCubic, springTo, hash01, fmtComma, fmtMoney } from './easing';
-import { goldDust, impactRing, softBloom, glowLine, spinToken, floatY, focusPing, impactPuff } from './fx';
+import { clamp01, easeOutCubic, springTo, hash01, fmtComma, fmtMoney, entClock, chartDrawP } from './easing';
+import { goldDust, impactRing, softBloom, glowLine, spinToken, floatY, focusPing, impactPuff, sentenceEdgeSweep } from './fx';
 import { panelTitle, lineChart, column, statCard, barRow } from './charts';
 import { RECEDE } from './theme';
 import { paintStage } from './stage';
@@ -42,7 +42,8 @@ export function brokerageStatementScene(g: SceneCtx): void {
   ];
   rows.forEach((r, i) => {
     const ry = y + 150 + i * 106;
-    const rowA = clamp01((t - 400 - i * 330) / 500);
+    // T-1 fix — the statement rows ride the entrance contract
+    const rowA = clamp01((t - 160 - i * 240) / 420);
     if (rowA <= 0) return;
     ctx.save();
     ctx.globalAlpha = rowA;
@@ -148,20 +149,21 @@ export function feeChipsScene(g: SceneCtx): void {
     const dimSqueeze = hotIdx === 0 || hotIdx === 2;
     ctx.save();
     ctx.globalAlpha = ent2;
-    // review fix #19 — the squeeze visual grows (640×340 card, 470×190 chart):
-    // the old 440×170 chart inside 620×320 left the frame's data area undersized.
-    glassCard(ctx, x2, y2, 640, 340, { r: 18, alpha: dimSqueeze ? RECEDE.cardGlass : 1 });
+    // review fix #19 + SB-2 fix (visual audit) — the squeeze visual grows to
+    // 700×360 with a 560×250 chart: the beat's only real chart was 470×200
+    // inside a 640×340 card — under-scale for 1080p at phone size.
+    glassCard(ctx, x2, y2, 700, 360, { r: 18, alpha: dimSqueeze ? RECEDE.cardGlass : 1 });
     // UP-4.2 (review report) — the empty hairline becomes the DIVERGENCE CHART
     // the claim actually makes: advisory fees fall (gold) while tax-management
     // hours fall FASTER (violet, dashed) — two crossing series, grid + axes.
     const squeezePts: [number, number][] = [[0, 100], [25, 88], [50, 76], [75, 70], [100, 66]];
     lineChart(ctx, {
-      x: x2 + 90, y: y2 + 84, w: 470, h: 200,
+      x: x2 + 90, y: y2 + 84, w: 560, h: 250,
       series: [
         { tone: 'gold', points: squeezePts, width: 5 },
         { tone: 'violet', points: squeezePts.map(([xx, yy]) => [xx, yy * 1.9 - 55]), width: 4.2, dashed: true },
       ],
-      p: clamp01((t - 1300) / 1400), t,
+      p: clamp01((t - 700) / 1400), t,
       yFormat: (v: number) => `${Math.round(v)}`, gridLines: 3,
       annotations: [
         { at: 1, label: 'fee → 0.66%', tone: 'gold' },
@@ -180,12 +182,13 @@ export function feeChipsScene(g: SceneCtx): void {
     // and no veil ever sits over text.
     ctx.save();
     ctx.globalAlpha = hotIdx === 1 || hotIdx < 0 ? RECEDE.cardGlass : 1;
-    // GATE FIX — maxW now reserves 52px on the right: the chip painted to
-    // x=1885, 5px past the 40px frame margin.
-    chip(ctx, 'tax management — expensive to deliver, invisible when done', x2 + 60, y2 + 280, { size: 28, gold: true, maxW: W - (x2 + 60) - 52, alpha: hotIdx === 1 || hotIdx < 0 ? RECEDE.cardGlass : 1 });
+    // GATE FIX (round 2) — the enlarged chart's end-dot occupies the card's
+    // right foot (x≈1711-1798), so the long chip moves UP into the clear band
+    // between the panel title and the card top (y 322..376, clear of both).
+    chip(ctx, 'tax management — expensive to deliver, invisible when done', x2 + 60, 322, { size: 28, gold: true, maxW: W - (x2 + 60) - 52, alpha: hotIdx === 1 || hotIdx < 0 ? RECEDE.cardGlass : 1 });
     ctx.restore();
-    if (hotIdx === 1) focusPing(ctx, x2 + 325, y2 + 169, g.sentenceT, 96);
-    if (hotIdx === 2) focusPing(ctx, x2 + 370, y2 + 304, g.sentenceT, 120);
+    if (hotIdx === 1) focusPing(ctx, x2 + 380, y2 + 190, g.sentenceT, 96);
+    if (hotIdx === 2) focusPing(ctx, x2 + 430, y2 + 330, g.sentenceT, 120);
     ctx.restore();
   }
 
@@ -205,7 +208,7 @@ export function feeChipsScene(g: SceneCtx): void {
     mode: 'present',
     beamObstacles: [
       { x: W * 0.165, y: 350, w: 560, h: 380 },
-      { x: W * 0.58, y: 380, w: 640, h: 340 },
+      { x: W * 0.58, y: 380, w: 700, h: 360 },
     ],
     focal: (si) => (si % 3 === 1 || si % 3 === 2
       ? { x: W * 0.58 - 6, y: 550 }
@@ -244,7 +247,8 @@ export function memoCardScene(g: SceneCtx): void {
   // quiet label. One thing on screen per sentence.
   const hotLine = g.sentenceIdx != null && g.sentenceIdx >= 0 ? g.sentenceIdx % lines.length : -1;
   lines.forEach((ln, i) => {
-    const la = clamp01((t - 500 - i * 320) / 460);
+    // T-1 fix — the memo's redacted lines ride the entrance contract
+    const la = clamp01((t - 300 - i * 220) / 420);
     if (la <= 0) return;
     const stripped = hotLine >= 0 && i !== hotLine;
     ctx.save();
@@ -308,7 +312,7 @@ export function memoCardScene(g: SceneCtx): void {
   }
   ctx.restore();
   // the human part caption
-  const humanA = clamp01((t - 3400) / 600);
+  const humanA = clamp01((t - 2600) / 600);
   if (humanA > 0) {
     ctx.save();
     ctx.globalAlpha = humanA;
@@ -358,7 +362,7 @@ export function taxRatesScene(g: SceneCtx): void {
     { big: '+13.3%', label: 'California, on top', sub: 'LT gains > 37% there', tone: 'platinum' },
   ];
   plates.forEach((pl, i) => {
-    const ent = clamp01((t - 300 - i * 380) / 700);
+    const ent = entClock(t, i);
     if (ent <= 0) return;
     ctx.save();
     ctx.globalAlpha = ent;
@@ -371,7 +375,9 @@ export function taxRatesScene(g: SceneCtx): void {
     const w = 430, gx = W * 0.27 + i * (w + 34);
     // U-01 — recede via the card's own alpha (a veil over the plate washed
     // the 40.8%/23.8%/+13.3% values the narration is walking)
-    statCard(ctx, { x: gx, y: 330, w, h: 400, big: pl.big, label: pl.label, sub: pl.sub, p: ent, tone: pl.tone as any, bigSize: 84, alpha: hotIdx >= 0 && i !== hotIdx ? RECEDE.cardGlass : 1 });
+    // T-1 fix — plates ride the entrance contract (was 300+i·380 over 700ms:
+    // the cut opened on a one-plate frame).
+    statCard(ctx, { x: gx, y: 330, w, h: 400, big: pl.big, label: pl.label, sub: pl.sub, p: entClock(t, i), tone: pl.tone as any, bigSize: 84, alpha: hotIdx >= 0 && i !== hotIdx ? RECEDE.cardGlass : 1 });
     if (i === hotIdx) focusPing(ctx, gx + w / 2, 336, g.sentenceT, 110);
     ctx.restore();
   });
@@ -461,7 +467,7 @@ export function turnoverBarsScene(g: SceneCtx): void {
     const recedeBar1 = hotBar === 1;
     ctx.save();
     ctx.globalAlpha = recedeBar1 ? RECEDE.cardGlass : 1;
-    barRow(ctx, { x, y: 345, w, h: 120, label: '5% turnover', value: 0.71, maxV: 2.0, p: clamp01((t - 300) / 900), t, landT: 1250, tone: 'up', valueText: '−0.71 pts/yr', sub: 'barely trading' });
+    barRow(ctx, { x, y: 345, w, h: 120, label: '5% turnover', value: 0.71, maxV: 2.0, p: clamp01((t - 100) / 900), t, landT: 1250, tone: 'up', valueText: '−0.71 pts/yr', sub: 'barely trading' });
     ctx.restore();
   }
   if (hotBar === 0) focusPing(ctx, x + w * 0.26, 405, g.sentenceT, 104);
@@ -469,7 +475,7 @@ export function turnoverBarsScene(g: SceneCtx): void {
     const recedeBar2 = hotBar === 0;
     ctx.save();
     ctx.globalAlpha = recedeBar2 ? RECEDE.cardGlass : 1;
-    barRow(ctx, { x, y: 535, w, h: 120, label: '100% turnover', value: 1.94, maxV: 2.0, p: clamp01((t - 1300) / 900), t, landT: 2250, tone: 'down', valueText: '−1.94 pts/yr', sub: 'normal for many active funds' });
+    barRow(ctx, { x, y: 535, w, h: 120, label: '100% turnover', value: 1.94, maxV: 2.0, p: clamp01((t - 650) / 900), t, landT: 2250, tone: 'down', valueText: '−1.94 pts/yr', sub: 'normal for many active funds' });
     ctx.restore();
   }
   if (hotBar === 1) focusPing(ctx, x + w * 0.52, 595, g.sentenceT, 104);
@@ -528,13 +534,13 @@ export function growthCurvesScene(g: SceneCtx): void {
       { tone: 'gold', points: ptsA, width: 5 },
       { tone: 'down', points: ptsB, width: 4.4, dashed: true },
     ],
-    p: clamp01(t / 2600), t,
+    p: chartDrawP(t), t,
     yMin: 100, yMax: 500, yFormat: (v) => `$${Math.round(v)}K`,
     xLabels: ['0', '10', '20', '30 yrs'],
     gridLines: 4, fill: true,
   });
-  // endpoint labels
-  const epA = clamp01((t - 2600) / 500), epB = clamp01((t - 1800) / 500);
+  // endpoint labels (T-1 fix — arrive inside the first 2s, not at 1.8s/2.6s)
+  const epA = clamp01((t - 1400) / 500), epB = clamp01((t - 1000) / 500);
   if (epB > 0) {
     ctx.save();
     ctx.globalAlpha = epB;
@@ -583,11 +589,18 @@ export function growthCurvesScene(g: SceneCtx): void {
     ctx.restore();
   }
   // S-05 — the Principal walks to the growing gap and points at it: the hand
-  // rides the curve's leading edge while it grows, then presents the verdict
+  // rides the curve's leading edge while it grows, then presents the verdict.
+  // P-4 companion fix — the endpoint + verdict cards are declared obstacles,
+  // so the tip touches a card EDGE instead of slicing its glyph (the audit
+  // found the sentence-3 tip landing INSIDE the endpoint card).
   dataSceneFigure(g, 2.1, {
     seed: 21,
+    beamObstacles: [
+      { x: chartX + chartW + 38, y: chartY + 6, w: 240, h: 62 },
+      { x: chartX + chartW + 38, y: chartY + 170, w: 380, h: 170 },
+    ],
     focal: (si) => si >= 3
-      ? { x: chartX + chartW + 250, y: chartY + 40 }
+      ? { x: chartX + chartW + 38 - 26, y: chartY + 115 }
       : { x: chartX + chartW * Math.min(1, t / 2600), y: chartY + 150 },
   });
 }
@@ -619,9 +632,10 @@ export function characterMatrixScene(g: SceneCtx): void {
     : -1;
   const fresh = g.sentenceT != null ? clamp01(1 - g.sentenceT / 900) : 0;
   rows.forEach((r, i) => {
-    // L6 — rows arrive from 120ms with a 180ms stagger (was 300/330): the cut
-    // no longer opens on an empty rows region (the t=355s near-empty frame).
-    const ent = clamp01((t - 120 - i * 180) / 450);
+    // L6 + T-1 fix — rows ride the entrance contract (hero row at 40ms, full
+    // grid inside ~0.8s): the cut no longer opens on an empty rows region
+    // (the t=355s near-empty frame).
+    const ent = entClock(t, i);
     if (ent <= 0) return;
     const hot = i === hotIdx;
     // AUDIT R-03 — strip to the hot element: this grid was a reading wall
@@ -672,7 +686,14 @@ export function characterMatrixScene(g: SceneCtx): void {
   // U3.3 + A9 fix (review report) — the eye lands on the row being narrated:
   // the ping moves to the row's NOTE column (x + w·0.72), clear of the LABEL
   // text it used to cross ("REIT distributions" read through the ring).
-  if (hotIdx >= 0) focusPing(ctx, W * 0.30 + W * 0.60 * 0.72, 300 + hotIdx * 88 + 36, g.sentenceT, 76);
+  if (hotIdx >= 0) {
+    focusPing(ctx, W * 0.30 + W * 0.60 * 0.72, 300 + hotIdx * 88 + 36, g.sentenceT, 76);
+    // T-2 fix — the sentence edge sweep: a 140ms gold dash runs the hot row's
+    // perimeter at every sentence boundary — the felt per-sentence state
+    // change the 2% zoom punch could never deliver (sub-perceptual at phone
+    // size). (Benchmark: a visible change every 2-5s in motion explainers.)
+    sentenceEdgeSweep(ctx, { x: W * 0.30, y: 300 + hotIdx * 88, w: W * 0.60, h: 72 }, g.sentenceT);
+  }
   // U6 — the Principal presents the matrix; the hand points at the HOT row
   dataSceneFigure(g, 2.1, {
     seed: 24,
@@ -724,14 +745,14 @@ export function signatureCurveScene(g: SceneCtx): void {
     ptsA.push([i, 2 * Math.pow(1.08, i)]);
     ptsB.push([i, 2 * Math.pow(1.06, i)]);
   }
-  const p = clamp01(t / 3000);
+  const p = chartDrawP(t);
   // draw curves manually for the gap fill
   const yMin = 2, yMax = 14;
   const px = (i: number) => chartX + (i / 25) * chartW;
   const py = (v: number) => chartY + chartH - ((v - yMin) / (yMax - yMin)) * chartH;
   const nShown = Math.max(2, Math.ceil(26 * clamp01(p / 0.62)));
   // gap fill (gold, between the curves once both exist)
-  const gapP = clamp01((t - 1600) / 1200);
+  const gapP = clamp01((t - 1000) / 1100);
   if (gapP > 0) {
     ctx.save();
     ctx.globalAlpha = 0.85;
@@ -778,7 +799,7 @@ export function signatureCurveScene(g: SceneCtx): void {
   glowLine(ctx, pathA, PALETTE.goldBright, 6, 22);
   glowLine(ctx, pathB, '#9BB0D6', 5, 14);
   // labels (fixed positions — never collide with each other or the curves)
-  const la = clamp01((t - 1200) / 500), lb = clamp01((t - 2000) / 500);
+  const la = clamp01((t - 800) / 500), lb = clamp01((t - 1300) / 500);
   if (la > 0) {
     ctx.save();
     ctx.globalAlpha = la;
@@ -795,16 +816,23 @@ export function signatureCurveScene(g: SceneCtx): void {
     ctx.fillText('6% net → $8.6M', chartX + chartW * 0.34, chartY + chartH - 26);
     ctx.restore();
   }
-  // the $5.1M badge — lands with the ping
-  const badgeP = clamp01((t - 3000) / 600);
-  if (badgeP > 0) {
+  // the $5.1M badge — lands with the ping (T-1: arrives at 2.2s, not 3.0s)
+  // U7 — from sentence 4 the badge LEAVES THE CHART and becomes a CAUGHT
+  // plate: it fades out at the chart position while the same card falls into
+  // the Principal's cupped palm (the shareable "he holds the number" beat —
+  // the audit's worked example). Benchmark: character-as-hand beats are what
+  // minimal-character channels are screenshotted for.
+  const badgeP = clamp01((t - 2200) / 600);
+  const holdOn = g.sentenceIdx != null && g.sentenceIdx >= 4;
+  const badgeFade = holdOn ? clamp01((g.sentenceT ?? 0) / 400) : 0;
+  if (badgeP > 0 && badgeFade < 1) {
     const bw = 330, bh = 110;
     // GATE FIX — the badge sat 136px past the 1880 margin (its card to x=2016);
     // pulled to the chart's inner edge
     const bx = chartX + chartW - 260, by = chartY + 60;
     ctx.save();
-    ctx.globalAlpha = badgeP;
-    const ent = springTo(0.8, 1, (t - 3000), 170, 16);
+    ctx.globalAlpha = badgeP * (1 - badgeFade);
+    const ent = springTo(0.8, 1, (t - 2200), 170, 16);
     ctx.translate(bx + bw / 2, by + bh / 2);
     ctx.scale(ent, ent);
     ctx.translate(-bw / 2, -bh / 2);
@@ -814,8 +842,10 @@ export function signatureCurveScene(g: SceneCtx): void {
     ctx.fillStyle = PALETTE.inkSoft;
     ctx.fillText('THE TAX LINE', 30, 90);
     ctx.restore();
-    impactRing(ctx, bx + bw / 2, by + bh / 2, t, 3000, 160, 1.1, PALETTE.gold);
-    softBloom(ctx, W, H, t - 3000, 460, 0.14);
+    if (!holdOn) {
+      impactRing(ctx, bx + bw / 2, by + bh / 2, t, 2200, 160, 1.1, PALETTE.gold);
+      softBloom(ctx, W, H, t - 2200, 460, 0.14);
+    }
   }
   // hold note (U1.3): relocated INTO the badge card's right column at y≈560 —
   // the caption strip is never contested, even during the 4-second hold.
@@ -848,14 +878,29 @@ export function signatureCurveScene(g: SceneCtx): void {
   }
   // S-05 — the Principal walks to the signature curve and POINTS at the
   // growing gap (report §6.4): hand rides the curve's leading edge per
-  // sentence, then presents the $5.1M tax-line badge
+  // sentence, then CAUGHT the $5.1M tax-line plate from sentence 4 (U7).
   dataSceneFigure(g, 2.1, {
     seed: 22,
     // B6c fix (panel review) — the badge is a declared beam obstacle: the
     // pointer stops 14px short of its edge and never crosses "THE TAX LINE".
     beamObstacles: [{ x: chartX + chartW - 260, y: chartY + 60, w: 330, h: 110 }],
+    // U7 — the catch: sentence 4 opens the palm, the plate falls in at +250ms
+    // and stays held through the closing sentences.
+    hold: {
+      size: 300,
+      draw: (c, sz) => {
+        const h = sz * 0.36;
+        glassCard(c, -sz / 2, -h / 2, sz, h, { r: 14, goldEdge: true });
+        goldFillText(c, '$5.1M', -sz / 2 + 26, 6, 44, 800, FONT_DISPLAY);
+        setFont(c, 22, 700, FONT_UI);
+        c.fillStyle = PALETTE.inkSoft;
+        c.fillText('THE TAX LINE', -sz / 2 + 26, h / 2 - 16);
+      },
+    },
+    holdWhen: (si) => si >= 4,
+    holdCatchSi: 4,
     focal: (si) => si >= 3
-      ? { x: chartX + chartW + 215, y: chartY + 115 }
+      ? { x: chartX + chartW - 260 + 330 + 6, y: chartY + 115 }
       : { x: px(Math.max(0, nShown - 1)), y: py(2 * Math.pow(1.08, Math.max(0, nShown - 1))) },
   });
 }
@@ -886,10 +931,10 @@ export function benchmarkBarScene(g: SceneCtx): void {
   // component at recede alpha, so "beat this benchmark" has a visible
   // opponent instead of a slab in a void.
   ctx.save();
-  ctx.globalAlpha = (hotZone === 1 ? RECEDE.cardGlass : 0.72) * clamp01((t - 1200) / 600);
+  ctx.globalAlpha = (hotZone === 1 ? RECEDE.cardGlass : 0.72) * clamp01((t - 800) / 600);
   barRow(ctx, {
     x, y: 248, w, h: 76, label: 'Active-fund drag (for scale)', value: 1.94, maxV: 2.0,
-    p: clamp01((t - 1400) / 900), t, tone: 'platinum', valueText: '≈ 1.94 pts/yr', valueSize: 30,
+    p: clamp01((t - 900) / 900), t, tone: 'platinum', valueText: '≈ 1.94 pts/yr', valueSize: 30,
   });
   ctx.restore();
   ctx.save();
@@ -900,10 +945,13 @@ export function benchmarkBarScene(g: SceneCtx): void {
     sub: 'roughly the tax on its dividends',
   });
   ctx.restore();
-  // U3.3 — focus ping on the value the narration is talking about
-  if (hotZone === 0) focusPing(ctx, x + w * 0.72, 435, g.sentenceT, 96);
+  // U3.3 — focus ping ON the value the narration is talking about.
+  // X-3 fix (visual audit) — the ping moved ONTO the fill tip (value 0.3 at
+  // maxV 0.5 → the fill ends at 60% of the track); the old x+w·0.72 sat on
+  // BARE TRACK past the fill — a ring in empty space (verified t=306s class).
+  if (hotZone === 0) focusPing(ctx, x + w * 0.60 + 12, 435, g.sentenceT, 96);
   // competing pitches fade below the line
-  const compA = clamp01((t - 1600) / 600);
+  const compA = clamp01((t - 1100) / 600);
   if (compA > 0) {
     ctx.save();
     ctx.globalAlpha = compA * (hotZone === 1 ? 1 : 0.85);
@@ -920,7 +968,10 @@ export function benchmarkBarScene(g: SceneCtx): void {
       roundRect(ctx, x - 16, 566, 420, 74, 14);
       ctx.stroke();
       ctx.restore();
-      focusPing(ctx, x + 160, 596, g.sentenceT, 96);
+      // X-3 fix — the verdict ping anchors on the verdict ring's LEFT EDGE,
+      // never over the words ("Most pitches can't." read through the ring).
+      focusPing(ctx, x - 30, 603, g.sentenceT, 72);
+      sentenceEdgeSweep(ctx, { x: x - 16, y: 566, w: 420, h: 74 }, g.sentenceT);
     }
   }
 

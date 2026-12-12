@@ -242,6 +242,28 @@ export function pacingViolations(tl: Timeline): string[] {
   return out;
 }
 
+/** U4 / T-2 (visual audit) — the 2.5-second law as a gate. The old gate's
+ *  6.5s bar let 19 groups through that the audit's filmstrips showed as
+ *  static holds. A group now passes only when its average time per sentence
+ *  is ≤2.5s OR the scene carries a per-sentence restage (the D17 hot-zone
+ *  machinery / edge sweeps / a live figure with visible idle events). Groups
+ *  that fail are listed for the QA report — a red list means the hold will
+ *  read as a slideshow. */
+export function pacingGateV2(tl: Timeline): string[] {
+  const out: string[] = [];
+  const restaged = new Set(['host', 'characterMatrix', 'locationMap', 'taxRates', 'turnoverBars', 'eraBars', 'fiveQuestions', 'hierarchy', 'signatureCurve', 'taxManaged', 'heartbeat', 'memoCard', 'feeChips', 'vendorCompare', 'growthCurves', 'benchmarkBar', 'coldOpen']);
+  for (const b of tl.beats) {
+    const dur = b.endMs - b.startMs;
+    const marks = Math.max(b.sentences.length, 1);
+    const per = dur / marks;
+    const type = b.beat.scene.type;
+    if (per > 2500 && !restaged.has(type)) {
+      out.push(`${b.beat.scene.sceneKey}: ${(per / 1000).toFixed(1)}s/state — add a sentenceIdx restage or a figure event`);
+    }
+  }
+  return out;
+}
+
 /** BGM mood per chapter — travels with the film */
 export const CHAPTER_MOODS: Mood[] = [
   'dark',      // cold open — the $5.1M paradox

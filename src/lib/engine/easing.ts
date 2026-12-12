@@ -147,6 +147,25 @@ export function gapAfter(sentence: string): number {
   return gap;
 }
 
+// ── U4 / T-1 — the FAST-LAYOUT entrance contract ─────────────────────────────
+// Every hard cut used to open 0.5-1.5s of under-construction frame because
+// scene entrances staggered from t≈120ms out to t≈3000ms (verified: at
+// cut+0.02s most data scenes showed title + bare room). Market norm: the hook
+// window is decided in the first ~3s after EVERY "keep watching" checkpoint,
+// and a hard cut is exactly that checkpoint (Ajax Creative 2026; the repo's
+// own P0-1 hook pre-roll). One clock for every scene entrance: the hero
+// element (index 0) lands at 40ms, the full first band within ~1.2s.
+export function entClock(tMs: number, index = 0): number {
+  const START = index <= 0 ? 40 : 120 + index * 90;
+  const DUR = 420;
+  return easeOutCubic(clamp01((tMs - START) / DUR));
+}
+/** Chart draw-on: p reaches 1 by 1.4s (was 2.2-2.6s) — the curve still reads
+ *  as growth, but the scene is legible before the first sentence ends. */
+export function chartDrawP(tMs: number): number {
+  return clamp01(tMs / 1400);
+}
+
 /** split VO text into sentences (abbreviation-guarded) */
 export function splitSentences(text: string): string[] {
   const out: string[] = [];

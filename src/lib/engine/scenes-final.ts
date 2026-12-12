@@ -5,8 +5,8 @@
 
 import { SceneCtx } from './scene-context';
 import { PALETTE, RECEDE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, FONT_DISPLAY, FONT_UI, kicker, chip, diamond, goldRule, drawAlphaGlyph } from './theme';
-import { clamp01, easeOutCubic, springTo, hash01 } from './easing';
-import { goldDust, impactRing, softBloom, godRays, bokehField, floatY, focusPing } from './fx';
+import { clamp01, easeOutCubic, springTo, hash01, entClock } from './easing';
+import { goldDust, impactRing, softBloom, godRays, bokehField, floatY, focusPing, sentenceEdgeSweep } from './fx';
 import { panelTitle } from './charts';
 import { paintStage } from './stage';
 import { dataSceneFigure } from './scenes-figure';
@@ -105,7 +105,9 @@ export function hierarchyScene(g: SceneCtx): void {
   const phaseH = (s.phase ?? 'both') as 'tiers' | 'benchmark' | 'both';
   if (phaseH !== 'benchmark') {
     TIERS.forEach((tr, i) => {
-      const ent = clamp01((t - 500 + i * 900) / 700);
+      // T-1 fix — the tier stack rides the entrance contract (the save asset
+      // is complete inside ~1.2s of the cut; was 500+i·900 over 700ms).
+      const ent = entClock(t, i * 2);
       if (ent <= 0) return;
       ctx.save();
       ctx.globalAlpha = ent;
@@ -139,6 +141,9 @@ export function hierarchyScene(g: SceneCtx): void {
       chip(ctx, tr.verdict, lx + w - 320, ly + h / 2 - 26, { size: 28, gold: tr.tone === 'gold' });
       ctx.restore();
     });
+    // T-2 fix — the hierarchy's tier block sweeps its edge on every sentence
+    // boundary: the save asset re-answers the narration on the long hold.
+    sentenceEdgeSweep(ctx, { x: W * 0.10, y: 292, w: W * 0.80, h: 450 }, g.sentenceT);
   } else {
     // S44 fix (review report) — the benchmark phase kept the frame to the
     // footer while the tier CARDS vanished (the "screenshot this" save asset
@@ -275,6 +280,10 @@ export function fiveQuestionsScene(g: SceneCtx): void {
     if (asksNow && (g.sentenceT ?? 9999) < 340) {
       focusPing(ctx, x + 76, y + h / 2, g.sentenceT, 56);
     }
+    // T-2 fix — the asked card's edge sweep marks the question per sentence
+    if (hot) {
+      sentenceEdgeSweep(ctx, { x, y, w, h }, g.sentenceT);
+    }
   });
   // S-05 — the Principal presents each question as it is asked (report §6.4):
   // palm open at the hot card, idle stance during the two intro sentences
@@ -358,6 +367,19 @@ export function endScreenScene(g: SceneCtx): void {
   goldRule(ctx, W * 0.78, H * 0.30 + 26, 420, clamp01((t - 700) / 600));
   // the brand α — the ONE shared brand vector, drawn on (D16)
   drawAlphaGlyph(ctx, W * 0.78 - 72, H * 0.46 + 52, 104, PALETTE.gold, 8, clamp01((t - 900) / 800));
+  // SB-9 fix (visual audit) — the right half gets a real call-to-action: a
+  // gold subscribe chip under the brand glyph fills the empty column and
+  // gives the end hold a browse-driver (the audit's endScreen finding).
+  const subA = clamp01((t - 1500) / 500);
+  if (subA > 0) {
+    ctx.save();
+    ctx.globalAlpha = subA;
+    chip(ctx, 'SUBSCRIBE', W * 0.78, H * 0.66, { size: 30, gold: true, center: true });
+    setFont(ctx, 24, 600, FONT_UI);
+    ctx.fillStyle = PALETTE.inkMuted;
+    ctx.fillText('Every number sourced. Both sides, always.', W * 0.78, H * 0.74);
+    ctx.restore();
+  }
   ctx.textAlign = 'left';
   ctx.restore();
 }

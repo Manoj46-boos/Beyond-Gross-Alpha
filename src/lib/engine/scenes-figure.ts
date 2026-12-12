@@ -19,7 +19,7 @@
  * by a presenter-laser read: dark casing + gold core + landing pulse + dot.
  */
 import { SceneCtx } from './scene-context';
-import { poseAt, drawStickman, applyMood, companionArm, companionArmL, rodTipScreen, shoulderScreen, armReachPx, walkIn, ROD_LEN_LOCAL, type Pose } from './stickman';
+import { poseAt, drawStickman, applyMood, companionArm, companionArmL, palmPosition, rodTipScreen, shoulderScreen, armReachPx, walkIn, ROD_LEN_LOCAL, type Pose } from './stickman';
 import { PALETTE, rgba, tagGraphic } from './theme';
 import { clamp01, clamp, easeOutCubic } from './easing';
 
@@ -49,6 +49,17 @@ export interface FigureOpts {
    *  stance px, return an impactT ONLY when the body stands within 140px of
    *  the landing datum; undefined = the chart lands without a body squash. */
   impactNear?: (px: number) => number | undefined;
+  /** U7 (visual audit) — CATCH-AND-HOLD: while holdWhen(si) is true the near
+   *  arm releases the datum, opens palm-up at chest height, and the named
+   *  element falls the last 28px into the cupped hand (settle bounce + contact
+   *  shadow + body squash through impactT). The drop is clocked to the CATCH
+   *  sentence's onset (holdCatchSi): the prop lands 250ms into that sentence
+   *  and stays held for later sentences. The scene draws nothing at the datum
+   *  while held — the number is IN his hand, not on the chart. */
+  hold?: { size: number; draw: (ctx: CanvasRenderingContext2D, size: number, enter: number) => void };
+  holdWhen?: (si: number) => boolean;
+  /** the sentence index whose onset animates the catch (fall + settle + squash) */
+  holdCatchSi?: number;
 }
 
 /** B6 fix (frame-review §A6/P1.5) — the 2-segment "hop" router is RETIRED.
@@ -179,6 +190,18 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
       focal = { x: (basePx < o.x ? o.x - PAD : o.x + o.w + PAD), y: focal.y };
     }
   }
+  // P-4 fix (visual audit) — point mode never lands ON a glyph: when the
+  // datum sits inside a declared rect (a value card, a label column), the
+  // tip touches that rect's NEAR BORDER − 26px instead of the digits
+  // themselves. A line through "23.8%" reads as strikethrough — the opposite
+  // of emphasis; edge contact reads as touching the element.
+  if (opts.mode !== 'present' && focal && opts.beamObstacles?.length) {
+    const hit = opts.beamObstacles.find((o) =>
+      focal.x > o.x - 6 && focal.x < o.x + o.w + 6 && focal.y > o.y - 6 && focal.y < o.y + o.h + 6);
+    if (hit) {
+      focal = { x: (basePx < hit.x ? hit.x - 26 : hit.x + hit.w + 26), y: focal.y };
+    }
+  }
   const prevFocal = (si > 0) ? opts.focal(si - 1) : null;
   // U1 — pointer geometry: the solve length IS the draw length (ROD_LEN_LOCAL).
   const tipLenLocal = ROD_LEN_LOCAL;
@@ -218,6 +241,15 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     }
   }
 
+  // U7 — CATCH-AND-HOLD state: the arm releases the sight line and cups under
+  // the drop zone; the prop falls in after the body draws. The drop clock is
+  // the CATCH sentence's onset (pure function of si + sentenceT), so re-renders
+  // of frame N stay bit-identical to a sequential render (the A8 law).
+  const holding = !!(opts.hold && opts.holdWhen?.(si) && !opts.avoid);
+  const holdCatch = holding && si === (opts.holdCatchSi ?? si);
+  const holdAge = holdCatch ? (sentenceT ?? 0) - 250 : holding ? 1e7 : -1e9;
+  const holdRest = { x: px + 150, y: groundY - 420 };
+
   if (opts.avoid) {
     // review fix #37 — the duck now READS: arms in, weight drops (rootY +6
     // local ≈ 11px), and the whole stance shifts away from the incoming stamp.
@@ -227,7 +259,12 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     // visible body event, not a 12° lean nobody can see).
     pose.lean -= 2.6; pose.torsoTilt -= 1.6; pose.rAU -= 12; pose.lAU += 10;
     pose.rootY += 6;
-    px = Math.max(W * 0.06, px - 70);
+    // C-5 fix (visual audit) — the duck keeps the FULL silhouette inside the
+    // frame: the old W*0.06 clamp (115px) put the rig-2.1 figure's left edge
+    // at ~10px — visibly cut by the frame on the film's most serious beat
+    // (verified t=775s). The floor is W*0.095 (182px) and the shift shortens
+    // to 60px so the duck reads without exiting.
+    px = Math.max(W * 0.095, px - 60);
     if (opts.avoidSince != null) {
       const age = t - opts.avoidSince;
       if (age >= 0 && age < 280) {
@@ -237,6 +274,13 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
         pose.rAU -= 6 * flinch;
       }
     }
+  } else if (holding) {
+    // U7 — the near arm releases the sight line and cups under the drop zone;
+    // the eyes stay on the last datum (he caught it, he looks at it).
+    companionArm(pose, px, groundY, rigScale, holdRest, 'present', { instance: `d${g.chapterIdx}`, now: t });
+    pose.hand = 'cup';
+    pose.lAU = -13 + Math.sin(t / 3400 + 1.9) * 2.4;
+    pose.lAL = 11;
   } else if (focal && !walking) {
     // Law 3 — the eyes saccade to the datum at sentence onset (the head tilt
     // rides the same lead via vel's head-lag channel)
@@ -273,6 +317,18 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     rAU: pose.rAU - (walking ? walking.pose.rAU : posePrev.rAU),
   };
 
+  // P-1 fix (visual audit) — ONE POINTER: the laser decision is computed
+  // BEFORE the body draws, so the baton can be suppressed on exactly the
+  // frames the beam carries the sight line. Two overlapping pointers for one
+  // datum read as a rendering error (verified: turnoverBars 305.5s,
+  // diDecay 1045-1060s, benchmarkBar 1270s).
+  let laserOn = false;
+  if (armFocal && !opts.avoid && !walking && opts.mode !== 'present' && !holding) {
+    const shPre = shoulderScreen(pose, px, groundY, rigScale);
+    const reachPre = armReachPx(rigScale, pointerPx);
+    laserOn = Math.hypot(armFocal.x - shPre.x, armFocal.y - shPre.y) > reachPre;
+  }
+
   // Phase 2.3 law (report §6.4) — the figure owns the left margin and may
   // slightly overlap a scene's label column: overlap creates depth. The draw
   // is tagged OWNED so the QA text gate reads figure/label proximity as the
@@ -283,8 +339,35 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     reflection: true,
     rimBoost: 0.05,
     vel,
-    impactT: opts.impactNear ? opts.impactNear(px) : opts.impactT,
+    hideRod: laserOn, // P-1 — the laser replaces the baton beyond reach
+    impactT: holding && holdAge >= 0 && holdAge < 900
+      ? t - (sentenceT ?? 0) + 250
+      : (opts.impactNear ? opts.impactNear(px) : opts.impactT),
   }, opts.seed ?? 11));
+
+  // U7 — the caught element: falls the last 28px into the cupped palm, takes
+  // a damped settle bounce, and a contact shadow gathers under it. Paints
+  // AFTER the figure so the fingers wrap the prop (the S-01 contact law).
+  if (holding && opts.hold && holdAge > -1e8) {
+    const palm = palmPosition(pose, 1, px, groundY, rigScale);
+    const enter = clamp01((holdAge + 650) / 650);
+    const fall = Math.pow(easeOutCubic(enter), 2.0);
+    const settle = holdAge > 0 ? Math.sin(holdAge / 90) * 4 * Math.exp(-holdAge / 260) : 0;
+    const hy = palm.y - opts.hold.size * 0.5 - 6 - (1 - fall) * 28 + settle;
+    ctx.save();
+    ctx.translate(palm.x, hy);
+    if (enter > 0.75) {
+      ctx.save();
+      ctx.globalAlpha = 0.28 * ((enter - 0.75) / 0.25);
+      ctx.fillStyle = 'rgba(2,4,9,0.6)';
+      ctx.beginPath();
+      ctx.ellipse(0, opts.hold.size * 0.52, opts.hold.size * 0.42, opts.hold.size * 0.09, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    opts.hold.draw(ctx, opts.hold.size, enter);
+    ctx.restore();
+  }
 
   // U1 — the presenter laser: when the focal lies beyond arm + pointer, the
   // bridge is a DARK-CASED gold beam ending 14px short of the datum where a
@@ -298,16 +381,17 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   // thickens 2.4→3.6px so the pointer reads as a deliberate instrument, not
   // a chart scratch; (4) the landing dot uses armFocal (the ring's datum) so
   // dot and ring can never separate during the look-then-reach lead window.
-  if (armFocal && !opts.avoid && !walking && opts.mode !== 'present') {
-    const sh = shoulderScreen(pose, px, groundY, rigScale);
-    const reach = armReachPx(rigScale, pointerPx);
-    const dist = Math.hypot(armFocal.x - sh.x, armFocal.y - sh.y);
-    if (dist > reach) {
+  if (laserOn && armFocal) {
       // UP-1.1/UP-1.2 (review report) — the beam departs from the DRAWN tip:
       // rodTipScreen shares drawStickman's exact rod axis (wrist cock + vel
       // follow-through + droop), so baton, beam and datum are one line.
-      // (B6: the beam only runs in 'point' mode — the origin is the rod tip)
-      const tip = rodTipScreen(pose, px, groundY, rigScale, vel.rAL, 'point', ROD_LEN_LOCAL);
+      // P-1 fix (visual audit) — with the baton SUPPRESSED (one-pointer law)
+      // the beam projects from INSIDE the drawn hand (16 local ≈ the palm
+      // plane, under the curled index): the origin sits under the glove
+      // silhouette so the sight line reads as leaving the FINGERS — the
+      // panel round 2 measured the 26-local origin a glove-width short of
+      // the drawn index tip at 415s.
+      const tip = rodTipScreen(pose, px, groundY, rigScale, vel.rAL, 'point', 16);
       const a = clamp01((sentenceT ?? 0) / 160) * (speaking ? 0.95 : 0.5);
       if (a > 0.02) {
         const end = beamDatum(tip, armFocal, opts.beamObstacles);
@@ -361,6 +445,5 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
         });
         ctx.restore();
       }
-    }
   }
 }

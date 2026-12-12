@@ -6,8 +6,8 @@
 
 import { SceneCtx } from './scene-context';
 import { PALETTE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, FONT_DISPLAY, FONT_UI, kicker, chip, hexLerp, fitText, dimRect, tagGraphic, goldRule } from './theme';
-import { clamp01, clamp, easeOutCubic, easeInOutCubic, springTo, hash01 } from './easing';
-import { goldDust, impactRing, softBloom, glowLine, spinToken, floatY, microShake, focusPing } from './fx';
+import { clamp01, clamp, easeOutCubic, easeInOutCubic, springTo, hash01, entClock, chartDrawP } from './easing';
+import { goldDust, impactRing, softBloom, glowLine, spinToken, floatY, microShake, focusPing, sentenceEdgeSweep } from './fx';
 import { panelTitle, barRow, statCard, lineChart } from './charts';
 import { RECEDE } from './theme';
 import { paintStage } from './stage';
@@ -229,7 +229,10 @@ export function heartbeatScene(g: SceneCtx): void {
     ctx.restore();
   }
   // the $48B counter
-  const ca = clamp01((t - 1600) / 700);
+  // R-1c fix (visual audit) — the card arrives at 0.7s (was 1.6s): sentences
+  // 0-2 used to play on token + floating ring only, the $48B card invisible
+  // under its recede alpha — the beat's first third on a near-empty frame.
+  const ca = clamp01((t - 700) / 600);
   if (ca > 0) {
     ctx.save();
     ctx.globalAlpha = ca * (hi === 1 || hi < 0 ? 1 : RECEDE.cardGlass);
@@ -300,13 +303,13 @@ export function distribBarsScene(g: SceneCtx): void {
   const x = W * 0.30, w = W * 0.42;
   ctx.save();
   ctx.globalAlpha = hotZone === 1 || hotZone === 2 ? RECEDE.cardGlass : 1;
-  barRow(ctx, { x, y: 345, w, h: 120, label: 'Equity mutual funds', value: 57, maxV: 100, p: clamp01((t - 300) / 900), t, landT: 1250, tone: 'down', valueText: '57%' });
+  barRow(ctx, { x, y: 345, w, h: 120, label: 'Equity mutual funds', value: 57, maxV: 100, p: clamp01((t - 100) / 900), t, landT: 1250, tone: 'down', valueText: '57%' });
   ctx.restore();
   ctx.save();
   ctx.globalAlpha = hotZone === 0 || hotZone === 2 ? RECEDE.cardGlass : 1;
   // FIX F3 — barRow returns the ETF row's FILLED TIP: the punchline's contact
   // devices anchor to it instead of painting over the verdict text.
-  const tipEtf = barRow(ctx, { x, y: 535, w, h: 120, label: 'Equity ETFs', value: 6, maxV: 100, p: clamp01((t - 1300) / 900), t, landT: 2250, tone: 'up', valueText: '6%' });
+  const tipEtf = barRow(ctx, { x, y: 535, w, h: 120, label: 'Equity ETFs', value: 6, maxV: 100, p: clamp01((t - 650) / 900), t, landT: 2250, tone: 'up', valueText: '6%' });
   ctx.restore();
   // U-01 — the dimRect veils over the labeled rows are retired (the rows
   // recede via their own alpha); nothing sits over text.
@@ -380,17 +383,23 @@ export function taxManagedScene(g: SceneCtx): void {
   // the scene's punchline (7.16 − 6.76 = 0.40%/yr) inside the card.
   ctx.save();
   ctx.globalAlpha = hotZone === 1 ? RECEDE.cardGlass : 1;
-  barRow(ctx, { x, y: 345, w, h: 150, label: 'Tax-managed small-cap', value: 7.16, maxV: 8, p: clamp01((t - 300) / 900), t, landT: 1250, tone: 'gold', valueText: '7.16%', sub: '10-yr after-tax return' });
+  barRow(ctx, { x, y: 345, w, h: 150, label: 'Tax-managed small-cap', value: 7.16, maxV: 8, p: clamp01((t - 100) / 900), t, landT: 1250, tone: 'gold', valueText: '7.16%', sub: '10-yr after-tax return' });
   ctx.restore();
   ctx.save();
   ctx.globalAlpha = hotZone === 0 ? RECEDE.cardGlass : 1;
-  barRow(ctx, { x, y: 555, w, h: 150, label: 'Plain small-cap index', value: 6.76, maxV: 8, p: clamp01((t - 1300) / 900), t, landT: 2250, tone: 'platinum', valueText: '6.76%', sub: '10-yr after-tax return' });
+  barRow(ctx, { x, y: 555, w, h: 150, label: 'Plain small-cap index', value: 6.76, maxV: 8, p: clamp01((t - 650) / 900), t, landT: 2250, tone: 'platinum', valueText: '6.76%', sub: '10-yr after-tax return' });
   ctx.restore();
   // the zone a sentence does NOT own recedes; the hot zone gets a fresh gold
   // edge pulse on every sentence boundary (barRow manages its own alpha)
   // U-01 — veils over the labeled rows retired (rows recede via own alpha)
-  if (hotZone === 0) focusPing(ctx, x + w * 0.5, 420, g.sentenceT, 100);
-  if (hotZone === 1) focusPing(ctx, x + w * 0.5, 630, g.sentenceT, 100);
+  if (hotZone === 0) {
+    focusPing(ctx, x + w * 0.5, 420, g.sentenceT, 100);
+    sentenceEdgeSweep(ctx, { x: x - 12, y: 345, w: w + 24, h: 174 }, g.sentenceT);
+  }
+  if (hotZone === 1) {
+    focusPing(ctx, x + w * 0.5, 630, g.sentenceT, 100);
+    sentenceEdgeSweep(ctx, { x: x - 12, y: 555, w: w + 24, h: 174 }, g.sentenceT);
+  }
   if (hotZone >= 0) {
     const hy = hotZone === 0 ? 345 : hotZone === 1 ? 555 : 350;
     const hx = hotZone === 2 ? x + w + 28 : x - 12;
@@ -458,7 +467,8 @@ export function pitchDeckScene(g: SceneCtx): void {
   panelTitle(ctx, 'Where the private banks live', W * 0.10, 210, W * 0.7, t / 2400, { kickerText: 'Lever 4 · Net worth > $5M' });
   const items = ['Direct indexing', 'Exchange funds', 'Tax-aware long-short'];
   items.forEach((it, i) => {
-    const ent = clamp01((t - 300 - i * 380) / 600);
+    // T-1 fix — the deck tiles ride the entrance contract
+    const ent = entClock(t, i);
     if (ent <= 0) return;
     ctx.save();
     ctx.globalAlpha = ent;
@@ -548,7 +558,7 @@ export function diMosaicScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
   paintStage(ctx, W, H, t, {});
   panelTitle(ctx, 'Direct indexing: harvest the fifty that are down', W * 0.10, 210, W * 0.8, t / 2400, { kickerText: 'Lever 4 · Direct indexing' });
-  const shatter = clamp01((t - 500) / 1200);
+  const shatter = clamp01((t - 300) / 1000);
   // A5/U-10 — clears the figure silhouette
   const bx = W * 0.245, by = 350, bw = 240, bh = 300;
   // the single ETF block dissolving into shards — L-05: presence floors at
@@ -664,11 +674,11 @@ export function diDecayScene(g: SceneCtx): void {
   const fresh = g.sentenceT != null ? clamp01(1 - g.sentenceT / 900) : 0;
   ctx.save();
   ctx.globalAlpha = hotZone === 1 || hotZone === 2 ? RECEDE.cardGlass : 1;
-  barRow(ctx, { x, y: 345, w, h: 120, label: 'Years 1–5', value: 69, maxV: 80, p: clamp01((t - 300) / 900), t, landT: 1250, tone: 'up', valueText: '69 bps/yr', sub: 'average tax benefit' });
+  barRow(ctx, { x, y: 345, w, h: 120, label: 'Years 1–5', value: 69, maxV: 80, p: clamp01((t - 100) / 900), t, landT: 1250, tone: 'up', valueText: '69 bps/yr', sub: 'average tax benefit' });
   ctx.restore();
   ctx.save();
   ctx.globalAlpha = hotZone === 0 || hotZone === 2 ? RECEDE.cardGlass : 1;
-  barRow(ctx, { x, y: 590, w, h: 120, label: 'Years 6–10', value: 9, maxV: 80, p: clamp01((t - 1300) / 900), t, landT: 2250, tone: 'down', valueText: '9 bps/yr', sub: 'as the portfolio appreciates' });
+  barRow(ctx, { x, y: 590, w, h: 120, label: 'Years 6–10', value: 9, maxV: 80, p: clamp01((t - 650) / 900), t, landT: 2250, tone: 'down', valueText: '9 bps/yr', sub: 'as the portfolio appreciates' });
   ctx.restore();
   // U-01 — veils over the labeled rows retired (rows recede via own alpha)
   if (hotZone === 0) focusPing(ctx, x + w * 0.5, 405, g.sentenceT, 100);
@@ -739,11 +749,10 @@ export function exchangeFundScene(g: SceneCtx): void {
   // S39 fix (review report) — the lock phase is a FRESH composition: the $1T
   // stat card no longer re-enters behind the padlock (the old lock phase
   // re-showed phase 1's card, so the "fresh cut" was not fresh).
-  const sa = phaseXF === 'lock' ? 0 : clamp01((t - 300) / 700);
-  // $1T stat (S-05 — shifted right of the figure margin)
-  // review fix #48 — the card widens to 520 so the BlackRock label holds ~24px
-  // (the old 470px card shrank it to the 18px floor); the pool shifts right
-  // to keep the 8px gutter.
+  const sa = phaseXF === 'lock' ? 0 : entClock(t, 0);
+  // $1T stat (S-05 — shifted right of the figure margin). X-2 fix (visual
+  // audit): statCard's measured stack keeps the 88px '$1T+' clear of its
+  // 2-line label (it used to print over 'SINGLE STOCK', verified t=1090s).
   if (sa > 0) {
     ctx.save();
     ctx.globalAlpha = sa;
@@ -752,7 +761,7 @@ export function exchangeFundScene(g: SceneCtx): void {
     ctx.restore();
   }
   // pool diagram: concentrated shares in → diversified basket out
-  const pa = clamp01((t - (phaseXF === 'lock' ? 200 : 1100)) / 700);
+  const pa = clamp01((t - (phaseXF === 'lock' ? 200 : 500)) / 600);
   if (pa > 0 && phaseXF !== 'lock') {
     ctx.save();
     ctx.globalAlpha = pa;
@@ -813,7 +822,9 @@ export function exchangeFundScene(g: SceneCtx): void {
     ];
     const bx = W * 0.285, by = 356, bw = W * 0.50, bh = 58;
     bars.forEach((b, i) => {
-      const bEnt = clamp01((t - 500 - i * 900) / 600);
+      // T-1 fix — the lock ladder rides the entrance contract (was 500+i·900:
+      // the exchange-fund lock phase opened on ~1s of figure + title only).
+      const bEnt = entClock(t, i);
       if (bEnt <= 0) return;
       const y = by + i * 92;
       ctx.save();
@@ -881,9 +892,12 @@ export function exchangeFundScene(g: SceneCtx): void {
   dataSceneFigure(g, 2.1, {
     seed: 43,
     mode: 'present',
+    // X-2 companion fix (visual audit) — the $1T card is a declared obstacle
+    // in the pool phase too, so the present palm stops at its border instead
+    // of touching the '$1T+' glyph (verified on the after-render crop).
     beamObstacles: phaseXF === 'lock'
       ? [{ x: W * 0.285, y: 300, w: W * 0.50, h: 430 }, { x: W * 0.845 - 44, y: 400, w: 88, h: 140 }]
-      : undefined,
+      : [{ x: W * 0.24, y: 300, w: 460, h: 250 }],
     focal: (si) => (phaseXF === 'lock'
       ? (si <= 3
         ? { x: W * 0.285 - 34, y: 356 + Math.min(3, si) * 92 + 16 }
@@ -922,7 +936,7 @@ export function longShortScene(g: SceneCtx): void {
   lineChart(ctx, {
     x, y: 360, w, h: 316,
     series: [{ tone: 'up', points: ptsL, width: 4.6 }],
-    p: clamp01(t / 2200), t,
+    p: chartDrawP(t), t,
     // review fix #49 — the chart carries axis values: indexed to the 100
     // starting level so the shapes read as numbers, not decoration.
     yMin: 60, yMax: 140, yFormat: (v) => `${Math.round(v) - 100 >= 0 ? '+' : ''}${Math.round(v) - 100}%`,
@@ -935,7 +949,7 @@ export function longShortScene(g: SceneCtx): void {
   lineChart(ctx, {
     x, y: 360, w, h: 316,
     series: [{ tone: 'down', points: ptsS, width: 4.6 }],
-    p: clamp01(t / 2200), t,
+    p: chartDrawP(t), t,
     yMin: 60, yMax: 140, yFormat: (v) => `${Math.round(v) - 100 >= 0 ? '+' : ''}${Math.round(v) - 100}%`,
     xLabels: ['', '', '', ''],
     gridLines: 0, showAxis: false,
@@ -944,10 +958,12 @@ export function longShortScene(g: SceneCtx): void {
   setFont(ctx, 28, 700, FONT_UI);
   ctx.fillStyle = PALETTE.up;
   ctx.globalAlpha = hotZone === 2 ? 0.55 : hotZone === 1 ? 0.45 : 1;
-  ctx.fillText('LONG basket — losses to harvest', x + 20, 350);
+  ctx.fillText('LONG basket — losses to harvest', x + 20, 344);
   ctx.fillStyle = '#F08A8D';
   ctx.globalAlpha = hotZone === 2 ? 0.55 : hotZone === 0 ? 0.45 : 1;
-  ctx.fillText('SHORT basket — losses to harvest', x + 20, 748);
+  // SB-6 fix (visual audit) — the SHORT legend drops 8px clear of the x-label
+  // row (the chart foot was the frame's most crowded band).
+  ctx.fillText('SHORT basket — losses to harvest', x + 20, 756);
   ctx.globalAlpha = 1;
   if (hotZone === 0) focusPing(ctx, x + w - 16, 424, g.sentenceT, 100);
   if (hotZone === 1) focusPing(ctx, x + w - 16, 640, g.sentenceT, 100);

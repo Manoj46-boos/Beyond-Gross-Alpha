@@ -284,6 +284,15 @@ export function drawFrame(
     floor: !isFullCard && !isStatement && type !== 'secCase',
     sheen: 0.8, // U4.2 — the sheen sweep stays on through the statement family
   });
+  // U6 / X-4 fix (visual audit) — the statement-family brightness floor: the
+  // dark room + dim veils + vignette stacked into bottom-decile frames on
+  // phones (policyRisk t=955s rendered near-black in its lower half; rehook
+  // t=805s read dim overall). One measured bg2 wash lifts the room so navy
+  // reads as navy at auto-brightness without touching text contrast.
+  if (isStatement) {
+    ctx.fillStyle = rgba(PALETTE.bg2, 0.16);
+    ctx.fillRect(0, 0, W, H);
+  }
 
   // ── scene drawer ──
   if (beat && group) {

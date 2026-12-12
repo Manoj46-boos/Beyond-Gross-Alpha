@@ -351,6 +351,43 @@ export function focusPing(
   impactRing(ctx, x, y, sentenceT, 40, r, 0.85, col);
 }
 
+// ── U4 / T-2 — the sentence edge sweep ───────────────────────────────────────
+/** A 140ms pale-gold dash that runs along the named element's perimeter at
+ *  every sentence boundary. The old per-sentence reveal punch (a 2% zoom)
+ *  computed below the perception threshold at phone size — motion budget
+ *  spent without effect. A light change at the element's edge is caught
+ *  peripherally and MARKS what the new sentence talks about (the D17 hot-zone
+ *  restage for scenes without a dedicated hot state). Pure function of t. */
+export function sentenceEdgeSweep(
+  ctx: CanvasRenderingContext2D,
+  bbox: { x: number; y: number; w: number; h: number },
+  sentenceT: number | null | undefined,
+): void {
+  if (sentenceT == null || sentenceT < 0 || sentenceT > 140) return;
+  const p = sentenceT / 140;
+  const perim = 2 * (bbox.w + bbox.h);
+  const d = p * perim;
+  const LEN = Math.min(220, perim * 0.22);
+  const pt = (dd: number): [number, number] => {
+    const q = ((dd % perim) + perim) % perim;
+    if (q < bbox.w) return [bbox.x + q, bbox.y];
+    if (q < bbox.w + bbox.h) return [bbox.x + bbox.w, bbox.y + (q - bbox.w)];
+    if (q < 2 * bbox.w + bbox.h) return [bbox.x + bbox.w - (q - bbox.w - bbox.h), bbox.y + bbox.h];
+    return [bbox.x, bbox.y + bbox.h - (q - 2 * bbox.w - bbox.h)];
+  };
+  ctx.save();
+  ctx.lineWidth = 2.6;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(233,199,102,0.85)';
+  ctx.beginPath();
+  const [x0, y0] = pt(d);
+  const [x1, y1] = pt(d + LEN);
+  ctx.moveTo(x0, y0);
+  ctx.lineTo(x1, y1);
+  ctx.stroke();
+  ctx.restore();
+}
+
 // ── soft bloom (reveal flash) ────────────────────────────────────────────────
 export function softBloom(ctx: CanvasRenderingContext2D, W: number, H: number, age: number, dur = 420, strength = 0.16): void {
   if (age < 0 || age > dur) return;

@@ -319,8 +319,11 @@ export function coldOpenScene(g: SceneCtx): void {
     ctx.restore();
     // AUDIT R-01 — the tax-line seal (full-size, over the dim): the gold
     // band lands where the narration says the money left.
+    // SB-1 fix (visual audit) — bandY drops to H·0.49: the old H·0.475 put the
+    // band's top edge 5px INTO the gold card's bottom border (verified t=20s);
+    // now 11px clear of the card above and 32px clear of the red card below.
     if (restage > 0) {
-      const bandY = H * 0.475;
+      const bandY = H * 0.49;
       const bw = W * 0.42 * easeOutCubic(restage);
       ctx.save();
       ctx.globalAlpha = restage;
@@ -386,8 +389,8 @@ export function gapBarsScene(g: SceneCtx): void {
   // AUDIT K-03 — barRow returns the filled tip (bx+fw). The old ping sat at a
   // fixed track fraction (x + w·0.62), which on the 17% row floats ~290px past
   // the fill in empty track — a gold ring on nothing, read as a render glitch.
-  const tipA = barRow(ctx, { x, y, w, h: rh, label: 'Asked for tax guidance', value: 92, maxV: 100, p: clamp01((t - 300) / 900), t, landT: 1250, tone: 'gold', valueText: '92%' });
-  const tipB = barRow(ctx, { x, y: y + rh + 70, w, h: rh, label: 'After-tax drives decisions', value: 17, maxV: 100, p: clamp01((t - 1300) / 900), t, landT: 2250, tone: 'down', valueText: '17%' });
+  const tipA = barRow(ctx, { x, y, w, h: rh, label: 'Asked for tax guidance', value: 92, maxV: 100, p: clamp01((t - 100) / 900), t, landT: 1250, tone: 'gold', valueText: '92%' });
+  const tipB = barRow(ctx, { x, y: y + rh + 70, w, h: rh, label: 'After-tax drives decisions', value: 17, maxV: 100, p: clamp01((t - 650) / 900), t, landT: 2250, tone: 'down', valueText: '17%' });
   // U4.1 — the survey chip arrives with sentence 2, not with the layout
   if (idx >= 1) {
     const chipA = g.sentenceIdx != null ? clamp01((g.sentenceT ?? 0) / 500) : clamp01((t - 1500) / 500);
