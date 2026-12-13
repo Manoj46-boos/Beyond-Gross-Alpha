@@ -25,6 +25,18 @@ export interface RestageRect { x: number; y: number; w: number; h: number; }
  *  per-sentence change declare an editMap (real recompositions, not strobes).
  *  (Benchmark: a felt change every 3-5s — through edits, not frame-wide
  *  flashes.) Pure function of (sentenceT, sentenceIdx). */
+/** U5 (frame-quality audit) — the reusable three-stage recomposition driver.
+ *  Maps the playing sentence onto 0|1|2 through the beat's declared editMap
+ *  bands, so a long hold renders as three DIFFERENT compositions (which
+ *  element is hot, which recedes, where the verdict sits) instead of one
+ *  layout with a 140ms edge flick. Scenes pair this with real layout deltas.
+ *  (Benchmark: a felt change every 3-8s — the working editing norm.) */
+export function stage3(sentenceIdx: number | null | undefined, bands: [number, number]): 0 | 1 | 2 {
+  const si = sentenceIdx ?? -1;
+  if (si < 0) return 0;
+  return si >= bands[1] ? 2 : si >= bands[0] ? 1 : 0;
+}
+
 export function restageHotZone(
   ctx: CanvasRenderingContext2D,
   bbox: RestageRect,

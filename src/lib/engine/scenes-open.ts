@@ -229,9 +229,15 @@ export function coldOpenScene(g: SceneCtx): void {
   // 1.5s light blade; beat 2 cuts to the two big numbers. All entrance clocks
   // are beat-local (beatT) so each state animates fresh on its cut.
   if (mode === 'numbers') {
-    // the two numbers, fading in from the dark on their own cut
-    const a1 = clamp01((beatT - 200) / 900);
-    const a2 = clamp01((beatT - 2100) / 900);
+    // the two numbers — U3/S6 (frame-quality audit): the beat cut used to
+    // open on ~0.7s of near-empty navy (a1 faded over 900ms from 200ms, a2
+    // from 2100ms; verified t≈16s — the figure gesturing at nothing inside
+    // the 20-second hook). Both numerals now PRE-ROLL at readable alpha on
+    // the cut frame with the count-up running by 120ms — the same entrance
+    // contract the split statement already ships. (Benchmark: the 3-second
+    // decision window — a beat cut may never open on a void.)
+    const a1 = Math.max(beatT < 120 ? 0.85 : 0, easeOutCubic(clamp01((beatT - 40) / 500)));
+    const a2 = Math.max(beatT < 120 ? 0.80 : 0, easeOutCubic(clamp01((beatT - 140) / 600)));
     // AUDIT R-01 — the numbers beat held ONE layout for ~16s. Phase 3.1
     // completes the choreography: at the "It left through the tax line"
     // sentences (index ≥3, beat-clock fallback for QA timing), the room
@@ -674,6 +680,16 @@ export function quietBeatScene(g: SceneCtx): void {
   // invisible. The label rises to 52px ink and the anchor's horizon glow runs
   // at FULL strength on quiet beats (the room stays alive through the silence).
   statementAnchor(ctx, W, H, g.chapterIdx, t, s.ghost, { glowBoost: true });
+  // U9/S7 (frame-quality audit) — luminance floor for the held-silence beat:
+  // the audit's first pass used a bg2 wash and the panel MEASURED it darker
+  // (28.3 → 27.6 mean luma — bg2 sits UNDER the anchor room's lit gradients).
+  // The lift is now a bg3 (lighter navy) veil at 0.55 + the director's
+  // quietBeat-only vignette floor (0.36): navy reads as navy, and the frame
+  // climbs out of the stalled-stream band. Verified by the dark-frame probe.
+  ctx.save();
+  ctx.fillStyle = rgba('#1B2742', 0.55);
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
   // P0-2 (BGA visual review L3) — keep the silence in the AUDIO, not the
   // pixels: the line sits on a dark-glass gold-edged card so the held-silence
   // frame carries a legible, screenshot-able payload instead of one dim line

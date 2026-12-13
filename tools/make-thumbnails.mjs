@@ -58,4 +58,18 @@ for (let v = 0; v < 5; v++) {
   fs.writeFileSync(file, canvas.toBuffer('image/png'));
   console.log(`wrote ${file}`);
 }
+// U10 (frame-quality audit) — T4 (the Principal + the $5.1M gap) ships as the
+// DEFAULT thumbnail: the face-plus-one-number pattern dominates finance-
+// education click-through (the audit's R-05 benchmark). Written as
+// thumbnail_DEFAULT.png so the upload pick is unambiguous — and it renders
+// through the SAME rebuilt rig as the film, so the signature character on the
+// thumbnail always matches the character on screen.
+{
+  const canvas = createCanvas(1280, 720);
+  const ctx = canvas.getContext('2d');
+  drawThumbnail(ctx, 1280, 720, 3, 'Beyond Gross Alpha');
+  const file = path.join(OUT, 'thumbnail_DEFAULT.png');
+  fs.writeFileSync(file, canvas.toBuffer('image/png'));
+  console.log(`wrote ${file} (T4 shipped as default)`);
+}
 console.log('thumbnails done →', OUT);

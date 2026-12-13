@@ -158,7 +158,11 @@ export function feeChipsScene(g: SceneCtx): void {
     // hours fall FASTER (violet, dashed) — two crossing series, grid + axes.
     const squeezePts: [number, number][] = [[0, 100], [25, 88], [50, 76], [75, 70], [100, 66]];
     lineChart(ctx, {
-      x: x2 + 90, y: y2 + 84, w: 560, h: 250,
+      x: x2 + 90, y: y2 + 84, w: 560, h: 230,
+      // S4-class fix (frame-quality audit) — the chart height drops 250 → 230:
+      // the bottom gridline's y-label ("59") sat at baseline ~728, inside 24px
+      // of the takeaway at 742 — a text-collision violation on the sweep
+      // (t≈155-160s). The plot shortens; the divergence story is unchanged.
       series: [
         { tone: 'gold', points: squeezePts, width: 5 },
         // S21 (visual audit) — the violet series' start caps at 118 (was
@@ -973,8 +977,7 @@ export function benchmarkBarScene(g: SceneCtx): void {
   // X-3 fix (visual audit) — the ping moved ONTO the fill tip (value 0.3 at
   // maxV 0.5 → the fill ends at 60% of the track); the old x+w·0.72 sat on
   // BARE TRACK past the fill — a ring in empty space (verified t=306s class).
-  if (hotZone === 0) focusPing(ctx, x + w * 0.60 + 12, 435, g.sentenceT, 96);
-  // competing pitches fade below the line
+  if (hotZone === 0) focusPing(ctx, x + w * 0.60 + 12, 435, g.sentenceT, 96);  // competing pitches fade below the line
   const compA = clamp01((t - 1100) / 600);
   if (compA > 0) {
     ctx.save();
@@ -1024,9 +1027,19 @@ export function benchmarkBarScene(g: SceneCtx): void {
     holdCatchSi: 3,
     holdRestDy: 130, // U8 touch-up (review) — the caught card sits at chest height, clear of the face
     impactNear: (pxs: number) => nearLanding(pxs, [x + w * 0.60], [1250], t),
+    // S3 (frame-quality audit) — both bar rows are DECLARED obstacles: the
+    // gold laser sliced horizontally through the benchmark fill with the
+    // landing dot stamped inside it (verified t≈1269s). The datum now sits
+    // 8px ABOVE the row's top border at the fill tip: the beam ends at the
+    // row's border (beamDatum) and the ring lands beside the fill tip — the
+    // bar is marked, never sliced.
+    beamObstacles: [
+      { x, y: 248, w, h: 76 },
+      { x, y: 360, w, h: 150 },
+    ],
     focal: (si) => (si >= 3 ? null
       : si <= 2
-        ? { x: x + w * 0.72, y: 435 }
+        ? { x: x + w * 0.60 + 12, y: 352 }
         : { x: x + 160, y: 596 }),
   });
 }

@@ -508,20 +508,26 @@ export function drawAlphaGlyph(ctx: CanvasRenderingContext2D, x: number, y: numb
   ctx.stroke();
   // stroke 2 — the leg (draw-on 0.62..1): enters top-right, crosses the
   // bowl's right side, kicks to the baseline
+  // S12/U10 (frame-quality audit) — the leg STARTS ON the bowl's 2 o'clock
+  // edge (was outside-top at (cx+r·0.95, cy−r·1.08)): the detached start +
+  // long kick read as a MAGNIFYING GLASS at 104px on the end screen (verified
+  // t≈1417s). From the bowl's own edge with the widened serif the glyph reads
+  // as the letter alpha — the brand mark, legible as a letter.
   if (g > 0.62) {
     const q = clamp01((g - 0.62) / 0.38);
-    const sx = cx + r * 0.95, sy = cy - r * 1.08;
+    const sx = cx + r * 0.72, sy = cy - r * 0.62;
     const mx = cx + r * 0.32, my = cy + r * 0.12;
     const ex = cx + r * 1.42, ey = y;
     ctx.beginPath();
     ctx.moveTo(sx, sy);
     ctx.quadraticCurveTo(sx + (mx - sx) * q, sy + (my - sy) * q, mx + (ex - mx) * q, my + (ey - my) * q);
     ctx.stroke();
-    // stroke 3 — the foot serif at the baseline
+    // stroke 3 — the foot serif at the baseline (widened to 1.3× for the
+    // letterform read)
     if (q > 0.8) {
       ctx.beginPath();
-      ctx.moveTo(ex - lineWidth * 1.05, ey);
-      ctx.lineTo(ex + lineWidth * 0.95, ey);
+      ctx.moveTo(ex - lineWidth * 1.3, ey);
+      ctx.lineTo(ex + lineWidth * 1.3, ey);
       ctx.stroke();
     }
   }

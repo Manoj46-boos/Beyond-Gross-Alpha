@@ -159,20 +159,27 @@ const SCENE_FULL_BBOX: Record<string, { x: number; y: number; w: number; h: numb
   gapBars: { x: 230, y: 130, w: 1580, h: 610 },
   feeChips: { x: 185, y: 130, w: 1705, h: 610 },
   memoCard: { x: 100, y: 215, w: 1405, h: 580 }, // S3 gate fix (audit) — includes the left human-fear paragraph column (the old bbox started at the memo card, so close-up phases slid the paragraph to x≈32)
-  taxRates: { x: 130, y: 125, w: 1660, h: 655 },
+  taxRates: { x: 130, y: 125, w: 1780, h: 700 }, // S9 follow-up (gate sweep) — the assumption footnote reaches x=1901 and y=790: the old 1660×655 bbox let the close-up phase push it past the margin (t≈285s)
   growthCurves: { x: 120, y: 125, w: 1690, h: 875 },
   signatureCurve: { x: 45, y: 125, w: 1465, h: 875 },
   waterfall: { x: 45, y: 125, w: 1835, h: 875 },
   vendorCompare: { x: 185, y: 125, w: 1415, h: 620 },
-  bpsCompare: { x: 185, y: 125, w: 1210, h: 650 },
+  bpsCompare: { x: 185, y: 125, w: 1690, h: 650 }, // S9 follow-up — the right-column note wraps to x≈1842 (the old 1210 bbox under-declared it; t≈530s)
+  locationMap: { x: 130, y: 125, w: 1755, h: 655 }, // S9 follow-up — the ROTH column's chips reach x≈1918 (t≈440s)
   distribBars: { x: 45, y: 125, w: 1730, h: 875 },
+  heartbeat: { x: 45, y: 125, w: 1875, h: 875 }, // S9 follow-up — the $48B card reaches x≈1862: declared so the close-up clamp protects it
   taxManaged: { x: 185, y: 125, w: 1640, h: 615 },
   pitchDeck: { x: 180, y: 125, w: 1705, h: 625 },
   exchangeFund: { x: 45, y: 125, w: 1670, h: 875 },
   longShort: { x: 185, y: 125, w: 1625, h: 640 },
-  benchmarkBar: { x: 130, y: 125, w: 1660, h: 655 },
+  benchmarkBar: { x: 130, y: 125, w: 1730, h: 655 }, // S9 follow-up 2 — the ghost row's value text reaches x≈1835 (t≈1265s)
+  rehook: { x: 45, y: 125, w: 1840, h: 875 }, // S9 follow-up 2 — the ghost PART numeral reaches x≈1880
+  plumbing: { x: 45, y: 125, w: 1880, h: 875 }, // S9 follow-up 2 — the promise ribbon text reaches x≈1880
   hierarchy: { x: 185, y: 125, w: 1545, h: 645 },
   finalLines: { x: 130, y: 125, w: 1660, h: 655 },
+  statement: { x: 45, y: 125, w: 1900, h: 875 }, // S9 follow-up 3 — statementAnchor's ghost PART numeral reaches x≈1886
+  turnCard: { x: 45, y: 125, w: 1900, h: 875 },
+  policyRisk: { x: 45, y: 125, w: 1900, h: 875 },
 };
 
 // ── frame ────────────────────────────────────────────────────────────────────
@@ -222,7 +229,11 @@ export function drawFrame(
       for (const sen of beat.sentences) {
         const bl = sen.startMs - group.startMs;
         if (bl > 0 && bl - lastPunchBl >= 4000) {
-          revealPunch = Math.max(revealPunch, scalePunch(gt - bl, 160, 0.02));
+          // P3 (frame-quality audit) — the reveal punch rises 2% → 3.6%, the
+          // amplitude the repo itself measured as the perception floor
+          // (FIX M3 raised the cut punches to 3.6-3.8% but left the reveal
+          // at the sub-perceptual 2%).
+          revealPunch = Math.max(revealPunch, scalePunch(gt - bl, 160, 0.036));
           lastPunchBl = bl;
         }
       }
@@ -249,34 +260,49 @@ export function drawFrame(
         // intent); the room around it may crop instead.
         const statementFam = sceneType === 'statement' || sceneType === 'finalLines' || sceneType === 'turnCard' || sceneType === 'policyRisk';
         const cu = (beat.beat.scene.closeup ?? DEFAULT_CLOSEUP) as { x: number; y: number; w: number; h: number };
-        // UP-6 (S-06) — the close-up must CROSS the perception threshold or it
-        // is not a cut: the zoom floors at 1.18× (payoff fit, capped 1.30).
-        const m = 120;
+      // UP-6 (S-06) — the close-up must CROSS the perception threshold or it
+      // is not a cut: the zoom floors at 1.18× (payoff fit, capped 1.30).
+      // S9 (frame-quality audit) — the union-fit margin drops 120 → 40px: at
+      // 120 the wide-bbox scenes (benchmarkBar/taxRates/waterfall, uw
+      // 1660-1835) fitted at 0.92-1.01× — the close phase was a zoom-OUT and
+      // the alternation never registered. At 40 the same scenes fit at
+      // 1.01-1.12×. The cap and the clamp use the SAME 40px margin (see
+      // capU/lo* below), so the zoom gain can never push text inside the
+      // 40px frame margin — the brokerageStatement title sat at x=31 in the
+      // first after-render with an 8px clamp (gate-caught, fixed same day).
+      const m = 40;
         const full = SCENE_FULL_BBOX[sceneType] ?? DEFAULT_FULL;
         // S2/S3-gate fix (audit) — the clamp rect is the UNION of the declared
         // payoff rect and the scene's full-content bbox: a payoff-only clamp
         // slid the scene's TITLE (signatureCurve t≈405s) and side paragraphs
         // (memoCard t≈200s) inside the 40px margin during close-up phases —
         // 78 gate EDGE violations, all one class. The zoom keeps the union
-        // fully on-frame (8px hard margin); the floor applies only when the
-        // union fits at it.
+        // fully on-frame with the 40px text margin; the floor applies only
+        // when the union fits at it.
         const ux0 = Math.min(cu.x, full.x), uy0 = Math.min(cu.y, full.y);
         const ux1 = Math.max(cu.x + cu.w, full.x + full.w), uy1 = Math.max(cu.y + cu.h, full.y + full.h);
         const uw = ux1 - ux0, uh = uy1 - uy0;
+        // S9 follow-up (gate sweep) — the fit/cap/clamp margin carries 12px of
+        // DRIFT HEADROOM: the close phase adds drift(gt,3)*10 on top of the
+        // clamp, which pushed content 1-2px inside the 40px margin on the
+        // first after-sweep (brokerageStatement t≈135s). Budget the drift in.
+        const cm = m + 12;
         const fitU = Math.min((W - 2 * m) / uw, (H - 2 * m) / uh);
-        const capU = Math.min((W - 16) / uw, (H - 16) / uh);
+        const capU = Math.min((W - 2 * cm) / uw, (H - 2 * cm) / uh);
         const s = Math.min(statementFam ? 1.22 : 1.30,
-          uw * 1.18 <= W - 16 && uh * 1.18 <= H - 16
+          uw * 1.18 <= W - 2 * cm && uh * 1.18 <= H - 2 * cm
             ? Math.max(1.18, Math.min(fitU, capU))
             : Math.min(fitU, capU),
           capU);
         let cdx = -((ux0 + ux1) / 2 - W / 2) * s + drift(gt, 3) * 10;
         let cdy = -((uy0 + uy1) / 2 - H / 2) * s + drift(gt, 9) * 6;
-        // union clamp — the whole union rect stays fully visible
-        const loX = 8 - W / 2 - (ux0 - W / 2) * s;
-        const hiX = (W - 8) - W / 2 - (ux1 - W / 2) * s;
-        const loY = 8 - H / 2 - (uy0 - H / 2) * s;
-        const hiY = (H - 8) - H / 2 - (uy1 - H / 2) * s;
+        // union clamp — the whole union rect stays ≥40px inside the frame
+        // even at the drift extremes (headroom above); the U2 caption-guard
+        // clamp runs after the branch
+        const loX = cm - W / 2 - (ux0 - W / 2) * s;
+        const hiX = (W - cm) - W / 2 - (ux1 - W / 2) * s;
+        const loY = cm - H / 2 - (uy0 - H / 2) * s;
+        const hiY = (H - cm) - H / 2 - (uy1 - H / 2) * s;
         cdx = loX <= hiX ? Math.min(hiX, Math.max(loX, cdx)) : (loX + hiX) / 2;
         cdy = loY <= hiY ? Math.min(hiY, Math.max(loY, cdy)) : (loY + hiY) / 2;
         camEff = { dx: cdx, dy: cdy, scale: s };
@@ -289,6 +315,19 @@ export function drawFrame(
   const punchAge = group ? t - group.startMs : 9999;
   // FIX M3 — the beat-entrance punch raised to 3.6% (was 2.2%), same hold
   const punch = scalePunch(punchAge, 240, 0.036) * cutPunch * revealPunch;
+  // U2/S1 (frame-quality audit) — the caption guard is CAMERA-AWARE.
+  // CAPTION_SAFE_TOP (786) is design-space, but scenes render inside this
+  // camera transform: scale up to 1.10 (+punches) plus ±22px of drift maps
+  // design y=786 to screen y up to ~832 — inside the two-row caption pill
+  // whose top sits at 796 (verified: benchmarkBar t≈1269s takeaway half-
+  // hidden behind the pill; taxRates t≈288s footnote behind the pill glass).
+  // The clamp pulls the frame back up so the guard line never crosses the
+  // pill top, at any zoom, drift or punch the engine can produce.
+  const GUARD_Y = 786, PILL_TOP = 792;
+  const guardScreen = H / 2 + (GUARD_Y - H / 2) * camEff.scale * punch + camEff.dy;
+  if (guardScreen > PILL_TOP) {
+    camEff = { ...camEff, dy: camEff.dy - (guardScreen - PILL_TOP) };
+  }
   setCamState(camEff.dx, camEff.dy, camEff.scale * punch);
   ctx.translate(W / 2 + camEff.dx, H / 2 + camEff.dy);
   ctx.scale(camEff.scale * punch, camEff.scale * punch);
@@ -518,7 +557,7 @@ export function drawFrame(
   // S-09 — the statement-family vignette drops 0.6 → 0.5: with the stronger
   // bg2 wash above, the residual corner crush no longer pulls the bottom
   // third to near-black on OLED auto-brightness.
-  vignette(ctx, W, H, isStatement ? 0.5 : 0.75);
+  vignette(ctx, W, H, type === 'quietBeat' ? 0.36 : isStatement ? 0.5 : 0.75);
   drawGrain(ctx, W, H, t, isStatement ? 0.06 : 0.10);
 
   // global fades: fade-in from dark (navy, not white) + fade-out

@@ -10,7 +10,7 @@ import { clamp01, easeOutCubic, easeInOutCubic, springTo, hash01, fmtComma, entC
 import { goldDust, impactRing, softBloom, glowLine, spinToken, floatY, microShake, focusPing, impactPuff, sentenceEdgeSweep } from './fx';
 import { panelTitle, waterfall, donut, column, dotGrid, barRow, statCard, lineChart, labelColWidth } from './charts';
 import { paintStage } from './stage';
-import { dataSceneFigure, nearLanding } from './scenes-figure';
+import { dataSceneFigure, nearLanding, heroPlate } from './scenes-figure';
 
 // ── G5 — the location map (three columns) ────────────────────────────────────
 const LOC_COLUMNS = [
@@ -213,10 +213,15 @@ export function trapTileScene(g: SceneCtx): void {
 
   // UP-3 (review report) — the Principal presents the trap: the index finger
   // rides the conversion-flow row (the sentence's subject), verdict later.
+  // S3 (frame-quality audit) — the trap card is a DECLARED obstacle: the rod
+  // tip stops at the card's near border −26px (the P-4 law) instead of
+  // slicing the flow words — the baton crossed "tax-exempt interest"
+  // (verified t≈479s). A line through a number reads as strikethrough.
   dataSceneFigure(g, 2.1, {
     seed: 33,
     mood: 'neutral',
     mode: 'point',
+    beamObstacles: [{ x, y, w, h }],
     focal: (si) => (si <= 1
       ? { x: W * 0.12 + W * 0.76 * 0.5, y: 480 }
       : { x: W * 0.12 + W * 0.76 * 0.5, y: 590 }),
@@ -356,10 +361,17 @@ export function bpsCompareScene(g: SceneCtx): void {
   // FIX G1 — bottom device (review fix #29 — the takeaway was quoting the TLH
   // rule "$3,000 cap" on the ASSET-LOCATION beat; it now carries this beat's
   // own conclusion, so the screenshot line matches the narration)
-  takeaway(ctx, W * 0.165, 700, W * 0.80, 'Real money — but capped by your tax-advantaged space.', clamp01((t - 2400) / 600), 30, { clearOf: FIGURE_SPAN_PX }); // S12 v2 — baseline 700: the panel measured the 740 baseline's band sharing pixels with the caption pill's 793 top border zone
+  // S4 (frame-quality audit) — baseline 700 → 752: at 700 the takeaway
+  // PRINTED ON TOP of the Goldman bar's sub-label (row y=550 + h=120 + 26 =
+  // 696 — two 30px lines superimposed into unreadable garbage, verified
+  // t≈535s). 752 clears the sub-label by 26px and sits under the U2
+  // camera-aware caption guard (786).
+  takeaway(ctx, W * 0.165, 752, W * 0.80, 'Real money — but capped by your tax-advantaged space.', clamp01((t - 2400) / 600), 30, { clearOf: FIGURE_SPAN_PX });
 
   // UP-3 (review report) — the Principal presents the two bars: open palm at
   // the hot bar's fill tip (Vanguard 30bps / Goldman 45bps per sentence).
+  // U6 — at the Goldman sentence (si 2) the 45+ bps plate falls into the
+  // cupped palm and holds: the beat's payoff number is caught, not pointed at.
   dataSceneFigure(g, 2.1, {
     seed: 34,
     mood: 'neutral',
@@ -367,6 +379,9 @@ export function bpsCompareScene(g: SceneCtx): void {
     focal: (si) => (si === 1
       ? { x: x + w * 0.52, y: 430 }
       : { x: x + w * 0.78, y: 610 }),
+    hold: { size: 280, draw: (c, sz) => heroPlate(c, sz, '45+ bps', 'PER YEAR') },
+    holdWhen: (si) => si >= 2, holdCatchSi: 2,
+    holdRestDy: 180, // the caught plate sits at belly height, clear of the face (the U8 touch-up law)
   });
 }
 
@@ -376,20 +391,24 @@ export function tlhMechanicScene(g: SceneCtx): void {
   paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 }, tone: 'gold' }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'Sell the loss. Keep the exposure. Bank the tax asset.', W * 0.10, 210, W * 0.8, t / 2400, { kickerText: 'Lever 2 · The mechanic' });
 
-  const stepW = W * 0.26;
+  const stepW = W * 0.24;
   // FIX F8 — fixed vertical rhythm per card, with RESERVED slots: visual
   // (cy), the BANK card's "TAX ASSET" tag, the stage label, two sub lines.
   // The old stack ran the TAX ASSET tag ~8px above the stage label and the
   // wrapped sub-caption 16px from the card bottom — the middle card (the one
   // the mechanism is named after) rendered as a cramped stack.
+  // S3-class gate fix (after-sweep) — the three cards re-seat INSIDE the
+  // 40px margin: the old 0.25/0.49/0.73 + 0.26W put the third card's right
+  // edge at x=1901 (the "REPLACE, not identical" label crossed the margin
+  // every frame, t≈565-585s). 0.24/0.475/0.71 + 0.24W ends the row at 1825.
   const y = 460, hC = 290;
   // A5/U-10 fix (frame-review §A5) — the stage row shifts right of the
   // figure silhouette (rig 2.1 span ≈430px): his head no longer crosses the
   // SELL card while he walks the mechanic.
   const stages = [
-    { label: 'SELL the position', sub: 'down 20% — realize the loss', x: W * 0.25, tone: 'down' },
-    { label: 'BANK the loss', sub: 'offsets gains · $3,000/yr income · carries forward', x: W * 0.49, tone: 'gold' },
-    { label: 'REPLACE, not identical', sub: 'similar exposure — never “substantially identical”', x: W * 0.73, tone: 'up' },
+    { label: 'SELL the position', sub: 'down 20% — realize the loss', x: W * 0.24, tone: 'down' },
+    { label: 'BANK the loss', sub: 'offsets gains · $3,000/yr income · carries forward', x: W * 0.475, tone: 'gold' },
+    { label: 'REPLACE, not identical', sub: 'similar exposure — never “substantially identical”', x: W * 0.71, tone: 'up' },
   ];
   stages.forEach((st, i) => {
     const ent = clamp01((t - 400 - i * 900) / 600);
@@ -531,7 +550,12 @@ export function washSaleScene(g: SceneCtx): void {
   const phase = ((s.phase ?? 'both') === 'auto'
     ? ((g.sentenceIdx ?? 0) >= 1 ? 'destroyed' : 'calendar')
     : (s.phase ?? 'both')) as 'calendar' | 'destroyed' | 'both';
-  const showCal = phase !== 'destroyed';
+  // S8 (frame-quality audit) — the calendar strip STAYS through the destroyed
+  // phase as receded context (the engine's own one-state RECEDE law — the
+  // strip already dims to RECEDE alphas whenever hotZone === 1): the destroyed
+  // phase used to render title + one card + a dead lower-left third for ~15s
+  // (verified t≈602s). No new content — the beat's own graphic remains.
+  const showCal = true;
   const showCard = phase !== 'calendar';
   // calendar bracket: 30 days before + sale + 30 days after
   // U6 (review fix #61) — the figure owns the left margin; the strip shifts
@@ -741,7 +765,11 @@ export function waterfallScene(g: SceneCtx): void {
   // outcome, and explicit DELTA chips (wash-sale −0.26, costs −0.13) so the
   // visual performs the subtraction the VO describes. (Benchmark: the chart
   // the high-RPM audience screenshots must not mislead.)
-  const S5X = W * 0.34, S5W = W * 0.40, S5Y = 300, S5H = 390;
+  const S5X = W * 0.34, S5W = W * 0.40, S5Y = 300, S5H = 356;
+  // S4-class gate fix (after-sweep) — the bridge shortens 390 → 356: the
+  // wrapped column labels reached baseline 748 and the camera's close-phase
+  // scale landed them inside the caption pill band (t≈620s). Chart + labels
+  // now end ~40px higher; the bridge proportions are unchanged.
   const bridge = [
     { label: 'Gross alpha', v: 1.08, tone: 'gold', col: PALETTE.goldBright, deep: PALETTE.goldDeep },
     { label: 'Wash-sale compliant', v: 0.82, tone: 'down', col: PALETTE.down, deep: PALETTE.downDeep },
@@ -818,10 +846,17 @@ export function waterfallScene(g: SceneCtx): void {
   }
   // S-05 — the Principal catches the waterfall's last column: open palm
   // presented under the surviving alpha
+  // U6 (frame-quality audit) — the catch-and-hold grammar on the beat's hero
+  // number: at the costs sentence (si 4) the 0.95% plate falls INTO the cupped
+  // palm and stays held for the rest of the beat — the number is in his hand,
+  // not only on the chart. (Benchmark: contact truth on every act payoff.)
   dataSceneFigure(g, 2.1, {
     seed: 31,
     mode: 'present',
     focal: () => ({ x: W * 0.34 + W * 0.40 * (5 / 6), y: 545 }),
+    hold: { size: 300, draw: (c, sz) => heroPlate(c, sz, '0.95%', 'WHAT SURVIVES') },
+    holdWhen: (si) => si >= 4, holdCatchSi: 4,
+    holdRestDy: 180, // the caught plate sits at belly height, clear of the face (the U8 touch-up law)
   });
 }
 
@@ -1264,7 +1299,11 @@ export function secCaseScene(g: SceneCtx): void {
   dataSceneFigure(g, 2.1, {
     seed: 34,
     mood: 'urgent',
-    avoid: t > 3200,
+    // U6 (frame-quality audit) — the duck holds through the stamp beats and
+    // RELEASES at the verdict sentence (si 4): he stands back up and catches
+    // the case's verdict plate — "SEC · $9M" — into the cupped palm. The
+    // stamp's impact beat keeps the duck while it lands.
+    avoid: t > 3200 && (g.sentenceIdx ?? 0) < 4,
     avoidSince: 3200, // FLAW B10 — keys the visible lean-away flinch
     impactT: 3200,
     // FLAW A5 / UPG R4a — the press card is a declared obstacle: the beam can
@@ -1278,5 +1317,10 @@ export function secCaseScene(g: SceneCtx): void {
     focal: (si) => (si <= 3
       ? { x: x + w / 2 + (w - 110 - w / 2), y: y + h / 2 + (194 + 3 * 74 + 20 - h / 2) }
       : null),
+    // U6 — the verdict plate caught at the final sentence (report U6: he
+    // picks the verdict up; the case's payoff is IN his hand).
+    hold: { size: 300, draw: (c, sz) => heroPlate(c, sz, 'SEC · $9M', 'BETTERMENT, 2023') },
+    holdWhen: (si) => si >= 4, holdCatchSi: 4,
+    holdRestDy: 180, // the caught plate sits at belly height, clear of the face (the U8 touch-up law)
   });
 }

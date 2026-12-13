@@ -552,9 +552,14 @@ export function drawStatement(
     setFont(ctx, 34, 500, FONT_UI);
     // U8 (review fix #44) — statement-family sub-lines are narration-critical:
     // inkSoft replaces inkMuted so the phone floor keeps them readable.
+    // S1-class gate fix (after-sweep) — the sub baseline caps at the caption
+    // guard: two-line statements pushed it to 789 design (PAST the 786 guard)
+    // and the camera's drift landed it inside the pill zone (policyRisk,
+    // t≈955-970s). The foot offset drops 60 → 24, so even a two-line
+    // statement's sub sits at ≤753 design — above the guard with margin.
     ctx.fillStyle = PALETTE.inkSoft;
     ctx.textAlign = 'center';
-    ctx.fillText(opts.sub, W / 2, H * 0.44 + total * size * 1.22 + 60);
+    ctx.fillText(opts.sub, W / 2, Math.min(H * 0.44 + total * size * 1.22 + 24, 753));
     ctx.textAlign = 'left';
   }
   ctx.restore();

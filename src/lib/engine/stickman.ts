@@ -334,10 +334,14 @@ function jointCap(ctx: CanvasRenderingContext2D, x: number, y: number, r: number
   // UP-2 — cap drops to 0.46r and starts from the DARK blend: on the full-res
   // crops the 0.62r mid-tone disc still read as a hinge pin at both elbows
   // and both knees; at 0.46r under the crease it is a shadow, not a part.
-  g.addColorStop(0, far ? hexLerp(SUIT.mid, SUIT.dark, 0.55) : hexLerp(SUIT.mid, SUIT.dark, 0.42));
-  g.addColorStop(1, far ? SUIT.dark : hexLerp(SUIT.mid, SUIT.dark, 0.62));
+  // C3 (frame-quality audit) — final softening: 0.40r with the fill pulled
+  // toward the limb's mid tone. At rig 2.6 the residual disc still read as a
+  // dark hinge at the elbows/knees on the t=65s crop; at 0.40r and this
+  // contrast the joint is a sleeve shadow at every scale in the film.
+  g.addColorStop(0, far ? hexLerp(SUIT.mid, SUIT.dark, 0.42) : hexLerp(SUIT.mid, SUIT.dark, 0.30));
+  g.addColorStop(1, far ? hexLerp(SUIT.mid, SUIT.dark, 0.78) : hexLerp(SUIT.mid, SUIT.dark, 0.52));
   ctx.beginPath();
-  ctx.arc(x, y, r * 0.46, 0, Math.PI * 2);
+  ctx.arc(x, y, r * 0.40, 0, Math.PI * 2);
   ctx.fillStyle = g;
   ctx.fill();
 }
@@ -757,31 +761,25 @@ function drawFace(
   hg.addColorStop(1, HAIR.dark);
   const hairPath = (): void => {
     ctx.beginPath();
-    // FLAW A1 (BGA visual review) — the previous mass reached −1.30R crown /
-    // −1.24R nape and read as a silver swim-cap ≈ 40% of the head's area at
-    // host scale. This rebuild cuts the mass ~40%: crown ≤ −1.10R, nape
-    // ≤ −0.92R, three sharper silhouette notches, a visible temple taper and
-    // the same 0.05–0.14R forehead band. The seam + strands (below) now carry
-    // the grooming read instead of the blob. (Benchmark: the code's own
-    // CHARACTER LAW acceptance — "the T4 thumbnail at 320px reads as the
-    // Beyond Gross Alpha gentleman"; verified on the rendered T4/T5.)
-    // nape — breaks the skull just enough to read as hair, not a helmet
-    ctx.moveTo(-R * 0.94, R * 0.26);
-    ctx.quadraticCurveTo(-R * 1.06, -R * 0.30, -R * 0.82, -R * 0.92);
-    // crown — low asymmetric crest, no beanie dome
-    // R3 — crown clips to -1.02R (was -1.10/-1.05/-1.09): the last residual
-    // dome read as a fitted cap once the palette went warm-platinum; the
-    // flatter crown + the deeper parting seam carry the grooming read instead
-    ctx.quadraticCurveTo(-R * 0.58, -R * 1.02, -R * 0.10, -R * 0.99);
-    ctx.quadraticCurveTo(R * 0.36, -R * 1.02, R * 0.62, -R * 0.88);   // notch 1
-    ctx.quadraticCurveTo(R * 0.84, -R * 0.92, R * 0.94, -R * 0.62);   // notch 2
-    ctx.quadraticCurveTo(R * 1.02, -R * 0.38, R * 0.92, -R * 0.18);   // notch 3 dip
-    ctx.quadraticCurveTo(R * 1.00, -R * 0.06, R * 0.88, R * 0.08);    // temple
-    // front hairline — the forehead band stays hair-to-brow clear
-    ctx.quadraticCurveTo(R * 0.70, -R * 0.38, R * 0.40, -R * 0.54);
-    ctx.quadraticCurveTo(R * 0.04, -R * 0.60, -R * 0.36, -R * 0.54);  // parting dip
-    ctx.quadraticCurveTo(-R * 0.66, -R * 0.44, -R * 0.84, -R * 0.10);
-    ctx.quadraticCurveTo(-R * 0.92, R * 0.08, -R * 0.94, R * 0.26);   // nape close
+    // U4-1 (frame-quality audit) — hair v3: the beanie read came from the FLAT
+    // crown (a cap silhouette hugs the skull). The crown now BREAKS the skull
+    // upward with a two-step quiff — real swept-back volume — while the nape,
+    // notches and forehead band stay as audited. (Benchmark: the CHARACTER LAW
+    // 320px test — a man, not a man in a cap.)
+    // nape — hugs the skull, breaks at the occiput
+    ctx.moveTo(-R * 0.92, R * 0.30);
+    ctx.quadraticCurveTo(-R * 1.04, -R * 0.28, -R * 0.80, -R * 0.86);
+    // crown — two-step quiff rising ABOVE the skull line, swept back
+    ctx.quadraticCurveTo(-R * 0.52, -R * 1.16, -R * 0.16, -R * 1.12);  // quiff lift
+    ctx.quadraticCurveTo(R * 0.24, -R * 1.10, R * 0.52, -R * 0.98);    // crest falls
+    ctx.quadraticCurveTo(R * 0.82, -R * 0.84, R * 0.94, -R * 0.56);    // notch 1
+    ctx.quadraticCurveTo(R * 1.02, -R * 0.34, R * 0.92, -R * 0.14);    // notch 2
+    ctx.quadraticCurveTo(R * 0.98, R * 0.00, R * 0.86, R * 0.10);      // temple
+    // hairline — high forehead band, temple taper, parting dip
+    ctx.quadraticCurveTo(R * 0.66, -R * 0.40, R * 0.34, -R * 0.56);
+    ctx.quadraticCurveTo(-R * 0.06, -R * 0.62, -R * 0.44, -R * 0.52);  // parting dip
+    ctx.quadraticCurveTo(-R * 0.72, -R * 0.40, -R * 0.84, -R * 0.06);
+    ctx.quadraticCurveTo(-R * 0.92, R * 0.10, -R * 0.92, R * 0.30);
     ctx.closePath();
   };
   ctx.fillStyle = hg;
@@ -1413,12 +1411,10 @@ export function drawStickman(
     ctx.moveTo(-8, 3.4);
     ctx.lineTo(19.5, 3.0);
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(212,175,55,0.5)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(-7.5, 1.8);
-    ctx.lineTo(19.8, 1.4);
-    ctx.stroke();
+    // U4-3/C4 (frame-quality audit) — the gold welt stroke is RETIRED: at
+    // every rig scale the 1.5px gold line under the sole rendered as a yellow
+    // strip under each foot — a skateboard read exactly where the viewer's
+    // eye anchors for weight. (Benchmark: the ONE GOLD RULE — glasses only.)
     ctx.restore();
   };
   legDraw(-1);
@@ -1665,7 +1661,13 @@ export function drawStickman(
   // 0.55 → 0.30, and the medallion survives only at >= 2.6 — "discovered on
   // pause" is now true on screen at every scale. (Benchmark: the code's own
   // ONE GOLD RULE — the glasses rims are the only planned gold accent.)
-  if (scale >= 2.4) {
+  // U4-4/C5 (frame-quality audit) — the pocket-watch chain is RETIRED from the
+  // on-screen silhouette: even gated to host scale and alpha 0.30, the ribbon
+  // + medallion rendered as a chain-and-pendant lying across the tie knot on
+  // the host scenes (verified on the t=65s full-res crop). The glasses rims
+  // stay the figure's one gold accent. (Benchmark: the ONE GOLD RULE.)
+  const CHAIN_ON = false;
+  if (CHAIN_ON && scale >= 2.4) {
   ctx.save();
   ctx.translate(-shW * 0.42, shY + 22);
   ctx.rotate(tieSwayDeg * 0.4 * D2R);
@@ -1824,11 +1826,12 @@ export function drawStickman(
     // two-value finger pass in drawHand keeps fingers as fingers.
     // UP-2.9 (review report) — below ~11px of hand on screen the 4-finger fan
     // collapses into a claw; drawHand switches to a two-segment mitten + thumb.
-    // S-01 — small-hand threshold 24px → 20px of on-screen size: at data-scene
-    // rigs (2.1) the far hand measured 22px and collapsed into the two-capsule
-    // mitten branch; the full finger-fan draw at 22px is legible and kills the
-    // cream-fin read. Below 20px the mitten branch still protects legibility.
-    drawHand(ctx, wrist.x, wrist.y, handAng, near ? 12.5 : 10.5, near, p.hand ?? 'open', W, inkW, (near ? 12.5 : 10.5) * scale < 20);
+    // U4-2/C2 (frame-quality audit) — the small-hand threshold rises 20 → 30px
+    // of on-screen size: at every rig this film uses (2.1-2.6) the FAR hand
+    // measured 22-27px and took the 4-finger fan, which on a hanging arm read
+    // as a downward fork. All rest hands now take the relaxed half-curl
+    // branch — a half-fist, never a fork. (Benchmark: 12-principles posing.)
+    drawHand(ctx, wrist.x, wrist.y, handAng, near ? 12.5 : 10.5, near, p.hand ?? 'open', W, inkW, (near ? 12.5 : 10.5) * scale < 30);
     // FIX C11 — the presentation pointer is a REAL PROP: a presenter's baton
     // with an ink shaft 7-9px wide on screen at any rig scale, a gold pommel,
     // ferrule and tip with a rim-light catch, a 3° carriage droop, and a soft
@@ -2001,12 +2004,10 @@ function drawHand(
     ctx.lineWidth = ink;
     ctx.stroke();
   }
-  // FLAW A2c (BGA visual review) — knuckle ridge: four 1px ticks where the
-  // fingers meet the palm. The old palm was a bare rounded slab (the mitten
-  // read); the ridge breaks the silhouette into palm + finger mass at every
-  // scale, cup and point alike. (Benchmark: premium-character hands — designed
-  // silhouette over capsule blob; verified on host 64s full-res crop.)
-  {
+  // U4-2 (frame-quality audit) — the knuckle ridge draws for cup/open hands
+  // only: on the point hand the four ticks + index segments rendered as a
+  // splayed multi-capsule cluster (the starfish read at data scale).
+  if (mode !== 'point') {
     const kr = ctx.createLinearGradient(0, -size * 0.5, 0, -size * 0.2);
     kr.addColorStop(0, rgba('#8A745C', 0.55));
     kr.addColorStop(1, rgba('#8A745C', 0.15));
@@ -2106,24 +2107,23 @@ function drawHand(
     ctx.stroke();
     ctx.restore();
   } else if (mode === 'point') {
-    // AUDIT C-02 — the index is TWO segments with a 12° knuckle bend: the
-    // pointing read becomes a gesture with a real joint, not a straight spike
-    // (FIX C4 — both segments run through the two-tone pass)
-    const seg1 = size * 0.95, seg2 = size * 0.82;
-    const knX = size * 0.5 + seg1, knY = -size * 0.20;
+    // U4-2 (frame-quality audit) — point hand v2: ONE index + ONE compact
+    // folded mass + the thumb wrap. The old draw (two-tone index + knuckle
+    // ticks + folded ellipse + thumb at similar widths) collapsed into a
+    // splayed claw at the ~26px data-scale hand — the film's contact moments
+    // are where the eye lands, so the pointing hand must read as a hand.
+    const seg1 = size * 0.92, seg2 = size * 0.72;
+    const knX = size * 0.48 + seg1, knY = -size * 0.16;
     const bendR = 12 * D2R;
     const tipX2 = knX + Math.cos(bendR) * seg2, tipY2 = knY + Math.sin(bendR) * seg2;
-    twoTone(size * 0.5, -size * 0.18, (size * 0.5 + knX) / 2, (-size * 0.18 + knY) / 2, knX, knY, size * 0.30);
-    twoTone(knX, knY, knX + seg2 * 0.6, knY + seg2 * 0.08, tipX2, tipY2, size * 0.24);
-    // folded middle/ring/pinky + thumb wrapped across the palm
-    ctx.fillStyle = fk;
+    twoTone(size * 0.5, -size * 0.16, (size * 0.5 + knX) / 2, knY / 2, knX, knY, size * 0.30);
+    twoTone(knX, knY, knX + seg2 * 0.6, knY + seg2 * 0.06, tipX2, tipY2, size * 0.24);
+    // folded mass: ONE capsule hugging the palm (no fan, no tick marks)
+    twoTone(size * 0.44, size * 0.14, size * 0.24, size * 0.30, size * 0.02, size * 0.16, size * 0.34);
+    ctx.lineWidth = size * 0.34;                                   // thumb wrap
     ctx.beginPath();
-    ctx.ellipse(size * 0.4, size * 0.2, size * 0.32, size * 0.26, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.lineWidth = size * 0.28;
-    ctx.beginPath();
-    ctx.moveTo(size * 0.02, -size * 0.36);
-    ctx.quadraticCurveTo(size * 0.46, -size * 0.74, size * 0.58, -size * 0.34);
+    ctx.moveTo(size * 0.04, -size * 0.30);
+    ctx.quadraticCurveTo(size * 0.34, -size * 0.52, size * 0.52, -size * 0.18);
     ctx.stroke();
   } else {
     // C-07 — four tapered capsules fanned from the palm edge + opposing thumb
@@ -2310,8 +2310,17 @@ export function companionArm(
     // whose rod tip lands CLOSEST to the datum — deterministic, bounded, and
     // by construction the rod always points into the datum's hemisphere.
     const dirx = at.x / (d0 || 1), diry = at.y / (d0 || 1);
+    // U1b (frame-quality audit) — the search widens to 6 radii and gains two
+    // hard penalties. (1) FLOOR GUARD: the honest floor in arm-local units is
+    // (groundY − shy)/rigScale; any pose whose rod tip lands below the shoe
+    // line is a visible glitch (taxRates t≈288s, washSale t≈602s — both
+    // verified on rendered frames) and is priced out. (2) AIM ALIGNMENT: the
+    // rod is the sight line's extension — a pose whose rod axis points away
+    // from the datum's hemisphere (dot < 0.25) renders as "pointing at
+    // nothing" even when the tip lands near the datum.
+    const floorLocal = (groundY - shy) / rigScale;
     let best: { aU: number; aL: number; miss: number } | null = null;
-    for (const kr of [0.22, 0.36, 0.5, 0.64, 0.78]) {
+    for (const kr of [0.2, 0.3, 0.42, 0.54, 0.66, 0.78]) {
       const w = kr * MAX_WRIST;
       const ikTry = armIk(0, 0, dirx * w, diry * w, U_ARM, L_ARM, 1, {});
       const elbowT = pt(0, 0, ikTry.aU, U_ARM);
@@ -2319,7 +2328,14 @@ export function companionArm(
       const angT = (ikTry.aU + ikTry.aL - 5) * D2R;
       const tipX = wristT.x + Math.sin(angT) * tipLen;
       const tipY = wristT.y + Math.cos(angT) * tipLen;
-      const miss = Math.hypot(at.x - tipX, at.y - tipY);
+      let miss = Math.hypot(at.x - tipX, at.y - tipY);
+      if (tipY > floorLocal - 8) miss += (tipY - floorLocal + 8) * 6;
+      const rodVX = tipX - wristT.x, rodVY = tipY - wristT.y;
+      const rodL = Math.hypot(rodVX, rodVY) || 1;
+      const dvX = at.x - wristT.x, dvY = at.y - wristT.y;
+      const dvL = Math.hypot(dvX, dvY) || 1;
+      const align = (rodVX / rodL) * (dvX / dvL) + (rodVY / rodL) * (dvY / dvL);
+      if (align < 0.25) miss += (0.25 - align) * 120;
       if (!best || miss < best.miss) best = { aU: ikTry.aU, aL: ikTry.aL, miss };
     }
     pose.rAU = best.aU;

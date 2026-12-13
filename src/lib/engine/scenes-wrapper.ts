@@ -11,7 +11,8 @@ import { goldDust, impactRing, softBloom, glowLine, spinToken, floatY, microShak
 import { panelTitle, barRow, statCard, lineChart, labelColWidth } from './charts';
 import { RECEDE } from './theme';
 import { paintStage } from './stage';
-import { dataSceneFigure, nearLanding } from './scenes-figure';
+import { stage3 } from './pacing';
+import { dataSceneFigure, nearLanding, heroPlate } from './scenes-figure';
 
 // ── plumbing: mutual fund redemption vs ETF in-kind ──────────────────────────
 /** quadratic point (UP-4.5 spray arcs) */
@@ -27,7 +28,11 @@ export function plumbingScene(g: SceneCtx): void {
   // the two devices own separate columns.
   panelTitle(ctx, 'Same index, same stocks — different tax outcome', W * 0.10, 210, W * 0.56, t / 2400, { kickerText: 'Lever 3 · The wrapper' });
   const showMutual = (s.mode ?? 'mutual') === 'mutual';
-  const x = W * 0.10, w = W * 0.80, y = 330, h = 380;
+  // S8 (frame-quality audit) — the diagram card grows 380 → 440 and the
+  // December trap line drops into the card's foot: the mutual branch used to
+  // leave a dead band under the diagram for ~17s (verified t≈831s). Same
+  // content, deeper card — the composition fills to the caption guard.
+  const x = W * 0.10, w = W * 0.80, y = 330, h = 440;
   const ent = clamp01(t / 500);
   ctx.save();
   ctx.globalAlpha = ent;
@@ -81,7 +86,7 @@ export function plumbingScene(g: SceneCtx): void {
       ctx.globalAlpha = ta;
       setFont(ctx, 28, 600, FONT_DISPLAY);
       ctx.fillStyle = PALETTE.ink;
-      ctx.fillText('Buy in December → owe taxes on gains realized in March, before you owned a share.', x + 40, y + 320);
+      ctx.fillText('Buy in December → owe taxes on gains realized in March, before you owned a share.', x + 40, y + 390);
       ctx.restore();
     }
     // UP-4.5 (review report) — the spray is an EVENT: 8 gold motes fly from the
@@ -242,16 +247,26 @@ export function heartbeatScene(g: SceneCtx): void {
   // pulse counter runs under the token chip (pure function of the 1100ms
   // pulse clock), giving the token zone a numeral the narration's "file
   // that away" sentence can point at on the 36s hold.
+  // S4/U4 (audit) — the heartbeat ticker: from sentence 2 a live 2-digit
+  // pulse counter runs under the token chip (pure function of the 1100ms
+  // pulse clock), giving the token zone a numeral the narration's "file
+  // that away" sentence can point at on the 36s hold.
+  // S13 (frame-quality audit) — the counter now DECODES: the old mod-100
+  // tick ("18 · IN-KIND PULSE") read as a random two-digit countdown with no
+  // meaning. It is a labelled, monotone count of in-kind rebalances inside
+  // the beat ("18 REBALANCES · NO SALE") — the numeral carries the token's
+  // actual story instead of decorating it.
   if ((g.sentenceIdx ?? -1) >= 2) {
-    const beats = Math.floor(t / 1100) % 100;
+    const swaps = 12 + Math.min(8, Math.floor(t / 2400));
     ctx.save();
     ctx.globalAlpha = 0.9;
     setFont(ctx, 30, 800, FONT_UI);
     ctx.fillStyle = PALETTE.goldBright;
     ctx.textAlign = 'center';
-    // anchor sits RIGHT of the IN-KIND chip (its pill spans TOKEN_X±~150), so
-    // the two chips can never share pixels
-    ctx.fillText(`${String(beats).padStart(2, '0')} · IN-KIND PULSE`, TOKEN_X + 340, H * 0.52 + 206); // NEW-3 — dropped 18px clear of the IN-KIND pill's bottom edge // U8 touch-up (review): chip() draws from x as its LEFT edge (pill spans TOKEN_X..TOKEN_X+~290), so the counter sits below-right of the pill, clear of it
+    // anchor sits right of the token centre but INSIDE the frame margin at
+    // both editSwap positions (the old +340 anchor pushed the label to
+    // x=2005 at editSwap 1 — gate-caught in the after-sweep)
+    ctx.fillText(`${swaps} REBALANCES`, TOKEN_X + 150, H * 0.52 + 206);
     ctx.textAlign = 'left';
     ctx.restore();
   }
@@ -349,7 +364,9 @@ export function distribBarsScene(g: SceneCtx): void {
   // UP-6 (review report) — the track WIDENS back to 0.42W (the 0.30W narrow
   // track was the 6%-stub-in-a-void read) and the verdict moves UNDER the ETF
   // bar in its own gold-edged card, killing the dead right half.
-  const x = W * 0.30, w = W * 0.42;
+  // S8 (frame-quality audit) — and to 0.50W: the right half still sat empty
+  // for the 30s hold (verified t≈906s). The bars own the frame's width.
+  const x = W * 0.30, w = W * 0.50;
   ctx.save();
   ctx.globalAlpha = hotZone === 1 || hotZone === 2 ? RECEDE.cardGlass : 1;
   // UP-7 — one label column for the scene: both tracks share a baseline
@@ -405,6 +422,12 @@ export function distribBarsScene(g: SceneCtx): void {
         return near ? (t >= 2250 ? 2250 : t >= 1250 ? 1250 : undefined) : undefined;
       },
       focal: (si) => (si <= 1 ? { x: x + w - 70, y: si === 0 ? 460 : 650 } : { x: tipEtf + 150, y: 640 }),
+      // U6 (frame-quality audit) — the scoreboard's hero pair is CAUGHT: at
+      // the "structural moat" sentence (si 3) the 57% vs 6% plate falls into
+      // the cupped palm and holds for the rest of the beat.
+      hold: { size: 320, draw: (c, sz) => heroPlate(c, sz, '57% vs 6%', 'DISTRIBUTIONS, 2025') },
+      holdWhen: (si) => si >= 3, holdCatchSi: 3,
+      holdRestDy: 180, // the caught plate sits at belly height, clear of the face (the U8 touch-up law)
     });
   }
 }
@@ -416,7 +439,11 @@ export function taxManagedScene(g: SceneCtx): void {
   panelTitle(ctx, 'The label matters less than the turnover', W * 0.10, 220, W * 0.8, t / 2400, { kickerText: 'Lever 3 · Tax-managed funds' });
   // U6 (review fixes #43/#61) — the figure owns the left margin; the bar zone
   // shifts right of it and the verdict card pulls in to stay inside the frame.
-  const x = W * 0.30, w = W * 0.40;
+  // S5 (frame-quality audit) — the track narrows 0.40W → 0.36W: the verdict
+  // card's left edge (x+w+40 = 1384) clipped the 7.16%/6.76% values that
+  // right-align at the track's end (verified t≈935s). Track now ends at 1267
+  // and the card starts at x+w+56 = 1400 — a 133px clear value column.
+  const x = W * 0.30, w = W * 0.36;
   // AUDIT R-02 — D17 sentence-cadence wiring, full rotation: sentence 0 owns
   // the tax-managed bar, sentence 1 the plain index bar, 2+ the verdict card
   // — and inside the verdict the focus ping alternates headline ↔ 0.40%/yr
@@ -494,20 +521,26 @@ export function taxManagedScene(g: SceneCtx): void {
   }
   // U6 — the Principal presents the pair; the hand points at the bar the
   // sentence owns, then at the verdict card's punchline.
+  // S3/S5 (frame-quality audit) — the obstacles become the LABEL COLUMNS (the
+  // words the tip must never touch — verified ON "Plain small-cap index",
+  // t≈935s) plus the verdict card. The focal now sits on the bar's FILL
+  // (pointing at the bar itself is the intended interaction), and the verdict
+  // datum still snaps at the card's border via beamDatum.
   dataSceneFigure(g, 2.1, {
     seed: 43,
     mood: 'neutral',
     mode: 'point',
     // U-03 — the body answers both bar landings (honest-impact rule)
     impactNear: (pxs: number) => nearLanding(pxs, [x + w * 0.895, x + w * 0.845], [1250, 2250], t),
-    // Reviewer fix (occlusion pass) — the two bar rows are beam obstacles:
-    // the sight line used to cut through the "Tax-managed small-cap" row
-    // label en route to the verdict card.
-    beamObstacles: [{ x, y: 345, w, h: 150 }, { x, y: 555, w, h: 150 }],
+    beamObstacles: [
+      { x, y: 345, w: tmLabelW + 10, h: 150 },
+      { x, y: 555, w: tmLabelW + 10, h: 150 },
+      { x: x + w + 56, y: 350, w: 460, h: 380 },
+    ],
     focal: (si) => {
       const zone = si < 0 ? 0 : si === 0 ? 0 : si === 1 ? 1 : 2;
-      if (zone === 0) return { x: x + w * 0.72, y: 420 };
-      if (zone === 1) return { x: x + w * 0.80, y: 630 };
+      if (zone === 0) return { x: x + tmLabelW + 130, y: 420 };
+      if (zone === 1) return { x: x + tmLabelW + 130, y: 630 };
       return { x: x + w + 200, y: 560 };
     },
   });
@@ -569,17 +602,21 @@ export function pitchDeckScene(g: SceneCtx): void {
   // red pen swoosh (U1.4): routed BENEATH the cards, curving through the
   // labels row — the annotation rides the curve and the stroke passes just
   // under the words, so nothing crosses a card interior.
+  // S10 (frame-quality audit) — the swoosh re-routed into the band BETWEEN
+  // the tiles' bottom (650) and the annotation: the old 718-730 curve crossed
+  // the annotation's own glyphs (verified t≈984s). Curve now 666-678, the
+  // annotation line moves BELOW the stroke (baseline 738, inside the guard).
   const pa = clamp01((t - 2100) / 600);
   if (pa > 0) {
     ctx.save();
     ctx.globalAlpha = pa;
     setFont(ctx, 28, 700, FONT_UI);
     ctx.fillStyle = '#F08A8D';
-    ctx.fillText('separate the engineering from the sales deck', W * 0.30, 714);
+    ctx.fillText('separate the engineering from the sales deck', W * 0.30, 738);
     ctx.beginPath();
-    const startX = W * 0.10 + 20, startY = 730;
+    const startX = W * 0.10 + 20, startY = 678;
     ctx.moveTo(startX, startY);
-    ctx.quadraticCurveTo(W * 0.5, 718, W * 0.86, 728);
+    ctx.quadraticCurveTo(W * 0.5, 666, W * 0.86, 676);
     ctx.strokeStyle = rgba(PALETTE.down, 0.85);
     ctx.lineWidth = 4.4;
     ctx.lineCap = 'round';
@@ -725,6 +762,16 @@ export function diDecayScene(g: SceneCtx): void {
   const siDD = g.sentenceIdx ?? -1;
   const hotZone = siDD < 0 ? -1 : siDD <= 1 ? 2 : siDD <= 3 ? 3 : siDD === 4 ? 0 : siDD === 5 ? 1 : 2;
   const fresh = g.sentenceT != null ? clamp01(1 - g.sentenceT / 900) : 0;
+  // U5/P1 (frame-quality audit) — from editIdx 1 (editMap [3]) the bar group
+  // scales 1.05 about its centre: the decay payoff renders as a real
+  // recomposition (bars fill the frame), not just the cost-band backdrop.
+  const ddScale = (g.editIdx ?? 0) >= 1 ? 1.05 : 1;
+  ctx.save();
+  if (ddScale !== 1) {
+    ctx.translate(x + w / 2, 345 + 365);
+    ctx.scale(ddScale, ddScale);
+    ctx.translate(-(x + w / 2), -(345 + 365));
+  }
   ctx.save();
   ctx.globalAlpha = hotZone === 1 || hotZone === 2 ? RECEDE.cardGlass : 1;
   // UP-7 — one label column for the scene: both tracks share a baseline
@@ -735,6 +782,7 @@ export function diDecayScene(g: SceneCtx): void {
   ctx.globalAlpha = hotZone === 0 || hotZone === 2 ? RECEDE.cardGlass : 1;
   barRow(ctx, { x, y: 590, w, h: 120, label: 'Years 6–10', value: 9, maxV: 80, p: clamp01((t - 650) / 900), t, landT: 2250, tone: 'down', valueText: '9 bps/yr', sub: 'as the portfolio appreciates', labelColW: ddLabelW, groundY: g.H * 0.86 });
   ctx.restore();
+  ctx.restore(); // U5/P1 decay payoff scale
   // U-01 — veils over the labeled rows retired (rows recede via own alpha)
   if (hotZone === 0) focusPing(ctx, x + w * 0.5, 405, g.sentenceT, 100);
   if (hotZone === 1) focusPing(ctx, x + w * 0.5, 650, g.sentenceT, 100);
@@ -799,7 +847,12 @@ export function diDecayScene(g: SceneCtx): void {
       const zone = si < 0 ? 2 : si <= 1 ? 2 : si <= 3 ? 3 : si === 4 ? 0 : si === 5 ? 1 : 2;
       if (zone === 0) return { x: x + w * 0.72, y: 405 };
       if (zone === 1) return { x: x + w * 0.18, y: 650 };
-      return { x: x + w - 190, y: 304 };
+      // S3/U1 follow-up (panel review) — the cost-line datum moves to the
+      // line's LEFT END: the old far-right datum (x+w−190, 304) put the sight
+      // line on a diagonal THROUGH the 69 bps bar's fill (the panel's S3
+      // failure, verified t≈1056s). From the line's left end the sight line
+      // stays above/left of both bars — the beam marks the line, never the fill.
+      return { x: x + 60, y: 320 };
     },
   });
 }
@@ -992,6 +1045,15 @@ export function longShortScene(g: SceneCtx): void {
   const siLS = g.sentenceIdx ?? -1;
   const hotZone = siLS < 0 ? -1 : siLS === 0 ? 0 : siLS === 1 ? 1 : 2;
   const fresh = g.sentenceT != null ? clamp01(1 - g.sentenceT / 900) : 0;
+  // U5/P1 (frame-quality audit) — THREE-STAGE recomposition (stage3 + the
+  // beat's editMap [1,2] — the beat speaks three sentences, so the bands are
+  // [1,2]): stage 0 wide (both series full, verdict ghost), stage 1 the LONG
+  // close (chart scales 1.06, short series recedes harder), stage 2 the
+  // verdict full (charts recede to 0.45, the card scales 1.06). The 30s hold
+  // now renders three DIFFERENT compositions instead of one layout with a
+  // flick. (Benchmark: a felt change every 3-8s.)
+  const stLS = stage3(g.sentenceIdx, [1, 2]);
+  const chartScale = stLS === 1 ? 1.06 : 1;
   // long basket rises, short basket falls — both harvestable
   const ptsL: [number, number][] = [], ptsS: [number, number][] = [];
   for (let i = 0; i <= 12; i++) {
@@ -1000,8 +1062,19 @@ export function longShortScene(g: SceneCtx): void {
   }
   // the two series drawn as separate passes: the line a sentence owns runs
   // at full ink while the other recedes (grid/axis only on the first pass)
+  // U5/P1 — the outer transform carries the stage-1 close-up (chart 1.06).
   ctx.save();
-  ctx.globalAlpha = hotZone === 2 ? 0.55 : hotZone === 1 ? 0.45 : 1;
+  if (chartScale !== 1) {
+    ctx.translate(x + w / 2, 360 + 316 / 2);
+    ctx.scale(chartScale, chartScale);
+    ctx.translate(-(x + w / 2), -(360 + 316 / 2));
+  }
+  ctx.save();
+  // U5/P1 panel round 2 — stage 2 deepens: the charts recede to 0.18 (the
+  // 0.45 recede measured as a caption-only 6.5% diff — the panel could not
+  // SEE the recomposition) and the verdict card scales 1.10. Same mechanism
+  // the report specified, film-visible amplitudes: the verdict owns the frame.
+  ctx.globalAlpha = stLS === 2 ? 0.18 : hotZone === 2 ? 0.55 : hotZone === 1 ? 0.45 : 1;
   lineChart(ctx, {
     x, y: 360, w, h: 316,
     series: [{ tone: 'up', points: ptsL, width: 4.6 }],
@@ -1014,7 +1087,7 @@ export function longShortScene(g: SceneCtx): void {
   });
   ctx.restore();
   ctx.save();
-  ctx.globalAlpha = hotZone === 2 ? 0.55 : hotZone === 0 ? 0.45 : 1;
+  ctx.globalAlpha = stLS === 2 ? 0.18 : hotZone === 2 ? 0.55 : hotZone === 0 ? 0.45 : stLS === 1 ? 0.30 : 1;
   lineChart(ctx, {
     x, y: 360, w, h: 316,
     series: [{ tone: 'down', points: ptsS, width: 4.6 }],
@@ -1024,6 +1097,7 @@ export function longShortScene(g: SceneCtx): void {
     gridLines: 0, showAxis: false,
   });
   ctx.restore();
+  ctx.restore(); // U5/P1 stage-1 close-up transform
   setFont(ctx, 28, 700, FONT_UI);
   ctx.fillStyle = PALETTE.up;
   ctx.globalAlpha = hotZone === 2 ? 0.55 : hotZone === 1 ? 0.45 : 1;
@@ -1061,6 +1135,13 @@ export function longShortScene(g: SceneCtx): void {
   if (va > 0) {
     const vx = x + w + 34, vw2 = 428;
     ctx.save();
+    // U5/P1 — stage 2: the verdict card scales 1.06 about its centre — the
+    // payoff composition, visibly different from the wide phase.
+    if (stLS === 2) {
+      ctx.translate(vx + vw2 / 2, 540);
+      ctx.scale(1.10, 1.10);
+      ctx.translate(-(vx + vw2 / 2), -540);
+    }
     ctx.globalAlpha = va * (hotZone < 2 ? 0.55 : 1);
     glassCard(ctx, vx, 380, vw2, 320, { r: 16, alpha: hotZone === 2 ? 1 : RECEDE.cardGlass, goldEdge: true });
     setFont(ctx, 30, 700, FONT_DISPLAY);
@@ -1156,6 +1237,15 @@ export function elmVerdictScene(g: SceneCtx): void {
   if (ca > 0) {
     ctx.save();
     ctx.globalAlpha *= ca;
+    // U5/P1 (frame-quality audit) — stage 1+ (the verdict sentence onward,
+    // editMap [2]): the verdict line + flipping coin scale 1.06 inside the
+    // card — the counterpoint's payoff composition is a real layout delta,
+    // not a recede flick (the 11.6s/state pacing flag).
+    if (stage >= 1) {
+      ctx.translate(w / 2, h / 2 + 60);
+      ctx.scale(1.06, 1.06);
+      ctx.translate(-w / 2, -(h / 2 + 60));
+    }
     const coinX = w - 150, coinY = 368;
     const spin = (t / 900) % 2; // full cycle: front→back→front
     const squash = Math.abs(Math.cos(spin * Math.PI)); // 1 at face-on, 0 edge-on

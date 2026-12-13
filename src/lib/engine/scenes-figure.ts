@@ -20,8 +20,17 @@
  */
 import { SceneCtx } from './scene-context';
 import { poseAt, drawStickman, applyMood, companionArm, companionArmL, palmPosition, palmScreenSquashed, rodTipScreen, shoulderScreen, armReachPx, walkIn, ROD_LEN_LOCAL, type Pose } from './stickman';
-import { PALETTE, rgba, tagGraphic } from './theme';
+import { PALETTE, rgba, tagGraphic, glassCard, goldFillText, setFont, FONT_DISPLAY, FONT_UI } from './theme';
 import { clamp01, clamp, easeOutCubic } from './easing';
+
+/** U1c (frame-quality audit) — the pointer render-gate probe. dataSceneFigure
+ *  publishes the resolved rod tip + focal datum every frame; the QA harness
+ *  (tools/render-frames.mjs) reads and clears it and FAILS the sweep when the
+ *  tip lands below the floor line or off-frame. Zero cost in the browser. */
+export const POINTER_PROBE: {
+  tip: { x: number; y: number } | null;
+  datum: { x: number; y: number } | null;
+} = { tip: null, datum: null };
 
 export interface FigureOpts {
   /** focal target per playing sentence (screen coords); null = idle stance */
@@ -136,6 +145,19 @@ export function nearLanding(px: number, tips: number[], lands: number[], now: nu
   return undefined;
 }
 
+/** U6 (frame-quality audit) — the shared caught-number plate: one style for
+ *  every hero number the Principal holds (waterfall 0.95%, distribBars
+ *  57/6, secCase SEC·$9M, bpsCompare 45+ bps). Drawn at the cupped palm by
+ *  the U7 catch machinery — the number is IN his hand, not on the chart. */
+export function heroPlate(c: CanvasRenderingContext2D, sz: number, big: string, label: string): void {
+  const h = sz * 0.36;
+  glassCard(c, -sz / 2, -h / 2, sz, h, { r: 14, goldEdge: true });
+  goldFillText(c, big, -sz / 2 + 26, 6, 44, 800, FONT_DISPLAY);
+  setFont(c, 22, 700, FONT_UI);
+  c.fillStyle = PALETTE.inkSoft;
+  c.fillText(label, -sz / 2 + 26, h / 2 - 16);
+}
+
 /** planning helper — where the figure must STAND so the datum is reachable.
  *  Pose-independent shoulder approximation (lean is a few px at planning
  *  precision); the honest per-frame solve below still uses the live pose. */
@@ -163,6 +185,11 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   const bt0 = g.beatT; // beat-local ms — wordTimes are beat-local too (UP-5c/UP-9a word-onset ages)
   let versusPulse = 0; // UP-9a — comparison-word pulse, applied after the companion contract
   const groundY = H * 0.885;
+  // U1c (frame-quality audit) — render-gate probe: the QA harness reads the
+  // resolved rod tip + datum each frame and fails the sweep when the tip
+  // lands below the floor line or off-frame (the S2 class, gated not hoped).
+  POINTER_PROBE.tip = null;
+  POINTER_PROBE.datum = null;
   const basePx = W * 0.108;
   const sid = sentenceId ?? `data-${g.chapterIdx}`;
   // AUDIT R-04 — script-level gestures: beat.gestures[sentenceIdx] (script-data)
@@ -171,6 +198,18 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   const scripted = opts.gesture ?? g.beat.gestures?.[sentenceIdx ?? -1];
   const pose = poseAt(sid, sentenceT ?? t, t, speaking ? wordTimes : [], speaking ? wordTexts : [], prevSentenceId, scripted);
   applyMood(pose, opts.mood ?? 'calm', t, g.chapterIdx);
+  // U7 (frame-quality audit) — rig-scaled idle motion. The idle-life
+  // amplitudes in poseAt are constants tuned at host scale (rig 2.6); at the
+  // data-scene rig (2.1, ~70% of runtime) the same local deltas measured
+  // 4-6% changed-pixels/s on the rendered sweep — below the perception
+  // floor. The motion channels scale by 2.6/rig so an idle reads with the
+  // same on-screen energy at every rig. (Benchmark: the figure must stay
+  // alive through the 8-12s holds, not just during walks.)
+  const motionGain = 2.6 / rigScale;
+  pose.rootY *= motionGain;
+  pose.lean *= motionGain;
+  pose.headTilt *= motionGain;
+  pose.torsoTilt *= motionGain;
   // ── UP-5c (numeric-accent reaction) — the body ANSWERS the number: when the
   // word stream carries a figure inside the first 600ms of a sentence, the
   // brows lift, the chin dips toward the datum and the torso leans in — the
@@ -222,7 +261,15 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   }
 
   const si = sentenceIdx ?? 0;
-  const focalRaw = opts.focal(si);
+  let focalRaw = opts.focal(si);
+  // U1a (frame-quality audit) — the datum may never sit below the shoe line:
+  // a low datum drove the U1 solve into floor-pointing poses (taxRates
+  // t≈288s, washSale t≈602s — both verified). 26px above the feet line keeps
+  // every aim in the readable band above the gold horizon.
+  const FLOOR_MARGIN = 26;
+  if (focalRaw && focalRaw.y > groundY - FLOOR_MARGIN) {
+    focalRaw = { ...focalRaw, y: groundY - FLOOR_MARGIN };
+  }
   // UPG R4b (BGA visual review) — present-mode palm never enters cards: when
   // the scene declares obstacles, an open-palm 'present' solve targets the
   // obstacle's NEAR border − 30px instead of a datum inside the card (the
@@ -401,6 +448,16 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     rAL: pose.rAL - (walking ? walking.pose.rAL : posePrev.rAL),
     rAU: pose.rAU - (walking ? walking.pose.rAU : posePrev.rAU),
   };
+
+  // U1c — publish the resolved pointer tip for the render gate: the drawn
+  // baton tip when the baton carries the sight line (point mode), the beam
+  // origin when the laser does, and the PALM itself in present/cup mode (no
+  // rod is drawn there — the gate checks the hand that actually renders).
+  if (focal && !walking && !holding && !opts.avoid) {
+    const probeLen = (opts.mode ?? 'point') === 'point' ? (laserOn ? 16 : tipLenLocal) : 0;
+    POINTER_PROBE.tip = rodTipScreen(pose, px, groundY, rigScale, vel.rAL, 'point', probeLen);
+    POINTER_PROBE.datum = { ...focal };
+  }
 
   // P-1 fix (visual audit) — ONE POINTER: the laser decision is computed
   // by companionArm above (the solve reports it); nothing to pre-check here.

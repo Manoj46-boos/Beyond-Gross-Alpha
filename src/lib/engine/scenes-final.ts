@@ -9,7 +9,7 @@ import { clamp01, easeOutCubic, springTo, hash01, entClock } from './easing';
 import { goldDust, impactRing, softBloom, godRays, bokehField, floatY, focusPing, sentenceEdgeSweep } from './fx';
 import { panelTitle } from './charts';
 import { paintStage } from './stage';
-import { restageHotZone } from './pacing';
+import { restageHotZone, stage3 } from './pacing';
 import { dataSceneFigure } from './scenes-figure';
 
 // ── the quietest fact: stepped-up basis ──────────────────────────────────────
@@ -43,12 +43,22 @@ export function stepUpScene(g: SceneCtx): void {
   // the save asset re-answers the narration instead of holding one layout.
   const wa = clamp01((t - 1200) / 700);
   const siSU = g.sentenceIdx ?? -1;
+  // U5/P1 (frame-quality audit) — the 35.6s hold renders THREE compositions:
+  // stage 0 wide, stage 1 the proof card at full ink (headline recedes 0.85),
+  // stage 2 the card scales 1.05 about its centre (the save-asset payoff).
+  // editMap [1,3] registered on the beat (script-data).
+  const stSU = stage3(g.sentenceIdx, [1, 3]);
   const lineEnt = (k: number) => g.sentenceIdx != null
     ? (siSU > k ? 1 : siSU === k ? clamp01((g.sentenceT ?? 0) / 500) : 0)
     : clamp01((t - 1500 - k * 1400) / 700);
   if (wa > 0) {
     ctx.save();
     ctx.globalAlpha = wa;
+    if (stSU === 2) {
+      ctx.translate(W * 0.24 + 390, 630);
+      ctx.scale(1.05, 1.05);
+      ctx.translate(-(W * 0.24 + 390), -630);
+    }
     glassCard(ctx, W * 0.24, 480, 780, 300, { r: 18, goldEdge: true });
     setFont(ctx, 28, 700, FONT_UI);
     // U-02 — the save-card header holds the contrast floor
@@ -234,6 +244,10 @@ export function hierarchyScene(g: SceneCtx): void {
   // edge is measured at runtime; the footer becomes a corner block whose left
   // edge starts 48px past it, wrapped to fit [titleRight+48, W−120].
   // U11 — the footer IS the benchmark phase's own composition.
+  // S14 (frame-quality audit) — the corner block becomes a GLASS BLOCK: the
+  // three bare right-aligned lines read as crowding beside the 72px title
+  // (verified t≈1332s). Two wrapped lines inside a gold-edged glass chip —
+  // a deliberate annotation block, not floating text.
   const fa = phaseH === 'benchmark'
     ? clamp01((t - 300) / 600)
     : clamp01((t - 500 + 3 * 900 + 200) / 600) * (phaseH === 'both' ? 1 : 0);
@@ -243,14 +257,15 @@ export function hierarchyScene(g: SceneCtx): void {
     setFont(ctx, 72, 800, FONT_DISPLAY);
     const titleRight = W * 0.10 + ctx.measureText('The After-Tax Hierarchy').width;
     setFont(ctx, 28, 600, FONT_UI);
-    const zoneX = Math.min(titleRight + 48, W - 620);
+    const zoneX = Math.min(titleRight + 48, W - 700);
     const zoneW = (W - 120) - zoneX;
     const fl: string[] = [];
-    wrapText(ctx, 'Benchmark to beat: plain index ETF held for decades ≈ 0.3%/yr drag', zoneW, 28, 600, FONT_UI).forEach((ln) => fl.push(ln));
-    wrapText(ctx, 'Complexity is a cost you pay every year.', zoneW, 28, 600, FONT_UI).forEach((ln) => fl.push(ln));
-    ctx.fillStyle = PALETTE.inkMuted;
-    ctx.textAlign = 'right';
-    fl.slice(0, 3).forEach((ln, i) => ctx.fillText(ln, W - 120, 214 + i * 32));
+    wrapText(ctx, 'Benchmark to beat: plain index ETF held for decades ≈ 0.3%/yr drag', zoneW - 48, 28, 600, FONT_UI).forEach((ln) => fl.push(ln));
+    wrapText(ctx, 'Complexity is a cost you pay every year.', zoneW - 48, 28, 600, FONT_UI).forEach((ln) => fl.push(ln));
+    glassCard(ctx, zoneX - 28, 176, zoneW + 56, 44 + fl.slice(0, 2).length * 34, { r: 14, goldEdge: true, shadow: false });
+    ctx.fillStyle = PALETTE.inkSoft;
+    ctx.textAlign = 'left';
+    fl.slice(0, 2).forEach((ln, i) => ctx.fillText(ln, zoneX, 216 + i * 34));
     ctx.textAlign = 'left';
     ctx.restore();
   }
@@ -434,10 +449,14 @@ export function endScreenScene(g: SceneCtx): void {
   if (subA > 0) {
     ctx.save();
     ctx.globalAlpha = subA;
-    chip(ctx, 'SUBSCRIBE', W * 0.78, H * 0.66, { size: 30, gold: true, center: true });
+    chip(ctx, 'SUBSCRIBE', W * 0.78, H * 0.62, { size: 30, gold: true, center: true });
     setFont(ctx, 24, 600, FONT_UI);
     ctx.fillStyle = PALETTE.inkMuted;
-    ctx.fillText('Every number sourced. Both sides, always.', W * 0.78, H * 0.74);
+    // S1-class gate fix (after-sweep) — the provenance line rises with the
+    // chip (H·0.74 baseline = 799 design, past the 786 caption guard; with
+    // the layered drift it landed at screen 806 inside the pill zone,
+    // t≈1420s). Chip + line now sit at H·0.62/0.70 — clear of the guard.
+    ctx.fillText('Every number sourced. Both sides, always.', W * 0.78, H * 0.70);
     ctx.restore();
   }
   ctx.textAlign = 'left';

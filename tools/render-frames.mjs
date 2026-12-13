@@ -65,6 +65,9 @@ const { buildTimeline } = require(path.join(BUILD, 'timeline.js'));
 const { splitSentences } = require(path.join(BUILD, 'easing.js'));
 const { GRAPHIC_PROBE } = require(path.join(BUILD, 'theme.js'));
 const { pacingViolations } = require(path.join(BUILD, 'timeline.js'));
+// U1c (frame-quality audit) — the pointer render-gate probe (rod tip + datum
+// published by dataSceneFigure every frame).
+const { POINTER_PROBE } = require(path.join(BUILD, 'scenes-figure.js'));
 
 // synthetic manifest — word-timing estimates, no TTS needed for QA
 function estWords(text) {
@@ -121,6 +124,9 @@ const textBoxes = [];
 const graphicBoxes = [];
 const seenDraws = new Set();
 let textViolations = 0;
+// U1c/U2/S9 gates (frame-quality audit) — rod-tip + caption-band + dark-frame
+// violations share this counter; a non-zero count fails the sweep (exit 1).
+let gateViolations = 0;
 if (CHECK_TEXT) {
   // manual affine matrix — mirrors every translate/scale/rotate/transform
   // call so recorded text anchors land at true screen coordinates
@@ -219,6 +225,17 @@ if (CHECK_TEXT) {
   };
 }
 function auditTextFrame(tMs, sceneType) {
+  // ── U1c gate (frame-quality audit) — ROD TIP: the pointer may never land
+  // below the floor line (groundY = H·0.885 = 955.8) or off-frame. The S2
+  // class (taxRates t≈288s, washSale t≈602s — the rod pointing into the
+  // floor) is gated, not hoped away. Runs on every rendered frame.
+  if (POINTER_PROBE.tip) {
+    const tp = POINTER_PROBE.tip;
+    if (tp.y > 945.8 || tp.x < 8 || tp.x > 1912 || tp.y < 8) {
+      gateViolations++;
+      console.log(`  ⚠ ROD TIP t=${(tMs / 1000).toFixed(1)}s [${sceneType}] tip lands at (${tp.x.toFixed(0)}, ${tp.y.toFixed(0)}) — below the floor line or off-frame`);
+    }
+  }
   if (!CHECK_TEXT) return;
   for (let i = 0; i < textBoxes.length; i++) {
     for (let j = i + 1; j < textBoxes.length; j++) {
@@ -263,6 +280,17 @@ function auditTextFrame(tMs, sceneType) {
   // recurring string was skipped and the comparison set emptied — a 293-frame
   // sweep reported zero violations while a single-frame run caught 3. Reset
   // both registries every frame.
+  // U2/S1 gate (frame-quality audit) — CAPTION BAND: no scene text bbox may
+  // land with its bottom inside the caption pill's upper band (792..860)
+  // AFTER the camera transform. Caption-pill words (baselines ≥ 864) and the
+  // source chips (baseline 1030) are outside the checked band by geometry.
+  for (const a of textBoxes) {
+    const bot = a.base + a.fs * 0.28;
+    if (a.base < 858 && bot > 792 && bot < 860) {
+      gateViolations++;
+      console.log(`  ⚠ CAPTION BAND t=${(tMs / 1000).toFixed(1)}s [${sceneType}] "${a.text}" baseline ${a.base.toFixed(0)} bottom ${bot.toFixed(0)} crosses the caption pill zone`);
+    }
+  }
   seenDraws.clear();
   graphicBoxes.length = 0;
   textBoxes.length = 0;
@@ -333,4 +361,28 @@ if (CHECK_TEXT) {
   }
   console.log('✓ text-collision gate PASSED: zero cross-line intersections');
 }
+// U9 gate (frame-quality audit) — DARK FRAME: a held frame whose mean
+// luminance sits under 8/255 reads as a stalled stream on a phone (the
+// quietBeat class, verified t≈795s). Measured on the sampled sweep only.
+if (process.argv.includes('--check-dark')) {
+  const im = ctx.getImageData(0, 0, 1920, 1080).data;
+  let sum = 0, n = 0;
+  for (let i = 0; i < im.length; i += 32) {
+    sum += 0.2126 * im[i] + 0.7152 * im[i + 1] + 0.0722 * im[i + 2];
+    n++;
+  }
+  const lum = sum / n;
+  const tLast = times[times.length - 1] / 1000;
+  if (lum < 8) {
+    gateViolations++;
+    console.log(`  ⚠ DARK FRAME t=${tLast.toFixed(1)}s mean luminance ${lum.toFixed(1)}/255 — stalled-stream read`);
+  } else {
+    console.log(`  ✓ dark-frame probe t=${tLast.toFixed(1)}s mean luminance ${lum.toFixed(1)}/255`);
+  }
+}
+if (gateViolations > 0) {
+  console.error(`✗ frame gates FAILED: ${gateViolations} violation(s)`);
+  process.exit(1);
+}
+console.log('✓ frame gates PASSED (rod-tip · caption-band' + (process.argv.includes('--check-dark') ? ' · dark-frame' : '') + ')');
 

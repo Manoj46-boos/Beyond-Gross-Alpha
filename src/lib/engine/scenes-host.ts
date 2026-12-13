@@ -341,7 +341,12 @@ export function hostScene(g: SceneCtx): void {
       // full resolution. The anchor is empirical (rendered + measured): the
       // coin's bottom edge now sits 6px INSIDE the drawn cup plane, so
       // "resting" is contact, not proximity.
-      const ccx = palmRS.x + 8, ccy = palmRS.y - 12 + floatY(t, 3, 1.2, 3600)
+      // C6 (frame-quality audit) — final anchor pass: at host scale (rig 2.6)
+      // the +8/−12 anchor still put the disc a finger-width RIGHT of the
+      // drawn cup — the coin floated BESIDE a closed fist (verified on the
+      // t=65s full-res crop). Centred on the palm plane (+2, −18): the cup's
+      // fingers visibly wrap the disc's lower rim at host scale.
+      const ccx = palmRS.x + 2, ccy = palmRS.y - 18 + floatY(t, 3, 1.2, 3600)
         + (1 - easeOutCubic(propEnt)) * 12; // R4c — the coin drops its last 12px onto the palm
       // R5 (BGA visual review) — the coin anchor is empirical (rendered +
       // measured): at −22 the disc's bottom edge sat a visible hand-width

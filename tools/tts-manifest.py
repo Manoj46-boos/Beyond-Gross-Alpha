@@ -34,9 +34,34 @@ def est_words(text: str, dur_ms: float):
     return out
 
 async def synth(text: str, mp3: str, voice: str, rate: str):
+    """U8/C8 (frame-quality audit) — synthesise AND capture the REAL word
+    boundaries. edge-tts streams WordBoundary metadata (100-ns tick offsets);
+    the old path discarded it and est_words() distributed word durations
+    proportionally to word length, so the karaoke sweep and the viseme mouth
+    drifted off the actual voice on long words. With real boundaries the
+    sweep and mouth track the measured speech — the cheapest premium-feel
+    upgrade in the repo, zero new dependencies. Returns the word list; the
+    caller falls back to est_words() if the stream yields no boundaries
+    (offline/legacy edge-tts versions)."""
     import edge_tts
     cm = edge_tts.Communicate(text, voice, rate=rate)
-    await cm.save(mp3)
+    words = []
+    audio = bytearray()
+    async for chunk in cm.stream():
+        if chunk["type"] == "audio":
+            audio.extend(chunk["data"])
+        elif chunk["type"] == "WordBoundary":
+            words.append({
+                't': round(chunk["offset"] / 1e4),      # 100-ns ticks -> ms
+                'd': round(chunk["duration"] / 1e4),
+                'w': chunk["text"],
+            })
+    if audio:
+        with open(mp3, 'wb') as f:
+            f.write(bytes(audio))
+    else:
+        await cm.save(mp3)  # legacy fallback: save() re-runs the synth
+    return words
 
 
 # U-09 (frame-review P2.7) — the studio pipeline directs each beat's VO
@@ -81,10 +106,17 @@ def main():
         # U-09 — the beat's voStyle shifts the rate (base rate + delta)
         style = VO_STYLE_DELTAS.get(item.get('voStyle', 'neutral'), 0)
         rate = f'{int(args.rate.rstrip("%")) + style}%'
+        real_words = None
         if not os.path.exists(mp3):
-            asyncio.run(synth(text, mp3, args.voice, rate))
+            real_words = asyncio.run(synth(text, mp3, args.voice, rate))
         dur = float(subprocess.check_output(['ffprobe', '-v', 'quiet', '-show_entries', 'format=duration', '-of', 'csv=p=0', mp3]).decode().strip()) * 1000.0
-        lines[key] = {'key': key, 'durationMs': round(dur), 'words': est_words(text, dur)}
+        # U8/C8 — real WordBoundary timings when the synth produced them
+        # (fresh renders); cached clips and legacy falls-backs keep est_words.
+        if real_words and len(real_words) > 0:
+            words = real_words
+        else:
+            words = est_words(text, dur)
+        lines[key] = {'key': key, 'durationMs': round(dur), 'words': words}
         print(f'{key}: {dur:.0f} ms')
     json.dump({'lines': lines}, open(args.manifest, 'w'), indent=1)
     print(f'manifest → {args.manifest} ({len(lines)} lines)')

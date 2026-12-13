@@ -425,14 +425,14 @@ export const SCRIPT: ChapterSpec[] = [
         voStyle: 'calm',
         source: S21,
         gestures: { 0: 'present', 1: 'sweep', 2: 'weigh' },
-        scene: { type: 'longShort', sceneKey: 'c7-ls', closeup: { x: 90, y: 300, w: 1760, h: 480 } },
+        scene: { type: 'longShort', sceneKey: 'c7-ls', closeup: { x: 90, y: 300, w: 1760, h: 480 }, editMap: [1, 2] }, // U5/P1 — three-stage recomposition (wide / LONG close / verdict full)
       },
       {
         vo: 'But in April 2026, Elm Wealth — the quant firm founded by Victor Haghani of Long-Term Capital Management fame — ran the numbers on the typical pitch. Base case: fees consumed more than half the tax benefit, and the investor ended with a lower after-tax expected return than if she had just sold the stock, paid the tax, and bought an index fund. Even granting the manager half a point of stock-picking alpha, it was roughly a coin flip.',
         pauseAfter: 360,
         voStyle: 'reveal',
         source: S19,
-        scene: { type: 'elmVerdict', sceneKey: 'c7-elm' },
+        scene: { type: 'elmVerdict', sceneKey: 'c7-elm', editMap: [2] }, // U5/P1 — verdict payoff composition from the coin-flip sentence
       },
       {
         vo: "Their exceptions are telling. It can make sense if a step-up at death is near — or you're about to move from a high-tax state to a low-tax one. Notice what those exceptions have in common: the strategy isn't creating returns. It's moving gains across time and tax rates. Which brings us to the quietest, most powerful fact in this entire video.",
@@ -455,7 +455,7 @@ export const SCRIPT: ChapterSpec[] = [
         voStyle: 'calm',
         source: S20,
         gestures: { 1: 'present', 2: 'count', 3: 'explain' },
-        scene: { type: 'stepUp', sceneKey: 'c8-stepup' },
+        scene: { type: 'stepUp', sceneKey: 'c8-stepup', editMap: [1, 3] }, // U5/P1 — save-asset payoff scale from stage 2
       },
       {
         vo: "Which means a plain, low-turnover index ETF — held for decades, donated or inherited — is already one of the most tax-efficient structures ever designed. Its drag is roughly the tax on its dividends: at today's yields, about a third of a point a year. Before you buy complexity, beat that benchmark. Most pitches can't.",
@@ -469,7 +469,7 @@ export const SCRIPT: ChapterSpec[] = [
         pauseAfter: 500,
         voStyle: 'calm',
         gestures: { 0: 'present', 1: 'open', 4: 'count', 7: 'count' },
-        scene: { type: 'hierarchy', sceneKey: 'c8-hierarchy-tiers', phase: 'tiers', closeup: { x: 160, y: 150, w: 1680, h: 650 }, hold: 5200 },
+        scene: { type: 'hierarchy', sceneKey: 'c8-hierarchy-tiers', phase: 'tiers', closeup: { x: 160, y: 150, w: 1680, h: 650 }, hold: 5200, editMap: [4, 8] }, // U5/P1 — tier walk is the declared restage
       },
       {
         vo: 'Complexity is a cost you pay every year for a benefit that may not show up every year.',

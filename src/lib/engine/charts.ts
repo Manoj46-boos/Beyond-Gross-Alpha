@@ -346,17 +346,27 @@ export function barRow(ctx: CanvasRenderingContext2D, o: BarRowOpts): number {
     // of the track — the turnoverBars "−0.71 pts/yr" white-on-dark-track jam,
     // and the "57%" half-inside-the-fill jam): the value right-aligns in the
     // D4 fixed column with its own cap zone instead of hugging the tip.
-    const colW = Math.min(vw + 44, bw);
-    const cg = ctx.createLinearGradient(bx + bw - colW, 0, bx + bw, 0);
-    cg.addColorStop(0, 'rgba(10,14,26,0)');
-    cg.addColorStop(1, 'rgba(10,14,26,0.55)');
-    roundRect(ctx, bx + bw - colW, y + h * 0.18, colW, h * 0.64, 8);
-    ctx.fillStyle = cg;
-    ctx.fill();
-    ctx.fillStyle = 'rgba(246,241,230,0.96)';
-    ctx.textAlign = 'right';
-    ctx.fillText(vText, bx + bw - 14, y + h * 0.5 + 12);
-    ctx.textAlign = 'left';
+    // S11 (frame-quality audit) — EXCEPT when a wide bare gap separates the
+    // fill tip from the track's end: there the dark end-column rendered as a
+    // hole punched in the fill (benchmarkBar's 0.3%/yr, verified t≈1269s).
+    // The value prints in INK just past the tip — on the bare track, readable,
+    // and the fill stays continuous.
+    if (bx + bw - (bx + fw + 16 + vw) > 90) {
+      ctx.fillStyle = PALETTE.ink;
+      ctx.fillText(vText, bx + fw + 16, y + h * 0.5 + 12);
+    } else {
+      const colW = Math.min(vw + 44, bw);
+      const cg = ctx.createLinearGradient(bx + bw - colW, 0, bx + bw, 0);
+      cg.addColorStop(0, 'rgba(10,14,26,0)');
+      cg.addColorStop(1, 'rgba(10,14,26,0.55)');
+      roundRect(ctx, bx + bw - colW, y + h * 0.18, colW, h * 0.64, 8);
+      ctx.fillStyle = cg;
+      ctx.fill();
+      ctx.fillStyle = 'rgba(246,241,230,0.96)';
+      ctx.textAlign = 'right';
+      ctx.fillText(vText, bx + bw - 14, y + h * 0.5 + 12);
+      ctx.textAlign = 'left';
+    }
   } else {
     // L15 (BGA visual review) — the fallback clamp inset widens 8 → 14px: the
     // 92% value sat flush against the track's right end (t=35s frame);
