@@ -138,14 +138,21 @@ export const SCRIPT: ChapterSpec[] = [
         vo: 'Then compliance. Many firms draw a hard legal line between tax planning and tax advice. Cross it without a CPA and the liability is real; errors-and-omissions policies often exclude it. So the rational advisor stays quiet. And then the human part: advisors are people. Loss aversion makes selling a loser feel like failure even when it\'s a win. Motivated reasoning makes the pre-tax number — the one that sells — feel like the real one.',
         pauseAfter: 380,
         voStyle: 'calm',
-        scene: { type: 'memoCard', sceneKey: 'c2-memo', closeup: { x: 130, y: 160, w: 1790, h: 680 } },
+        scene: { type: 'memoCard', sceneKey: 'c2-memo', closeup: { x: 560, y: 170, w: 1030, h: 700 } }, // S9 (audit) — the closeup rect IS the memo card (645..1505 x 228..788 + air); the old full-frame rect made the 8s alternation a lateral drift
       },
       {
         vo: 'To be fair: seventeen percent is not zero. The best firms do this beautifully, usually arm-in-arm with a CPA. And the survey measures what drives decisions, not what gets mentioned at lunch. But the structure is the point. Wealthy families now hold roughly fifty-four percent of US household financial assets — this is the industry\'s main event, not a niche. And yet you are scored on gross, your advisor is paid on gross, and the tax line is nobody\'s job. Unless you make it somebody\'s.',
         pauseAfter: 500,
         voStyle: 'neutral',
         source: S1,
-        scene: { type: 'host', sceneKey: 'c2-fair', headline: 'Scored on gross. Paid on gross.', kicker: 'The structure is the point', stat: { big: '54%', label: 'of US household financial assets held by wealthy families', tone: 'gold' } },
+        // S4/U4 (audit) — the 27s host hold cycles the stat plate per sentence
+        // (the narration's three facts are three plate states: 54% → 17% →
+        // 83%); `stat` stays as the fallback for the first plate.
+        scene: { type: 'host', sceneKey: 'c2-fair', headline: 'Scored on gross. Paid on gross.', kicker: 'The structure is the point', stat: { big: '54%', label: 'of US household financial assets held by wealthy families', tone: 'gold' }, statCycle: [
+          { big: '54%', label: 'of US household financial assets held by wealthy families', tone: 'gold' },
+          { big: '17%', label: 'let after-tax returns actually drive decisions', tone: 'gold' },
+          { big: '83%', label: 'will charge under 1% on $5M+ clients by 2026', tone: 'gold' },
+        ] },
       },
       {
         vo: "So what does that line actually cost? Let's use research, not vibes.",

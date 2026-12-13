@@ -20,7 +20,7 @@ const LOC_COLUMNS = [
 ];
 export function locationMapScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
-  paintStage(ctx, W, H, t, {});
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'Asset location. Not allocation — location.', W * 0.10, 210, W * 0.8, t / 2400, { kickerText: 'Lever 1' });
   // A5/U-10 fix (frame-review §A5/P2.5) — at rig 2.1 the figure silhouette
   // reaches ≈430px at rest; the columns shift right and narrow so the
@@ -41,7 +41,7 @@ export function locationMapScene(g: SceneCtx): void {
     ctx.globalAlpha = ent;
     const x = x0 + i * (colW + gap);
     const y = 350, h = 420;
-    glassCard(ctx, x, y, colW, h, { r: 18, alpha: dim ? 0.5 : 1, goldEdge: c.tone === 'gold' || i === hotIdx, border: c.tone === 'down' ? rgba(PALETTE.down, 0.35) : c.tone === 'up' ? rgba(PALETTE.up, 0.35) : i === hotIdx ? rgba(PALETTE.gold, 0.45) : undefined });
+    glassCard(ctx, x, y, colW, h, { r: 18, alpha: dim ? RECEDE.cardGlass : 1, goldEdge: c.tone === 'gold' || i === hotIdx, border: c.tone === 'down' ? rgba(PALETTE.down, 0.35) : c.tone === 'up' ? rgba(PALETTE.up, 0.35) : i === hotIdx ? rgba(PALETTE.gold, 0.45) : undefined }); // S7 (audit) — the 0.5 dim violated the RECEDE one-state law (receded read as MISSING; the law's floor is 0.82)
     // header
     setFont(ctx, 28, 800, FONT_UI);
     try { (ctx as any).letterSpacing = '3px'; } catch { /* noop */ }
@@ -128,7 +128,7 @@ export function locationMapScene(g: SceneCtx): void {
 // ── trap tile (muni in IRA) ──────────────────────────────────────────────────
 export function trapTileScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
-  paintStage(ctx, W, H, t, {});
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'Two traps the pros still step in', W * 0.10, 210, W * 0.8, t / 2400, { kickerText: 'Lever 1 · Traps' });
   // inside spring transforms; a takeaway inside them would land off-canvas)
   // AUDIT §3.2 — D17 sentence-cadence wiring: sentences 0-1 walk the trap
@@ -226,7 +226,7 @@ export function trapTileScene(g: SceneCtx): void {
 // ── IRA reality donut ($700k yours / $300k theirs) ───────────────────────────
 export function iraSplitScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
-  paintStage(ctx, W, H, t, {});
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'A million in a traditional IRA is not a million', W * 0.10, 210, W * 0.8, t / 2400, { kickerText: 'Lever 1 · Trap two' });
   // AUDIT R-02 — D17 sentence-cadence wiring: sentence 0 owns the donut
   // split, sentence 1 the "$700,000 — yours" legend, sentence 2 the
@@ -304,7 +304,7 @@ export function iraSplitScene(g: SceneCtx): void {
 // ── location value (30 vs 45+ bps) ───────────────────────────────────────────
 export function bpsCompareScene(g: SceneCtx): void {
   const { ctx, W, t } = g;
-  paintStage(ctx, W, g.H, t, {});
+  paintStage(ctx, W, g.H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'Real money — but modest, and capped', W * 0.10, 220, W * 0.8, t / 2400, { kickerText: 'Lever 1 · What it’s worth' });
   // AUDIT §3.2 — D17 sentence-cadence wiring: sentence 1 walks the Vanguard
   // bar, 2 the Goldman bar, 3+ the capped-note — the listening element lifts,
@@ -373,7 +373,7 @@ export function bpsCompareScene(g: SceneCtx): void {
 // ── TLH mechanic (sell red → gold token → replacement) ───────────────────────
 export function tlhMechanicScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
-  paintStage(ctx, W, H, t, { tone: 'gold' });
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 }, tone: 'gold' }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'Sell the loss. Keep the exposure. Bank the tax asset.', W * 0.10, 210, W * 0.8, t / 2400, { kickerText: 'Lever 2 · The mechanic' });
 
   const stepW = W * 0.26;
@@ -455,8 +455,10 @@ export function tlhMechanicScene(g: SceneCtx): void {
       ctx.fillStyle = 'rgba(240,250,245,0.92)';
       setFont(ctx, 26, 700, FONT_UI);
       ctx.textAlign = 'center';
-      ctx.fillText('similar', 0, -4);
-      ctx.fillText('not identical', 0, 20);
+      // S3 gate fix (audit) — the 24px line pitch sat 1px under the 24px
+      // cross-line collision law; the label lines now breathe 34px apart.
+      ctx.fillText('similar', 0, -9);
+      ctx.fillText('not identical', 0, 25);
       ctx.textAlign = 'left';
       ctx.restore();
     }
@@ -516,7 +518,7 @@ export function tlhMechanicScene(g: SceneCtx): void {
 // ── wash sale (61-day calendar bracket + destroyed loss) ─────────────────────
 export function washSaleScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
-  paintStage(ctx, W, H, t, {});
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'The wash-sale rule: a 61-day window', W * 0.10, 210, W * 0.8, t / 2400, { kickerText: 'Lever 2 · The guardrail' });
   // U11 (review fix #60) — the 42.9s hold is now TWO scenes: the calendar
   // bracket phase and the destroyed-loss phase (script-data splits the beat
@@ -721,7 +723,7 @@ export function washSaleScene(g: SceneCtx): void {
 // ── G6 — FAJ waterfall ───────────────────────────────────────────────────────
 export function waterfallScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
-  paintStage(ctx, W, H, t, {});
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'The independent benchmark: 1.08% → what actually survives', W * 0.10, 210, W * 0.8, t / 2400, { kickerText: 'Lever 2 · FAJ 76(3), 2020' });
   // AUDIT R-02 — D17 sentence-cadence wiring: sentences 0-1 set up the study
   // (side note leads), sentences 2-4 walk the columns (chart leads). The
@@ -826,7 +828,7 @@ export function waterfallScene(g: SceneCtx): void {
 // ── era bars (volatility feeds it) ───────────────────────────────────────────
 export function eraBarsScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
-  paintStage(ctx, W, H, t, {});
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
   // FIX F1 — capture the title block's MEASURED bottom: the verdict's y is
   // derived from it, never a fixed 190 (which shared the title band on every
   // play of the Act IV centerpiece).
@@ -911,7 +913,7 @@ export function eraBarsScene(g: SceneCtx): void {
 // ── vendor vs independent ────────────────────────────────────────────────────
 export function vendorCompareScene(g: SceneCtx): void {
   const { ctx, W, t } = g;
-  paintStage(ctx, W, g.H, t, {});
+  paintStage(ctx, W, g.H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'Both are real. Only one is disinterested.', W * 0.10, 220, W * 0.8, t / 2400, { kickerText: 'Lever 2 · Read the footnote' });
   const cards = [
     // Reviewer fix (occlusion pass) — the independent plate shifts right of
@@ -966,7 +968,7 @@ export function vendorCompareScene(g: SceneCtx): void {
 // ── Wealthfront production case ──────────────────────────────────────────────
 export function wealthfrontCaseScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
-  paintStage(ctx, W, H, t, { tone: 'gold' });
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 }, tone: 'gold' }); // U5 (audit) — gold key pool so the figure separates from the room
   goldDust(ctx, W, H, t, 33, 0.9);
   panelTitle(ctx, 'In production: the frequency argument in one number', W * 0.10, 210, W * 0.8, t / 2400, { kickerText: 'Lever 2 · Wealthfront, 2025' });
   // two stat plates (chart lives INSIDE the second card, below its label)
@@ -1035,7 +1037,7 @@ export function wealthfrontCaseScene(g: SceneCtx): void {
 // ── decay curve (tax alpha decays) ───────────────────────────────────────────
 export function decayCurveScene(g: SceneCtx): void {
   const { ctx, W, t } = g;
-  paintStage(ctx, W, g.H, t, {});
+  paintStage(ctx, W, g.H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'Tax alpha decays — deferral, not forgiveness', W * 0.10, 220, W * 0.8, t / 2400, { kickerText: 'Lever 2 · The catch' });
   // AUDIT R-02 — D17 sentence-cadence wiring, full walk: sentence 0 owns the
   // ~8% annotation, sentences 1-2 walk the decay curve itself (the ping
@@ -1063,16 +1065,22 @@ export function decayCurveScene(g: SceneCtx): void {
   // the walking ping: sentence 0 at the ~8% annotation, sentence 1 a quarter
   // into the decay, sentence 2 at the tail the narration lands on
   const chartX = W * 0.30, chartW = W * 0.44, chartY = 340, chartH = 400;
+  // U3/S2 (audit) — the clamped truth-card geometry, declared before both
+  // the zone rect and the card block use it
+  const dx3 = W * 0.72, dw3 = 380;
   const decayY = (frac: number) => {
     const v = 8 * Math.exp(-(30 * frac) / 6);
     return chartY + chartH * (1 - v / 9);
   };
-  if (hotZone === 0) focusPing(ctx, chartX + 0.03 * chartW, decayY(0.03), g.sentenceT, 104);
-  if (hotZone === 1) focusPing(ctx, chartX + (siDC === 1 ? 0.25 : 0.55) * chartW, decayY(siDC === 1 ? 0.25 : 0.55), g.sentenceT, 104);
+  // S8 (audit) — the sentence-0 ping is gated on the curve draw-on: the old
+  // ring fired on an EMPTY chart for the first ~1.4s (t=732s verified).
+  if (hotZone === 0 && t > 600) focusPing(ctx, chartX + 0.03 * chartW, decayY(0.03), g.sentenceT, 104);
+  if (hotZone === 1 && t > 600) focusPing(ctx, chartX + (siDC === 1 ? 0.25 : 0.55) * chartW, decayY(siDC === 1 ? 0.25 : 0.55), g.sentenceT, 104);
   if (hotZone >= 0) {
-    const hx = hotZone === 2 ? W * 0.76 - 12 : chartX - 12;
+    // U3/S2 — the zone-2 edge wraps the CLAMPED card (W*0.72, 380 wide)
+    const hx = hotZone === 2 ? dx3 - 12 : chartX - 12;
     const hy = hotZone === 2 ? 340 - 12 : chartY - 12;
-    const hw = hotZone === 2 ? 424 : chartW + 24;
+    const hw = hotZone === 2 ? dw3 + 24 : chartW + 24;
     const hh = hotZone === 2 ? 424 : chartH + 24;
     ctx.save();
     ctx.globalAlpha = 0.22 + 0.5 * fresh;
@@ -1083,26 +1091,29 @@ export function decayCurveScene(g: SceneCtx): void {
     ctx.restore();
   }
   // the deeper truth card
+  // U3/S2 (BGA visual audit) — the card moves to W*0.72 (1382..1762) with a
+  // 300px text budget so no line can reach the 1880 margin in the WIDE phase
+  // (the close-up phase is protected by the director's payoff-rect clamp);
+  // the old W*0.76 card put glyph pixels at x=1910-1919, cut mid-word.
   const ta = clamp01((t - 1800) / 600);
   if (ta > 0) {
     ctx.save();
     ctx.globalAlpha = ta * (hotZone < 2 ? RECEDE.cardGlass : 1);
-    glassCard(ctx, W * 0.76, 340, 400, 400, { r: 16, alpha: hotZone === 2 ? 1 : RECEDE.cardGlass, goldEdge: true });
+    glassCard(ctx, dx3, 340, dw3, 400, { r: 16, alpha: hotZone === 2 ? 1 : RECEDE.cardGlass, goldEdge: true });
     setFont(ctx, 34, 700, FONT_DISPLAY);
     ctx.fillStyle = PALETTE.ink;
-    wrapText(ctx, 'Every harvested loss lowers your basis — a bigger gain waiting later.', 320, 34, 700, FONT_DISPLAY).forEach((ln, i) => {
-      ctx.fillText(ln, W * 0.76 + 40, 410 + i * 48);
+    wrapText(ctx, 'Every harvested loss lowers your basis — a bigger gain waiting later.', dw3 - 80, 34, 700, FONT_DISPLAY).forEach((ln, i) => {
+      ctx.fillText(ln, dx3 + 40, 410 + i * 48);
     });
     setFont(ctx, 28, 600, FONT_UI);
     ctx.fillStyle = PALETTE.goldBright;
-    wrapText(ctx, 'Permanent only if donated, or stepped up at death.', 330, 26, 600, FONT_UI).forEach((ln, i) => {
-      ctx.fillText(ln, W * 0.76 + 40, 620 + i * 34);
+    wrapText(ctx, 'Permanent only if donated, or stepped up at death.', dw3 - 80, 26, 600, FONT_UI).forEach((ln, i) => {
+      ctx.fillText(ln, dx3 + 40, 620 + i * 34);
     });
     ctx.restore();
-    // R-02 — inside the card, the eye alternates headline ↔ gold line
-    if (hotZone === 2 && ta >= 1) {
-      focusPing(ctx, W * 0.76 + 200, siDC % 2 === 0 ? 470 : 628, g.sentenceT, 88);
-    }
+    // R-02 + S8 (audit, review touch-up) — the card is already marked by its
+    // fresh gold edge (the zone rect above); the border-hugging ping ring read
+    // as clutter on the card edge, so the ping is retired here.
   }
   // U6 — the Principal presents the decay; the hand rides the walking ping's
   // position so the pointer tracks the sentence's datum.
@@ -1110,20 +1121,21 @@ export function decayCurveScene(g: SceneCtx): void {
   // truth-card headline text ("a bigger gain", verified at t≈775s) because the
   // card was not a declared obstacle and the zone-2 datum sat inside it. The
   // datum moves to the card's near border and the card + chart are declared:
-  // the beam can never cross either rect again.
+  // the beam can never cross either rect again. (U3/S2 — the obstacle rect
+  // tracks the clamped card at W*0.72.)
   dataSceneFigure(g, 2.1, {
     seed: 36,
     mood: 'neutral',
     mode: 'point',
     beamObstacles: [
-      { x: W * 0.76, y: 340, w: 400, h: 400 },
+      { x: dx3, y: 340, w: dw3, h: 400 },
       { x: chartX, y: chartY, w: chartW, h: chartH },
     ],
     focal: (si) => {
       const zone = si < 0 ? 0 : si === 0 ? 0 : si <= 2 ? 1 : 2;
       if (zone === 0) return { x: chartX + 0.03 * chartW, y: decayY(0.03) };
       if (zone === 1) return { x: chartX + 0.4 * chartW, y: decayY(0.4) };
-      return { x: W * 0.76 - 10, y: 470 };
+      return { x: dx3 - 10, y: 470 };
     },
   });
 }

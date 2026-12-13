@@ -58,6 +58,8 @@ export interface FigureOpts {
    *  while held — the number is IN his hand, not on the chart. */
   hold?: { size: number; draw: (ctx: CanvasRenderingContext2D, size: number, enter: number) => void };
   holdWhen?: (si: number) => boolean;
+  /** U8 touch-up (review) — drop the hold zone lower (px from the default chest anchor) so a caught card never crosses the figure's face */
+  holdRestDy?: number;
   /** the sentence index whose onset animates the catch (fall + settle + squash) */
   holdCatchSi?: number;
 }
@@ -299,8 +301,16 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   const holding = !!(opts.hold && opts.holdWhen?.(si) && !opts.avoid);
   const holdCatch = holding && si === (opts.holdCatchSi ?? si);
   const holdAge = holdCatch ? (sentenceT ?? 0) - 250 : holding ? 1e7 : -1e9;
-  const holdRest = { x: px + 150, y: groundY - 420 };
+  const holdRest = { x: px + 150, y: groundY - 420 + (opts.holdRestDy ?? 0) }; // U8 touch-up (review): scenes may drop the hold zone below the head line
 
+  // P-1 fix (visual audit) — ONE POINTER: the laser decision is made by the
+  // solve itself (companionArm returns { laser }), so the baton can be
+  // suppressed on exactly the frames the beam carries the sight line.
+  // U1 (BGA visual audit S1) — the old separate pre-check used a DIFFERENT
+  // reach test than the solve, so the two systems disagreed about who was on
+  // duty: the baton drew while pointing at the floor (t≈396s, t≈936s) and the
+  // beam never fired. One envelope, one decision (the report's U1 law).
+  let laserOn = false;
   if (opts.avoid) {
     // review fix #37 — the duck now READS: arms in, weight drops (rootY +6
     // local ≈ 11px), and the whole stance shifts away from the incoming stamp.
@@ -339,7 +349,8 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     pose.look = pose.look + (lookTgt - pose.look) * easeOutCubic(clamp01((sentenceT ?? t) / 80));
     // A8 — the arc chase now carries the scene-group timestamp so stale arc
     // state from another render pass expires (deterministic re-renders)
-    companionArm(pose, px, groundY, rigScale, armFocal, opts.mode ?? 'point', { tipLen: tipLenLocal, instance: `d${g.chapterIdx}`, now: t });
+    const aim = companionArm(pose, px, groundY, rigScale, armFocal, opts.mode ?? 'point', { tipLen: tipLenLocal, instance: `d${g.chapterIdx}`, now: t });
+    laserOn = aim.laser; // ONE decision, made by the solve itself (U1 law)
     if (opts.weigh) {
       // UP-1.4 / A3 (review report) — the far palm presents the NEIGHBOURING
       // element at a clean target (90px under its cap), never a clamp-mangled
@@ -392,23 +403,9 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   };
 
   // P-1 fix (visual audit) — ONE POINTER: the laser decision is computed
-  // BEFORE the body draws, so the baton can be suppressed on exactly the
-  // frames the beam carries the sight line. Two overlapping pointers for one
-  // datum read as a rendering error (verified: turnoverBars 305.5s,
-  // diDecay 1045-1060s, benchmarkBar 1270s).
-  let laserOn = false;
-  if (focal && !opts.avoid && !walking && opts.mode !== 'present' && !holding) {
-    const shPre = shoulderScreen(pose, px, groundY, rigScale);
-    const reachPre = armReachPx(rigScale, pointerPx);
-    // S-14 — pointer modality is decided PER SENTENCE, from the sentence's own
-    // focal. The old check ran on armFocal, which flips to the PREVIOUS datum
-    // for the 260ms look-lead window — so a far→near sentence change drew the
-    // beam for 260ms and then swapped to the baton mid-sentence (a two-frame
-    // instrument flicker at every boundary). The beam still aims at armFocal
-    // while the arm catches up (aim-truth), but the instrument itself switches
-    // exactly once, at the boundary.
-    laserOn = Math.hypot(focal.x - shPre.x, focal.y - shPre.y) > reachPre;
-  }
+  // by companionArm above (the solve reports it); nothing to pre-check here.
+  // (The old pre-check ran a different reach test than the solve and left the
+  // baton pointing at the floor on mid-reach datums — S1 in the audit.)
 
   // Phase 2.3 law (report §6.4) — the figure owns the left margin and may
   // slightly overlap a scene's label column: overlap creates depth. The draw
@@ -418,7 +415,7 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     pose: walking ? walking.pose : pose,
     faceScale: 1.5, // C-02 — same mobile face floor as the host scenes
     reflection: true,
-    rimBoost: 0.05,
+    rimBoost: 0.12, // S5/U5 (audit) — the figure separates from the navy room at phone brightness (was 0.05, sub-perceptual)
     vel,
     hideRod: laserOn, // P-1 — the laser replaces the baton beyond reach
     impactT: holding && holdAge >= 0 && holdAge < 900

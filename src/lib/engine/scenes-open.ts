@@ -53,9 +53,12 @@ function splitStatement(
     // UP-6 — the pre-roll contract was aspirational: at t=0 the raw clock
     // computes ent=0 for BOTH cards ((0−40)/700 < 0), so the rendered frame 0
     // was an empty navy void with only the footnote line — the worst possible
-    // poster frame. A hard 30%/24% floor across the first 120ms puts the two
+    // poster frame. A hard 30%/24% floor across the first 120ms put the two
     // statements ON the first frame, and the clock takes over from 120ms.
-    const ent = Math.max(t < 120 ? 0.30 - i * 0.06 : 0, easeOutCubic(clamp01((t - 40 - i * 160) / 700)));
+    // S6/U6 (BGA visual audit) — 30% was still a DIM poster frame: the floor
+    // rises to 85%/80% so frame 0 is a READABLE hook (the 3-second decision
+    // window), and the count-up starts 35% in on frame 0.
+    const ent = Math.max(t < 120 ? 0.85 - i * 0.05 : 0, easeOutCubic(clamp01((t - 40 - i * 160) / 700)));
     if (ent <= 0) continue;
     const x = x0 + i * (cardW + gap);
     const good = i === 0;
@@ -73,10 +76,10 @@ function splitStatement(
     setFont(ctx, 28, 600, FONT_UI);
     ctx.fillStyle = PALETTE.inkSoft;
     ctx.fillText('$2,000,000 · 8% gross · 25 years', x + cardW / 2, y0 + 92);
-    // the number
-    // the number — UP-6: the count rides the same 30% pre-roll (a $0.0M
-    // start on frame 0 read as a broken render); it opens ~15% in.
-    const countP = Math.max(t < 120 ? 0.15 : 0, clamp01((t - 120 - i * 160) / 1100));
+    // the number — UP-6: the count rides the same pre-roll (a $0.0M
+    // start on frame 0 read as a broken render); S6/U6 — it opens 35% in on
+    // frame 0 so the hook's numbers are already counting.
+    const countP = Math.max(t < 120 ? 0.35 : 0, clamp01((t - 120 - i * 160) / 1100));
     const value = good ? 13700000 : 8600000;
     const shown = fmtMoney(value * countP, 1);
     setFont(ctx, 96, 800, FONT_DISPLAY);
@@ -370,6 +373,31 @@ export function coldOpenScene(g: SceneCtx): void {
     const stageA = clamp01((beatT - stageStart) / 600);
     splitStatement(ctx, W, H, beatT, 1, 'full', stage, stageA);
   }
+
+  // S6/U6 (BGA visual audit) — the hook's human anchor: the Principal
+  // witnesses the opening numbers from the first seconds (reveal face,
+  // open palm presenting the payoff band), instead of the film's first
+  // character appearing at t=36s. Design choice: the report's code anchored
+  // the witness in the numbers branch; it sits at the function end so BOTH
+  // hook beats carry him (the report's stated effect — "character inside the
+  // first seconds"), and the statement cards are declared as obstacles so
+  // the present-palm touches their near border, never their text.
+  const hookObstacles = (s.mode ?? 'numbers') === 'split'
+    ? [
+        { x: W / 2 - 705, y: 300, w: 660, h: 330 },
+        { x: W / 2 + 45, y: 300, w: 660, h: 330 },
+      ]
+    : [
+        { x: W / 2 - 380, y: H * 0.40 - 96, w: 760, h: 148 },
+        { x: W / 2 - 380, y: H * 0.64 - 96, w: 760, h: 148 },
+      ];
+  dataSceneFigure(g, 2.1, {
+    seed: 30,
+    mood: 'reveal',
+    mode: 'present',
+    beamObstacles: hookObstacles,
+    focal: () => ({ x: W * 0.42, y: H * 0.49 }),
+  });
 }
 
 // ── G2 — the gap bars ────────────────────────────────────────────────────────
@@ -687,6 +715,30 @@ export function finalLinesScene(g: SceneCtx): void {
     ctx.restore();
   });
   ctx.restore();
+
+  // S10/U9 (BGA visual audit) — the dead bottom third: the earned/kept split
+  // bar anchors the film's most-quoted 13 seconds (the same dead-third law
+  // as K-04/F11). Sits at 742..756 with labels at 776 — inside the caption
+  // guard (786) and 20px clear of the caption pill top (796).
+  const barP = clamp01((t - 2600) / 700);
+  if (barP > 0) {
+    const bw = 560, bx = (W - bw) / 2, by = H * 0.30 + 3 * 118 + 64;
+    ctx.save();
+    ctx.globalAlpha = barP;
+    roundRect(ctx, bx, by, bw * 0.72, 14, 7);
+    ctx.fillStyle = rgba(PALETTE.inkSoft, 0.35);
+    ctx.fill();
+    roundRect(ctx, bx + bw * 0.72, by, bw * 0.28, 14, 7);
+    ctx.fillStyle = PALETTE.goldBright;
+    ctx.fill();
+    setFont(ctx, 24, 600, FONT_UI);
+    ctx.fillStyle = PALETTE.inkMuted;
+    ctx.fillText('earned', bx, by + 34);
+    ctx.textAlign = 'right';
+    ctx.fillText('kept', bx + bw, by + 34);
+    ctx.textAlign = 'left';
+    ctx.restore();
+  }
 }
 
 // ── circle back to G1 + comment prompt ───────────────────────────────────────

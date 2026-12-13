@@ -21,7 +21,7 @@ function quadPt2(a: number, c: number, b: number, t: number): number {
 }
 export function plumbingScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
-  paintStage(ctx, W, H, t, {});
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
   // A3 companion fix (frame-review, plumbing evidence crop) — the re-hook
   // ribbon (x ≥ 1344) clipped the title's tail; the title wraps at 0.56W so
   // the two devices own separate columns.
@@ -188,7 +188,7 @@ export function plumbingScene(g: SceneCtx): void {
 // ── heartbeat + $48B token ───────────────────────────────────────────────────
 export function heartbeatScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
-  paintStage(ctx, W, H, t, { tone: 'gold' });
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 }, tone: 'gold' }); // U5 (audit) — gold key pool so the figure separates from the room
   goldDust(ctx, W, H, t, 41, 1);
   panelTitle(ctx, 'Heartbeat trades: the quiet machinery', W * 0.10, 210, W * 0.8, t / 2400, { kickerText: 'Lever 3 · In-kind' });
   // AUDIT R-02 — D17 sentence-cadence wiring: the narration walks the
@@ -232,12 +232,33 @@ export function heartbeatScene(g: SceneCtx): void {
     chip(ctx, 'IN-KIND SWAP · NO SALE', TOKEN_X, H * 0.52 + 118, { size: 28, gold: true });
     ctx.restore();
   }
+  // S4/U4 (audit) — the heartbeat ticker: from sentence 2 a live 2-digit
+  // pulse counter runs under the token chip (pure function of the 1100ms
+  // pulse clock), giving the token zone a numeral the narration's "file
+  // that away" sentence can point at on the 36s hold.
+  if ((g.sentenceIdx ?? -1) >= 2) {
+    const beats = Math.floor(t / 1100) % 100;
+    ctx.save();
+    ctx.globalAlpha = 0.9;
+    setFont(ctx, 30, 800, FONT_UI);
+    ctx.fillStyle = PALETTE.goldBright;
+    ctx.textAlign = 'center';
+    // anchor sits RIGHT of the IN-KIND chip (its pill spans TOKEN_X±~150), so
+    // the two chips can never share pixels
+    ctx.fillText(`${String(beats).padStart(2, '0')} · IN-KIND PULSE`, TOKEN_X + 320, H * 0.52 + 172); // U8 touch-up (review): chip() draws from x as its LEFT edge (pill spans TOKEN_X..TOKEN_X+~290), so the counter sits below-right of the pill, clear of it
+    ctx.textAlign = 'left';
+    ctx.restore();
+  }
   // the $48B counter
   // R-1c fix (visual audit) — the card arrives at 0.7s (was 1.6s): sentences
   // 0-2 used to play on token + floating ring only, the $48B card invisible
   // under its recede alpha — the beat's first third on a near-empty frame.
+  // U8 (audit) — from sentence 4 the card is CATCH-AND-HOLD: the scene draws
+  // nothing at the datum (the hold law — the number lives in his hand) and
+  // dataSceneFigure's hold callback renders it in the cupped palm.
+  const held48 = (g.sentenceIdx ?? -1) >= 4;
   const ca = clamp01((t - 700) / 600);
-  if (ca > 0) {
+  if (ca > 0 && !held48) {
     ctx.save();
     ctx.globalAlpha = ca * (hi === 1 || hi < 0 ? 1 : RECEDE.cardGlass);
     glassCard(ctx, CARD_X, 310, 640, 260, { r: 18, alpha: hi === 1 || hi < 0 ? 1 : RECEDE.cardGlass, goldEdge: true });
@@ -279,10 +300,25 @@ export function heartbeatScene(g: SceneCtx): void {
   // during the pulse sentences, at the $48B card afterwards.
   // UP-1.5 — the $48B hero card is a beam obstacle: the sight line hops OVER
   // the card instead of slicing the numeral it protects.
+  // U8 (audit) — the CATCH-AND-HOLD clone: at sentence 4 the near arm cups,
+  // the $48B card falls the last 28px INTO the palm (settle bounce + contact
+  // shadow + body squash) and stays held — the film's signature beat grammar
+  // (signatureCurve's $5.1M) applied to this beat's own payoff number.
   dataSceneFigure(g, 2.1, {
     seed: 41,
     mood: 'neutral',
     mode: 'present',
+    hold: { size: 300, draw: (c, sz, enter2) => {
+      const h = sz * 0.36;
+      glassCard(c, -sz / 2, -h / 2, sz, h, { r: 14, goldEdge: true });
+      goldFillText(c, '$48B', -sz / 2 + 26, 6, 44, 800, FONT_DISPLAY);
+      setFont(c, 22, 700, FONT_UI);
+      c.fillStyle = PALETTE.inkSoft;
+      c.fillText('PER YEAR', -sz / 2 + 26, h / 2 - 16);
+      void enter2;
+    } },
+    holdWhen: (si2) => si2 >= 4,
+    holdCatchSi: 4,
     beamObstacles: [{ x: W * 0.62, y: 310, w: 640, h: 260 }],
     focal: (si) => (si <= 2 ? { x: TOKEN_X - 40, y: H * 0.52 - 60 } : { x: CARD_X + 320, y: 470 }),
   });
@@ -291,7 +327,7 @@ export function heartbeatScene(g: SceneCtx): void {
 // ── G7 — distributions scoreboard (57% vs 6%) ────────────────────────────────
 export function distribBarsScene(g: SceneCtx): void {
   const { ctx, W, t } = g;
-  paintStage(ctx, W, g.H, t, {});
+  paintStage(ctx, W, g.H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'The scoreboard: capital-gains distributions, 2025', W * 0.10, 220, W * 0.8, t / 2400, { kickerText: 'Lever 3 · State Street' });
   // AUDIT R-02 — D17 sentence-cadence wiring: sentence 0 owns the 57%
   // mutual-fund bar, sentence 1 the 6% ETF bar, 2 holds both in overview,
@@ -367,7 +403,7 @@ export function distribBarsScene(g: SceneCtx): void {
 // ── tax-managed funds (7.16 vs 6.76) ─────────────────────────────────────────
 export function taxManagedScene(g: SceneCtx): void {
   const { ctx, W, t, s } = g;
-  paintStage(ctx, W, g.H, t, {});
+  paintStage(ctx, W, g.H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'The label matters less than the turnover', W * 0.10, 220, W * 0.8, t / 2400, { kickerText: 'Lever 3 · Tax-managed funds' });
   // U6 (review fixes #43/#61) — the figure owns the left margin; the bar zone
   // shifts right of it and the verdict card pulls in to stay inside the frame.
@@ -471,7 +507,7 @@ export function taxManagedScene(g: SceneCtx): void {
 // ── private-bank pitch deck intro ────────────────────────────────────────────
 export function pitchDeckScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
-  paintStage(ctx, W, H, t, {});
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'Where the private banks live', W * 0.10, 210, W * 0.7, t / 2400, { kickerText: 'Lever 4 · Net worth > $5M' });
   const items = ['Direct indexing', 'Exchange funds', 'Tax-aware long-short'];
   items.forEach((it, i) => {
@@ -564,7 +600,7 @@ export function pitchDeckScene(g: SceneCtx): void {
 // ── direct indexing mosaic (one block → hundreds of stocks) ──────────────────
 export function diMosaicScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
-  paintStage(ctx, W, H, t, {});
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'Direct indexing: harvest the fifty that are down', W * 0.10, 210, W * 0.8, t / 2400, { kickerText: 'Lever 4 · Direct indexing' });
   const shatter = clamp01((t - 300) / 1000);
   // A5/U-10 — clears the figure silhouette
@@ -669,7 +705,7 @@ export function diMosaicScene(g: SceneCtx): void {
 // ── direct indexing decay (69 → 9 bps) ───────────────────────────────────────
 export function diDecayScene(g: SceneCtx): void {
   const { ctx, W, t } = g;
-  paintStage(ctx, W, g.H, t, {});
+  paintStage(ctx, W, g.H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'Pay 40 bps forever for a benefit that decays', W * 0.10, 220, W * 0.8, t / 2400, { kickerText: 'Lever 4 · The trade' });
   // U6 (review fix #61) — the figure owns the left margin; the bar zone shifts
   const x = W * 0.30, w = W * 0.44;
@@ -724,7 +760,10 @@ export function diDecayScene(g: SceneCtx): void {
       roundRect(ctx, x + 24, 278, w - 24, 58, 12);
       ctx.stroke();
       ctx.restore();
-      focusPing(ctx, x + 60, 320, g.sentenceT, 90);
+      // S8 (audit) — the ping anchors on the COST LINE's right end (the
+      // datum), not the Years 1–5 label the old x+60 ring encircled; radius
+      // 48 keeps the ring under the line, clear of the label text above it.
+      focusPing(ctx, x + w - 24, 320, g.sentenceT, 48);
     }
     if (hotZone === 3 && ca >= 1) {
       focusPing(ctx, x + w * 0.5, siDD % 2 === 0 ? 320 : 470, g.sentenceT, 84);
@@ -750,7 +789,7 @@ export function diDecayScene(g: SceneCtx): void {
 // ── exchange fund (pool + 7-year padlock) ────────────────────────────────────
 export function exchangeFundScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
-  paintStage(ctx, W, H, t, {});
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'Deferral with handcuffs', W * 0.10, 210, W * 0.7, t / 2400, { kickerText: 'Lever 4 · Exchange funds' });
   // U11 (review fix #60) — the 49.3s hold splits into a pool phase and a
   // lockup phase (script-data sceneKeys 'c7-xfund-pool' / 'c7-xfund-lock'):
@@ -923,7 +962,7 @@ export function exchangeFundScene(g: SceneCtx): void {
 // ── tax-aware long-short ─────────────────────────────────────────────────────
 export function longShortScene(g: SceneCtx): void {
   const { ctx, W, t } = g;
-  paintStage(ctx, W, g.H, t, {});
+  paintStage(ctx, W, g.H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'Tax-aware long-short: harvest from both sides', W * 0.10, 220, W * 0.8, t / 2400, { kickerText: 'Lever 4 · The exotic one' });
   // A5/U-10 — the chart clears the figure silhouette
   const x = W * 0.30, w = W * 0.42;
@@ -981,9 +1020,11 @@ export function longShortScene(g: SceneCtx): void {
   if (hotZone === 1) focusPing(ctx, x + w - 16, 640, g.sentenceT, 100);
   // fresh gold edge on the zone the sentence owns
   if (hotZone >= 0) {
-    const hx = hotZone === 2 ? x + w + 38 : x - 12;
+    // U3/S2 (audit) — the zone-2 edge wraps the CLAMPED verdict card
+    // (1416..1844): the old x+w+38 + 584 rect crossed the frame edge at 2004.
+    const hx = hotZone === 2 ? x + w + 22 : x - 12;
     const hy = hotZone === 2 ? 368 : 348;
-    const hw = hotZone === 2 ? 584 : w + 24;
+    const hw = hotZone === 2 ? 452 : w + 24;
     const hh = hotZone === 2 ? 344 : 412;
     ctx.save();
     ctx.globalAlpha = 0.22 + 0.5 * fresh;
@@ -994,32 +1035,37 @@ export function longShortScene(g: SceneCtx): void {
     ctx.restore();
   }
   // FAJ verdict
+  // U3/S2 (BGA visual audit) — the card moves inside the 40px design margin
+  // and the wrap budgets shrink so the text physically cannot reach x=1880
+  // in the WIDE phase (the close-up phase is protected by the director's
+  // payoff-rect clamp): card 1416..1844, text budget 332.
   const va = clamp01((t - 1600) / 600);
   if (va > 0) {
+    const vx = x + w + 34, vw2 = 428;
     ctx.save();
     ctx.globalAlpha = va * (hotZone < 2 ? 0.55 : 1);
-    glassCard(ctx, x + w + 50, 380, 460, 320, { r: 16, alpha: hotZone === 2 ? 1 : RECEDE.cardGlass, goldEdge: true });
+    glassCard(ctx, vx, 380, vw2, 320, { r: 16, alpha: hotZone === 2 ? 1 : RECEDE.cardGlass, goldEdge: true });
     setFont(ctx, 30, 700, FONT_DISPLAY);
     ctx.fillStyle = PALETTE.ink;
-    const lsHl = wrapText(ctx, 'The engineering is real — peer-reviewed, 2020.', 380, 30, 700, FONT_DISPLAY);
-    lsHl.forEach((ln, i) => ctx.fillText(ln, x + w + 90, 440 + i * 46));
+    const lsHl = wrapText(ctx, 'The engineering is real — peer-reviewed, 2020.', vw2 - 96, 30, 700, FONT_DISPLAY);
+    lsHl.forEach((ln, i) => ctx.fillText(ln, vx + 48, 440 + i * 46));
     // UPG R5b (BGA visual review) — per-sentence gold underline sweep on the
     // verdict headline: the card re-answers the narration instead of holding
     // one state (the scene's 9.9s/state pacing flag).
     if (g.sentenceT != null && lsHl.length) {
-      const lw3 = Math.min(ctx.measureText(lsHl[0]).width, 380);
+      const lw3 = Math.min(ctx.measureText(lsHl[0]).width, vw2 - 96);
       const fr = clamp01(g.sentenceT / 600);
-      goldRule(ctx, x + w + 90 + lw3 / 2, 456, lw3 * fr, fr, 0.8, 2.6);
+      goldRule(ctx, vx + 48 + lw3 / 2, 456, lw3 * fr, fr, 0.8, 2.6);
     }
     setFont(ctx, 28, 600, FONT_UI);
     ctx.fillStyle = PALETTE.goldBright;
-    wrapText(ctx, 'Tax benefit: up to 2× the pre-tax return it sacrifices.', 380, 26, 600, FONT_UI).forEach((ln, i) => {
-      ctx.fillText(ln, x + w + 90, 600 + i * 36);
+    wrapText(ctx, 'Tax benefit: up to 2× the pre-tax return it sacrifices.', vw2 - 96, 26, 600, FONT_UI).forEach((ln, i) => {
+      ctx.fillText(ln, vx + 48, 600 + i * 36);
     });
     ctx.restore();
     // R-02 — inside the verdict, the eye alternates headline ↔ benefit line
     if (hotZone === 2 && va >= 1) {
-      focusPing(ctx, x + w + 90 + 190, siLS % 2 === 0 ? 470 : 636, g.sentenceT, 88);
+      focusPing(ctx, vx + 48 + 170, siLS % 2 === 0 ? 470 : 636, g.sentenceT, 88);
     }
   }
 
@@ -1039,7 +1085,7 @@ export function longShortScene(g: SceneCtx): void {
 export function elmVerdictScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
   // somber room — this is the turn
-  paintStage(ctx, W, H, t, { tone: 'down', grid: 0.5, sheen: 0.3 });
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 }, tone: 'down' }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'The strongest counterpoint in this video', W * 0.10, 210, W * 0.8, t / 2400, { kickerText: 'Lever 4 · Elm Wealth, Apr 2026' });
   // A5/U-10 — the panel clears the figure silhouette
   const x = W * 0.26, y = 330, w = W * 0.62, h = 420;

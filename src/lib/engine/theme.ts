@@ -181,9 +181,14 @@ export function glassCard(
     ctx.shadowColor = PALETTE.shadow;
     ctx.shadowBlur = 46;
     ctx.shadowOffsetY = 16;
-    roundRect(ctx, x, y, w, h, r);
-    ctx.fillStyle = fill;
-    ctx.fill();
+    // S3 gate fix (audit) — glass cards are OWNED backdrops (the H2 law names
+    // cards among the graphics that own their overlaps): text sitting on its
+    // own card's glass is by design, not a collision.
+    tagGraphic('card', () => {
+      roundRect(ctx, x, y, w, h, r);
+      ctx.fillStyle = fill;
+      ctx.fill();
+    });
     ctx.shadowColor = 'transparent';
   } else {
     roundRect(ctx, x, y, w, h, r);
@@ -474,10 +479,13 @@ export function drawAlphaGlyph(ctx: CanvasRenderingContext2D, x: number, y: numb
   const cy = y - s * 0.44;       // loop centre above the baseline
   const rl = s * 0.335;          // loop radius
   // stroke 1 — the 300° ellipse loop (draw-on over the first 78% of grow)
-  const sweep = (Math.PI * 2 * (300 / 360)) * Math.min(1, g / 0.78);
+  // S10/U9 (audit) — the loop OPENS WIDER (262° sweep from a raised start):
+  // at 24-30px watermark sizes the old 300° loop read as a 'G'/'Q'; the
+  // wider opening breaks the circle so the alpha character reads.
+  const sweep = (Math.PI * 2 * (262 / 360)) * Math.min(1, g / 0.78);
   ctx.lineWidth = lineWidth;
   ctx.beginPath();
-  ctx.ellipse(cx, cy, rl, rl * 0.94, 0, -Math.PI * 0.615, -Math.PI * 0.615 + sweep);
+  ctx.ellipse(cx, cy, rl, rl * 0.94, 0, -Math.PI * 0.55, -Math.PI * 0.55 + sweep);
   ctx.stroke();
   // stroke 2 — the tapering tail (last 22% of the draw-on)
   if (g > 0.78) {

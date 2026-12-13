@@ -158,7 +158,7 @@ const DEFAULT_FULL = { x: 130, y: 125, w: 1660, h: 875 };
 const SCENE_FULL_BBOX: Record<string, { x: number; y: number; w: number; h: number }> = {
   gapBars: { x: 230, y: 130, w: 1580, h: 610 },
   feeChips: { x: 185, y: 130, w: 1705, h: 610 },
-  memoCard: { x: 615, y: 215, w: 880, h: 580 },
+  memoCard: { x: 100, y: 215, w: 1405, h: 580 }, // S3 gate fix (audit) — includes the left human-fear paragraph column (the old bbox started at the memo card, so close-up phases slid the paragraph to x≈32)
   taxRates: { x: 130, y: 125, w: 1660, h: 655 },
   growthCurves: { x: 120, y: 125, w: 1690, h: 875 },
   signatureCurve: { x: 45, y: 125, w: 1465, h: 875 },
@@ -239,31 +239,44 @@ export function drawFrame(
         // at the old zoom) and the offset is content-bbox-clamped so the
         // payoff may never leave the frame. Scenes without a declared rect
         // get the house-grid fallback — everything stays visible.
+        // S2/S9 (BGA visual audit) — the 40px CROP allowance was the real
+        // text-clipper: with it, the close-up pushed the DECLARED payoff rect
+        // past the frame edge and cut narration-critical card text mid-glyph
+        // (longShort t≈1140s and decay t≈744s, pixel-verified to x=1910-1919;
+        // the same mechanism recomposed memoCard laterally at t≈222s). The
+        // clamp now keeps the DECLARED closeup rect fully ON-frame (8px hard
+        // margin) — the payoff may never leave the frame (K-01's stated
+        // intent); the room around it may crop instead.
         const statementFam = sceneType === 'statement' || sceneType === 'finalLines' || sceneType === 'turnCard' || sceneType === 'policyRisk';
         const cu = (beat.beat.scene.closeup ?? DEFAULT_CLOSEUP) as { x: number; y: number; w: number; h: number };
         // UP-6 (S-06) — the close-up must CROSS the perception threshold or it
-        // is not a cut: the old full-bbox no-crop clamp (mF=70) computed
-        // ~1.07-1.12× effective zoom on data scenes — invisible at phone size,
-        // so the 8s alternation paid runtime for nothing. The zoom now floors
-        // at 1.18× (payoff fit, capped 1.30) and the FULL-content bbox may
-        // crop up to 40px per edge (the report's allowance) — the payoff
-        // genuinely recomposes while declared content only trims at the rim.
+        // is not a cut: the zoom floors at 1.18× (payoff fit, capped 1.30).
         const m = 120;
-        const CROP = 40;
         const full = SCENE_FULL_BBOX[sceneType] ?? DEFAULT_FULL;
-        const fit = Math.min((W - 2 * m) / cu.w, (H - 2 * m) / cu.h);
-        // the crop allowance caps the zoom: bbox must fit frame+2·CROP
-        const capFull = Math.min((W + 2 * CROP) / full.w, (H + 2 * CROP) / full.h);
-        const s = Math.min(statementFam ? 1.22 : 1.30, Math.max(1.18, Math.min(fit, capFull)), capFull);
-        let cdx = -(cu.x + cu.w / 2 - W / 2) * s + drift(gt, 3) * 10;
-        let cdy = -(cu.y + cu.h / 2 - H / 2) * s + drift(gt, 9) * 6;
-        // full-content-bbox clamp with the 40px-per-edge crop allowance — if
-        // the allowance inverts (bbox wider than frame+2·CROP), center the
-        // bbox so the trim splits evenly across both edges.
-        const loX = -CROP - W / 2 - (full.x - W / 2) * s;
-        const hiX = (W + CROP) - W / 2 - (full.x + full.w - W / 2) * s;
-        const loY = -CROP - H / 2 - (full.y - H / 2) * s;
-        const hiY = (H + CROP) - H / 2 - (full.y + full.h - H / 2) * s;
+        // S2/S3-gate fix (audit) — the clamp rect is the UNION of the declared
+        // payoff rect and the scene's full-content bbox: a payoff-only clamp
+        // slid the scene's TITLE (signatureCurve t≈405s) and side paragraphs
+        // (memoCard t≈200s) inside the 40px margin during close-up phases —
+        // 78 gate EDGE violations, all one class. The zoom keeps the union
+        // fully on-frame (8px hard margin); the floor applies only when the
+        // union fits at it.
+        const ux0 = Math.min(cu.x, full.x), uy0 = Math.min(cu.y, full.y);
+        const ux1 = Math.max(cu.x + cu.w, full.x + full.w), uy1 = Math.max(cu.y + cu.h, full.y + full.h);
+        const uw = ux1 - ux0, uh = uy1 - uy0;
+        const fitU = Math.min((W - 2 * m) / uw, (H - 2 * m) / uh);
+        const capU = Math.min((W - 16) / uw, (H - 16) / uh);
+        const s = Math.min(statementFam ? 1.22 : 1.30,
+          uw * 1.18 <= W - 16 && uh * 1.18 <= H - 16
+            ? Math.max(1.18, Math.min(fitU, capU))
+            : Math.min(fitU, capU),
+          capU);
+        let cdx = -((ux0 + ux1) / 2 - W / 2) * s + drift(gt, 3) * 10;
+        let cdy = -((uy0 + uy1) / 2 - H / 2) * s + drift(gt, 9) * 6;
+        // union clamp — the whole union rect stays fully visible
+        const loX = 8 - W / 2 - (ux0 - W / 2) * s;
+        const hiX = (W - 8) - W / 2 - (ux1 - W / 2) * s;
+        const loY = 8 - H / 2 - (uy0 - H / 2) * s;
+        const hiY = (H - 8) - H / 2 - (uy1 - H / 2) * s;
         cdx = loX <= hiX ? Math.min(hiX, Math.max(loX, cdx)) : (loX + hiX) / 2;
         cdy = loY <= hiY ? Math.min(hiY, Math.max(loY, cdy)) : (loY + hiY) / 2;
         camEff = { dx: cdx, dy: cdy, scale: s };
@@ -415,7 +428,9 @@ export function drawFrame(
     const perState = (beat.endMs - beat.startMs) / Math.max(1, beat.sentences.length);
     if (perState > 2500) {
       const rect = (gBeat.scene.closeup as { x: number; y: number; w: number; h: number } | undefined) ?? RESTAGE_FALLBACK;
-      restageHotZone(ctx, rect, sentenceT);
+      // S4/U4 — pass the cadence through: the restage now fires the felt
+      // boundary flash + "n / m" progress ticks per sentence, not just the dash
+      restageHotZone(ctx, rect, sentenceT, { sentenceIdx, sentenceCount });
     }
 
     // DOF reaction pass on host scenes late in the group (subtle — U1.1:
@@ -508,7 +523,11 @@ export function drawFrame(
   const fadeIn = clamp01(t / 700);
   const fadeOut = clamp01((tl.durationMs - t) / 1100);
   const opening = tl.beats.length > 0 && t < tl.beats[0].startMs + 1500;
-  const dark = Math.min((opening ? 0.22 : 0.55) * (1 - clamp01(t / 500)), 1 - Math.min(fadeIn, fadeOut));
+  // S6/U6 (BGA visual audit) — the opening veil is retired entirely: frame 0
+  // shows the composition at full brightness (the split statement pre-rolls
+  // its own entrance), because the first 3 seconds decide the scroll and a
+  // brightness ramp spends them on the film's weakest frame.
+  const dark = Math.min((opening ? 0 : 0.55) * (1 - clamp01(t / 500)), 1 - Math.min(fadeIn, fadeOut));
   if (dark > 0.002) {
     ctx.fillStyle = rgba('#05080F', dark);
     ctx.fillRect(0, 0, W, H);

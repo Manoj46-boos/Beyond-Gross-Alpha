@@ -15,7 +15,7 @@ import { dataSceneFigure } from './scenes-figure';
 // ── the quietest fact: stepped-up basis ──────────────────────────────────────
 export function stepUpScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
-  paintStage(ctx, W, H, t, { tone: 'gold' });
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 }, tone: 'gold' }); // U5 (audit) — gold key pool so the figure separates from the room
   godRays(ctx, W, H, t, { alpha: 0.5, x: W * 0.25 });
   goldDust(ctx, W, H, t, 51, 1.2);
   kicker(ctx, 'The quietest, most powerful fact', W * 0.10, 220, clamp01(t / 500));
@@ -31,7 +31,14 @@ export function stepUpScene(g: SceneCtx): void {
   // figure margin; the headline above stays clear of his head)
   // review fix #52 — the card's proof lines rise to 30px: a 35s hold's key
   // card must hold the phone floor.
+  // S4/U4 (audit) — the 35s hold reveals the card's proof lines ONE PER
+  // SENTENCE (line k enters at sentence k; before that it is not drawn), so
+  // the save asset re-answers the narration instead of holding one layout.
   const wa = clamp01((t - 1200) / 700);
+  const siSU = g.sentenceIdx ?? -1;
+  const lineEnt = (k: number) => g.sentenceIdx != null
+    ? (siSU > k ? 1 : siSU === k ? clamp01((g.sentenceT ?? 0) / 500) : 0)
+    : clamp01((t - 1500 - k * 1400) / 700);
   if (wa > 0) {
     ctx.save();
     ctx.globalAlpha = wa;
@@ -40,21 +47,42 @@ export function stepUpScene(g: SceneCtx): void {
     // U-02 — the save-card header holds the contrast floor
     ctx.fillStyle = PALETTE.inkMuted;
     ctx.fillText('HELD UNTIL DEATH (TAXABLE ACCOUNT)', W * 0.24 + 40, 540);
-    // embedded gains row → struck through
-    setFont(ctx, 40, 700, FONT_DISPLAY);
-    ctx.fillStyle = PALETTE.inkSoft;
-    ctx.fillText('every embedded gain — wiped', W * 0.24 + 40, 620);
-    ctx.strokeStyle = rgba(PALETTE.up, 0.9);
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(W * 0.24 + 36, 606);
-    ctx.lineTo(W * 0.24 + 660, 612);
-    ctx.stroke();
-    setFont(ctx, 30, 600, FONT_UI);
-    ctx.fillStyle = PALETTE.up;
-    ctx.fillText('stepped-up basis · 2025 law: $15M/person estate exemption', W * 0.24 + 40, 684);
-    ctx.fillStyle = PALETTE.inkSoft;
-    ctx.fillText('donate appreciated shares: the gain disappears + deduction on top', W * 0.24 + 40, 734);
+    // embedded gains row → struck through (sentence 1)
+    const l1 = lineEnt(1);
+    if (l1 > 0) {
+      ctx.save();
+      ctx.globalAlpha = l1;
+      setFont(ctx, 40, 700, FONT_DISPLAY);
+      ctx.fillStyle = PALETTE.inkSoft;
+      ctx.fillText('every embedded gain — wiped', W * 0.24 + 40, 620);
+      ctx.strokeStyle = rgba(PALETTE.up, 0.9);
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(W * 0.24 + 36, 606);
+      ctx.lineTo(W * 0.24 + 36 + 624 * l1, 606 + 6 * l1);
+      ctx.stroke();
+      ctx.restore();
+    }
+    // stepped-up basis line (sentence 2)
+    const l2 = lineEnt(2);
+    if (l2 > 0) {
+      ctx.save();
+      ctx.globalAlpha = l2;
+      setFont(ctx, 30, 600, FONT_UI);
+      ctx.fillStyle = PALETTE.up;
+      ctx.fillText('stepped-up basis · 2025 law: $15M/person estate exemption', W * 0.24 + 40, 684);
+      ctx.restore();
+    }
+    // donate line (sentence 3)
+    const l3 = lineEnt(3);
+    if (l3 > 0) {
+      ctx.save();
+      ctx.globalAlpha = l3;
+      setFont(ctx, 30, 600, FONT_UI);
+      ctx.fillStyle = PALETTE.inkSoft;
+      ctx.fillText('donate appreciated shares: the gain disappears + deduction on top', W * 0.24 + 40, 734);
+      ctx.restore();
+    }
     ctx.restore();
   }
   // UP-4 — the 35s hold's hand restage (report §3.2 UP-4 call site): the proof
@@ -109,13 +137,20 @@ export function hierarchyScene(g: SceneCtx): void {
   // clearance gave the caption's 1.12 word-punch zero margin).
   const phaseH = (s.phase ?? 'both') as 'tiers' | 'benchmark' | 'both';
   if (phaseH !== 'benchmark') {
+    // S4/U4 (audit) — the 40s hold lights the tiers ONE PER SENTENCE: the
+    // narration walks tier 1 → 2 → 3 (sentences 1-3, 4-6, 7+), so the hot
+    // tier carries full ink + a gold edge while the others sit at the recede
+    // floor — a felt layout change per sentence on the save asset.
+    const siH = g.sentenceIdx ?? -1;
+    const hotTier = siH < 0 ? -1 : siH <= 3 ? 0 : siH <= 6 ? 1 : 2;
     TIERS.forEach((tr, i) => {
       // T-1 fix — the tier stack rides the entrance contract (the save asset
       // is complete inside ~1.2s of the cut; was 500+i·900 over 700ms).
       const ent = entClock(t, i * 2);
       if (ent <= 0) return;
+      const hot = i === hotTier;
       ctx.save();
-      ctx.globalAlpha = ent;
+      ctx.globalAlpha = ent * (hot || siH < 0 ? 1 : RECEDE.cardGlass);
       const x = W * 0.10, y = 292 + i * 156, w = W * 0.80, h = 138;
       const e = springTo(0.94, 1, Math.max(0, t - 500 - i * 900), 160, 15);
       ctx.translate(x + w / 2, y + h / 2);
@@ -127,8 +162,9 @@ export function hierarchyScene(g: SceneCtx): void {
       const lx = -w / 2, ly = -h / 2;
       glassCard(ctx, lx, ly, w, h, {
         r: 16,
-        goldEdge: tr.tone === 'gold',
-        border: tr.tone === 'up' ? rgba(PALETTE.up, 0.4) : tr.tone === 'platinum' ? rgba(PALETTE.steel, 0.35) : undefined,
+        alpha: hot && siH >= 0 ? 1 : 1,
+        goldEdge: tr.tone === 'gold' || hot,
+        border: hot ? rgba(PALETTE.gold, 0.55) : tr.tone === 'up' ? rgba(PALETTE.up, 0.4) : tr.tone === 'platinum' ? rgba(PALETTE.steel, 0.35) : undefined,
       });
       // tier diamond
       diamond(ctx, lx + 56, ly + h / 2, 15, tr.tone === 'gold' ? PALETTE.goldBright : tr.tone === 'up' ? PALETTE.up : PALETTE.steel);
@@ -223,7 +259,7 @@ const QUESTIONS = [
 ];
 export function fiveQuestionsScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
-  paintStage(ctx, W, H, t, {});
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
   kicker(ctx, 'The five questions · send these', W * 0.10, 170, clamp01(t / 400));
   ctx.save();
   ctx.globalAlpha = clamp01((t - 150) / 500);
@@ -240,14 +276,19 @@ export function fiveQuestionsScene(g: SceneCtx): void {
     const ent = g.sentenceIdx != null
       ? (asked ? 1 : asksNow ? clamp01((g.sentenceT ?? 0) / 500) : 0)
       : clamp01((t - 700 - i * 800) / 500);
-    if (ent <= 0) return;
+    // S4/U4 (audit) — the empty open: during the two intro sentences Q1 waits
+    // on stage as a ghost card at the recede floor, so the beat's first ten
+    // seconds carry the save asset instead of a bare title + figure.
+    const preroll = (g.sentenceIdx ?? -1) >= 0 && (g.sentenceIdx ?? -1) < 2 && i === 0;
+    const entEff = Math.max(ent, preroll ? RECEDE.cardGlass : 0);
+    if (entEff <= 0) return;
     const hot = asksNow;
     ctx.save();
     // AUDIT R-03 — strip to the hot element: asked questions recede to a
     // quiet card while the one being asked carries the frame.
     // FIX F1 (frame audit) — recede floor 0.45→0.55: text-bearing cards never
     // drop below the 0.55 legibility floor on the navy room.
-    ctx.globalAlpha = ent * (asked && !hot && qIdx >= 0 ? RECEDE.cardGlass : 1);
+    ctx.globalAlpha = entEff * (asked && !hot && qIdx >= 0 ? RECEDE.cardGlass : 1);
     // S-05 — question cards sit right of the figure margin.
     // UP-6 (review report) — question text 24→28px; the card grows 92→96 and
     // the stack re-pitches to 96 starting at y=296 so FIVE cards still end at

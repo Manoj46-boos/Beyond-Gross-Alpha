@@ -52,11 +52,25 @@ def main():
     # the shipped script (14 violations incl. an off-canvas save asset) while
     # the render path never ran it. The gate now runs BEFORE the multi-hour
     # frame render: a red gate aborts here, not after 7.5 hours of frames.
-    # GATE C1 (BGA visual review) — the 25 fixed timestamps were a smoke test
-    # (with real TTS durations they land on different scenes). Full sweep:
-    # one frame every 5s ≈ 293 frames ≈ 4 min on 4 vCPU — complete coverage.
+    # GATE C1 + S3/U2 FIX (BGA visual audit) — the old call passed `--step 5`
+    # with no `--segments`, and render-frames.mjs defaulted its segment to
+    # '0-10s': the "full sweep" rendered TWO frames of a 23.7-min film and
+    # passed (verified as shipped: "wrote 2 frames"). The sweep now spans the
+    # REAL timeline duration (one frame every 5s ≈ 285 frames ≈ 4 min on
+    # 4 vCPU) — the gate can no longer silently shrink.
+    dur_s = int(subprocess.check_output([
+        'node', '-e',
+        "const {buildTimeline}=require('./.qa-build/timeline.js');"
+        f"const m={JSON.stringify(manifest)};"
+        "let man={lines:{}};"
+        "if(m){man=JSON.parse(require('fs').readFileSync(m,'utf8'));}"
+        "else{const {SCRIPT}=require('./.qa-build/script-data.js');const {splitSentences}=require('./.qa-build/easing.js');"
+        "const est=(t)=>{const ws=t.split(/\\s+/);let x=0;return ws.map((w)=>{const d=Math.min(680,170+w.replace(/[^A-Za-z0-9$%.,-]/g,'').length*55);const it={t:x,d,w};x+=d+15;return it;});};"
+        "SCRIPT.forEach((c,ci)=>c.beats.forEach((b,bi)=>{if(!b.vo.trim())return;splitSentences(b.vo).forEach((s,si)=>{const ws=est(s);man.lines[`${ci}-${bi}-${si}`]={key:'qa',durationMs:ws.length?ws[ws.length-1].t+ws[ws.length-1].d:800,words:ws};});}));}"
+        "console.log(Math.ceil(buildTimeline(man," + str(args.fps) + ").durationMs/1000));"
+    ]).decode().strip())
     sh(['node', 'tools/render-frames.mjs', '--out', 'qa-gate', '--check-text',
-        '--step', '5'])
+        '--segments', f'0-{dur_s}s', '--step', '5'])
 
     # UP-4 — the pacing gate is a CONTRACT, not advice: the QA sweep above
     # already builds the timeline; pacingGateV2's red list (any visual state

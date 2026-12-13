@@ -16,7 +16,7 @@ import { dataSceneFigure, nearLanding } from './scenes-figure';
 // ── the brokerage statement (push-in on "Total Return", empty after-tax row) ─
 export function brokerageStatementScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
-  paintStage(ctx, W, H, t, {});
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
   const cardW = 780, cardH = 620;
   const cx = W * 0.62, cy = H * 0.5 - 40;
   const x = cx - cardW / 2, y = cy - cardH / 2;
@@ -118,7 +118,7 @@ export function brokerageStatementScene(g: SceneCtx): void {
 // ── fee compression chips (Cerulli) ──────────────────────────────────────────
 export function feeChipsScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
-  paintStage(ctx, W, H, t, {});
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'When the fee compresses, the tax work disappears', W * 0.10, 220, W * 0.8, t / 2400, {
     kickerText: 'Act I · Incentives',
   });
@@ -219,7 +219,7 @@ export function feeChipsScene(g: SceneCtx): void {
 // ── compliance memo (redactions + E&O stamp) ────────────────────────────────
 export function memoCardScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
-  paintStage(ctx, W, H, t, {});
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
   const cardW = 860, cardH = 560;
   const x = W * 0.56 - cardW / 2, y = H * 0.47 - cardH / 2;
   const ent = springTo(0.92, 1, Math.min(800, t), 140, 15);
@@ -350,7 +350,7 @@ export function memoCardScene(g: SceneCtx): void {
 // ── Schwab rate plates ───────────────────────────────────────────────────────
 export function taxRatesScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
-  paintStage(ctx, W, H, t, {});
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'Top federal rates — the price of realizing', W * 0.10, 220, W * 0.8, t / 2400, { kickerText: 'Act II · The Schwab model' });
   // AUDIT §3.2 — D17 sentence-cadence wiring: the narration walks the three
   // rate plates (40.8% → 23.8% → +13.3% California) — the hot plate lifts,
@@ -451,7 +451,7 @@ export function taxRatesScene(g: SceneCtx): void {
 // ── turnover drag bars (71 vs 194 bps) ───────────────────────────────────────
 export function turnoverBarsScene(g: SceneCtx): void {
   const { ctx, W, t } = g;
-  paintStage(ctx, W, g.H, t, {});
+  paintStage(ctx, W, g.H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'Turnover — the drag almost triples', W * 0.10, 220, W * 0.8, t / 2400, { kickerText: 'Act II · Vary one thing' });
   // U6 (review fixes #22/#61) — the figure owns the left margin (the old
   // 0.62W-wide bars left the right third empty and no figure in the frame);
@@ -515,7 +515,7 @@ export function turnoverBarsScene(g: SceneCtx): void {
 // ── G3b growth curves ($100k → 469,970 vs 330,190) ───────────────────────────
 export function growthCurvesScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
-  paintStage(ctx, W, H, t, {});
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
   // AUDIT T-08 — the title wrapped at W*0.84 let its tail reach x≈1805,
   // fighting the $469,970 endpoint card for the same corner of the frame;
   // wrapped at W*0.72 the title stacks clear of the endpoint column.
@@ -610,7 +610,7 @@ export function growthCurvesScene(g: SceneCtx): void {
 // ── character of returns matrix ──────────────────────────────────────────────
 export function characterMatrixScene(g: SceneCtx): void {
   const { ctx, W, t } = g;
-  paintStage(ctx, W, g.H, t, {});
+  paintStage(ctx, W, g.H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'The character of a return matters as much as its size', W * 0.10, 220, W * 0.8, t / 2400, { kickerText: 'Act II · Mechanics' });
   const rows = [
     { label: 'Bond interest', tag: 'ORDINARY', tone: 'down', note: 'taxed like salary' },
@@ -736,7 +736,7 @@ export function characterMatrixScene(g: SceneCtx): void {
 // ── G4 — THE signature curve ($2M, 8% vs 6%, gold gap) ──────────────────────
 export function signatureCurveScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
-  paintStage(ctx, W, H, t, { tone: 'gold' });
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 }, tone: 'gold' }); // U5 (audit) — gold key pool so the figure separates from the room
   goldDust(ctx, W, H, t, 21, 1.2);
   panelTitle(ctx, 'Same portfolio. Same market. Twenty-five years.', W * 0.12, 190, W * 0.76, t / 2400, { kickerText: 'The arithmetic' });
 
@@ -910,7 +910,7 @@ export function signatureCurveScene(g: SceneCtx): void {
 // ── the benchmark to beat (0.3%/yr) ──────────────────────────────────────────
 export function benchmarkBarScene(g: SceneCtx): void {
   const { ctx, W, t } = g;
-  paintStage(ctx, W, g.H, t, {});
+  paintStage(ctx, W, g.H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'Before you buy complexity, beat this benchmark', W * 0.10, 220, W * 0.8, t / 2400, { kickerText: 'The floor' });
   // AUDIT R-02 — D17 sentence-cadence wiring: sentences 0-2 own the
   // benchmark bar ("beat that benchmark" is sentence 2), sentence 3+ the
@@ -986,14 +986,30 @@ export function benchmarkBarScene(g: SceneCtx): void {
 
   // UP-3 (review report) — the Principal presents the floor: index finger at
   // the benchmark bar's value zone, then the verdict card once it is hot.
+  // U8 (audit) — CATCH-AND-HOLD clone #2: at the verdict sentence (si 3) the
+  // near arm cups and the 0.3%/yr floor card falls INTO the palm — the bar
+  // recedes to the cardGlass floor while the number lives in his hand.
   dataSceneFigure(g, 2.1, {
     seed: 44,
     mood: 'neutral',
     mode: 'point',
+    hold: { size: 280, draw: (c, sz, enter2) => {
+      const h = sz * 0.36;
+      glassCard(c, -sz / 2, -h / 2, sz, h, { r: 14, goldEdge: true });
+      goldFillText(c, '0.3%/yr', -sz / 2 + 26, 6, 44, 800, FONT_DISPLAY);
+      setFont(c, 22, 700, FONT_UI);
+      c.fillStyle = PALETTE.inkSoft;
+      c.fillText('THE FLOOR', -sz / 2 + 26, h / 2 - 16);
+      void enter2;
+    } },
+    holdWhen: (si2) => si2 >= 3,
+    holdCatchSi: 3,
+    holdRestDy: 130, // U8 touch-up (review) — the caught card sits at chest height, clear of the face
     impactNear: (pxs: number) => nearLanding(pxs, [x + w * 0.60], [1250], t),
-    focal: (si) => (si <= 2
-      ? { x: x + w * 0.72, y: 435 }
-      : { x: x + 160, y: 596 }),
+    focal: (si) => (si >= 3 ? null
+      : si <= 2
+        ? { x: x + w * 0.72, y: 435 }
+        : { x: x + 160, y: 596 }),
   });
 }
 

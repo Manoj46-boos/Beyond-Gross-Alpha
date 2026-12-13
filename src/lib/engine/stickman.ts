@@ -68,7 +68,7 @@ export const ROD_LEN_LOCAL = 120;
 // FIX C6 (frame audit) — three clearly separated values per garment group.
 // The old #43598A lit tone collapsed torso and legs into one navy value; the
 // raised lit tone + wider lit band restore a lit/mid/shadow read on camera.
-const SUIT = { lit: '#4C63A0', mid: '#2C3B63', dark: '#161F3A', ink: '#0E1426' };
+const SUIT = { lit: '#5568AC', mid: '#2C3B63', dark: '#161F3A', ink: '#0E1426' }; // S5/U5 (audit) — lit band one value step up so the suit reads against bg2 at phone brightness
 /** Phase 1 — the ONE ink: every silhouette in the frame (figure, props,
  *  glowLine charts) shares this contour weight and colour. */
 const INK = 'rgba(14,20,38,0.92)';
@@ -2214,7 +2214,7 @@ export function companionArm(
   pose: Pose, px: number, groundY: number, rigScale: number,
   target: { x: number; y: number }, mode: 'point' | 'present' = 'point',
   opts: { fullExtend?: boolean; tipLen?: number; instance?: string; now?: number } = {}
-): void {
+): { laser: boolean } {
   // P-3 fix (visual audit) — the solve root now INCLUDES the lateral shoulder
   // offset (+SHOULDER_HW·0.74), matching palmPosition's FK root and
   // companionArmL's solve. The old torso-centreline root put the solve
@@ -2234,32 +2234,63 @@ export function companionArm(
   // from another render pass expire (see arcTarget).
   const at = arcTarget(`R_${Math.round(px)}_${Math.round(groundY)}_${rigScale.toFixed(2)}_${opts.instance ?? ''}`, dx, dy, opts.now ?? 0);
   // FIX D1 — solve the wrist target so the ROD TIP lands on the datum
+  // U1 REWRITE (BGA visual audit S1) — the old undamped 3-pass fixed point
+  // diverged beyond the wrist envelope: armIk clamps the carriage to
+  // 0.78·(U_ARM+L_ARM), so the tip's honest max radius is wrist-shell + rod
+  // (≈230 local). For any datum beyond it, `tx += at.x − tipX` added the FULL
+  // residual every pass and the solve oscillated — the baton pointed into the
+  // floor (characterMatrix t≈396s, taxManaged t≈936s, both verified). The
+  // solve is now (1) DAMPED (0.8 relaxation — a contraction, cannot diverge),
+  // (2) envelope-clamped, and (3) it REPORTS the laser decision itself: one
+  // envelope shared by solve, draw and beam (the U1 one-pointer law).
   let tx = at.x, ty = at.y;
   const tipLen = opts.tipLen ?? 0;
-  // P-2 fix (visual audit, round 3) — the auto-fullExtend threshold now uses
-  // the BENT-ARM + rod envelope (0.78·112 + rod), not the straight-arm reach:
-  // the old 0.90·112 clause fired at ~100 local, so a datum at 120-200 local
-  // (the chapter title's left edge) forced a straight arm whose tip can only
-  // sit at ~230 local — the 3-pass solve oscillated and the arm pointed at
-  // the ceiling (verified 799.6s). Inside the envelope the wrist pulls IN
-  // and the rod covers the remainder — the tip lands ON the datum.
-  const fullEx = opts.fullExtend === true
-    || (tipLen > 0 && Math.hypot(tx, ty) > (U_ARM + L_ARM) * 0.78 + tipLen * 0.996);
-  if (mode === 'point' && tipLen > 0) {
-    for (let pass = 0; pass < 3; pass++) {
-      const ik = armIk(0, 0, tx, ty, U_ARM, L_ARM, 1, { fullExtend: fullEx });
-      const elbow = pt(0, 0, ik.aU, U_ARM);
-      const wristFk = pt(elbow.x, elbow.y, ik.aU + ik.aL, L_ARM);
-      // the rod is drawn along the forearm axis with a −5° carriage (cock −8 + droop +3)
-      const ang = (ik.aU + ik.aL - 5) * D2R;
-      const tipX = wristFk.x + Math.sin(ang) * tipLen;
-      const tipY = wristFk.y + Math.cos(ang) * tipLen;
-      // shift the wrist target by the tip's miss — converges in ~2 passes
-      tx += at.x - tipX;
-      ty += at.y - tipY;
+  const MAX_WRIST = (U_ARM + L_ARM) * 0.78;        // armIk carriage clamp
+  const MAX_TIP = MAX_WRIST + tipLen * 0.985;      // wrist shell + rod reach
+  const d0 = Math.hypot(tx, ty);
+  const laser = mode === 'point' && tipLen > 0 && d0 > MAX_TIP + 6;
+  if (laser) {
+    // clamp the AIM to the envelope: the arm still points AT the datum and
+    // the beam (drawn from the projected tip) bridges the remainder.
+    const k = MAX_TIP / d0;
+    tx *= k; ty *= k;
+  } else if (mode === 'point' && tipLen > 0) {
+    // U1 SOLVE v2 — bounded min-miss search. The old fixed-point iteration
+    // oscillates in the folded regime (tip'(tx) < 0): damped or not, the arm
+    // lands in a fold with the rod pointing away from the datum (growthCurves
+    // regressed, characterMatrix/taxManaged still wrong). Instead: walk the
+    // wrist along the aim ray through 5 radii, FK each, and keep the pose
+    // whose rod tip lands CLOSEST to the datum — deterministic, bounded, and
+    // by construction the rod always points into the datum's hemisphere.
+    const dirx = at.x / (d0 || 1), diry = at.y / (d0 || 1);
+    let best: { aU: number; aL: number; miss: number } | null = null;
+    for (const kr of [0.22, 0.36, 0.5, 0.64, 0.78]) {
+      const w = kr * MAX_WRIST;
+      const ikTry = armIk(0, 0, dirx * w, diry * w, U_ARM, L_ARM, 1, {});
+      const elbowT = pt(0, 0, ikTry.aU, U_ARM);
+      const wristT = pt(elbowT.x, elbowT.y, ikTry.aU + ikTry.aL, L_ARM);
+      const angT = (ikTry.aU + ikTry.aL - 5) * D2R;
+      const tipX = wristT.x + Math.sin(angT) * tipLen;
+      const tipY = wristT.y + Math.cos(angT) * tipLen;
+      const miss = Math.hypot(at.x - tipX, at.y - tipY);
+      if (!best || miss < best.miss) best = { aU: ikTry.aU, aL: ikTry.aL, miss };
     }
+    pose.rAU = best.aU;
+    pose.rAL = best.aL;
+    pose.hand = mode === 'point' ? 'point' : 'open';
+    // the eyes and head lead the hand to the prop
+    // U2 (review fix #2b) — the head YAWS toward the datum (±6°, scaled by the
+    // horizontal offset): with the 9-unit gaze gain this makes look-then-reach
+    // actually visible at scene scales instead of a 7px pupil nudge.
+    pose.look = clamp((target.x - px) / 420, -1, 1);
+    // UP-1.3 (review report) — BUG FIX: `shy` is already SCREEN-space (it was
+    // computed from groundY/rigScale above); the old `shy * rigScale` double-
+    // scaled it, so the vertical head-aim constant tilted the head ~4× too far.
+    pose.headTilt += clamp((target.y - shy) / 900, -2, 2);
+    pose.headTilt += clamp((target.x - px) / 60, -6, 6);
+    return { laser };
   }
-  const ik = armIk(0, 0, tx, ty, U_ARM, L_ARM, 1, { fullExtend: fullEx });
+  const ik = armIk(0, 0, tx, ty, U_ARM, L_ARM, 1, { fullExtend: opts.fullExtend === true });
   pose.rAU = ik.aU;
   pose.rAL = ik.aL;
   pose.hand = mode === 'point' ? 'point' : 'open';
@@ -2273,6 +2304,7 @@ export function companionArm(
   // scaled it, so the vertical head-aim constant tilted the head ~4× too far.
   pose.headTilt += clamp((target.y - shy) / 900, -2, 2);
   pose.headTilt += clamp((target.x - px) / 60, -6, 6);
+  return { laser };
 }
 
 /** U3.1 — the weigh contract: the FAR arm joins the scene. Mirrored 2-bone IK

@@ -280,11 +280,18 @@ export function hostScene(g: SceneCtx): void {
     // after the cut, the under-construction read).
     const ent = clamp01((t - 420) / 500);
     if (ent > 0) {
+      // S4/U4 (audit) — statCycle: the plate SWAPS content per playing
+      // sentence (the c2-fair 27s hold becomes three states the narration
+      // walks). The swap re-uses the entrance clock as a fresh micro-event.
+      const cyc = Array.isArray((s as any).statCycle) && (s as any).statCycle.length
+        ? (s as any).statCycle[Math.min((s as any).statCycle.length - 1, Math.max(0, g.sentenceIdx ?? 0))]
+        : s.stat;
+      const swapFresh = Array.isArray((s as any).statCycle) ? clamp01((sentenceT ?? t) / 420) : 1;
       ctx.save();
       ctx.globalAlpha = ent;
       statCard(ctx, {
         x: plateX, y: plateY, w: Math.min(headMaxW, 700), h: 190,
-        big: s.stat.big, label: s.stat.label, p: ent, tone: s.stat.tone ?? 'gold', bigSize: 72,
+        big: cyc.big, label: cyc.label, p: ent * (0.55 + 0.45 * swapFresh), tone: cyc.tone ?? 'gold', bigSize: 72,
       });
       ctx.restore();
     }
@@ -406,7 +413,11 @@ export function hostScene(g: SceneCtx): void {
       // t=1185-1210s). (Benchmark: the shareable beat — "he holds the number".)
       const bw = 300, bh = 66;
       const restY = palmRS.y - 4 - bh / 2;
-      const dropT = g.sentenceT ?? t;
+      // S4/U4 (audit) — sentence-keyed re-drop: the fall clock runs off the
+      // sentence clock modulo the 1.8s catch cycle, so the $5.1M catch
+      // REPLAYS as a beat on the 19s hold instead of landing once and
+      // freezing (the bar re-falls, re-settles and re-pings every cycle).
+      const dropT = (g.sentenceT ?? 0) % 1800;
       const fall = dropT < 650 ? Math.pow(clamp01(dropT / 650), 2.2) : 1;
       const settle = dropT >= 650 && dropT < 1050 ? Math.sin(clamp01((dropT - 650) / 400) * Math.PI) * 6 : 0;
       const bx = palmRS.x - bw / 2;

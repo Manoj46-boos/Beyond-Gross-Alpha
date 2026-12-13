@@ -191,6 +191,17 @@ if (CHECK_TEXT) {
     if ((ctx.globalAlpha ?? 1) < 0.35) return;
     const w = box.x1 - box.x0, h = box.y1 - box.y0;
     if (w < 8 || h < 8) return; // hairlines and dots are not proximity hazards
+    // S3 gate fix (audit) — an OWNED stage-sized fill (tagged 'stage') paints
+    // OVER everything recorded before it: the paintStage room and the chapter
+    // card's navy room both own the full frame, so stale scene graphics under
+    // them must not be flagged against the card's text (the GRAPHIC
+    // PROXIMITY false-positives on chapter-card walk-ons). This check must
+    // run BEFORE the full-screen-wash skip below (a 1920x1080 room is itself
+    // "a wash" and would return early otherwise).
+    if (GRAPHIC_PROBE.tag === 'stage' && w >= 0.9 * 1920 && h >= 0.9 * 1080) {
+      graphicBoxes.length = 0;
+      return;
+    }
     if (w * h > 600000) return; // full-screen washes / stage gradients
     if (box.x1 < 0 || box.x0 > 1920 || box.y1 < 0 || box.y0 > 1080) return;
     const traceW = Number(process.env.GATE_TRACE || 0);
@@ -264,11 +275,19 @@ if (ti >= 0) {
 } else {
   const si = process.argv.indexOf('--segments');
   const stepS = Number(process.argv[process.argv.indexOf('--step') + 1] ?? 0.5);
-  const segs = si >= 0 ? process.argv[si + 1].split(',').map((s) => s.trim()) : ['0-10s'];
-  for (const seg of segs) {
-    const m = seg.match(/^(\d+)-(\d+)s?$/);
-    const a = Number(m?.[1] ?? 0), b = Number(m?.[2] ?? 5);
-    for (let t = a; t <= b; t += stepS) times.push(t * 1000);
+  const segs = si >= 0 ? process.argv[si + 1].split(',').map((s) => s.trim()) : null;
+  if (segs) {
+    for (const seg of segs) {
+      const m = seg.match(/^(\d+)-(\d+)s?$/);
+      const a = Number(m?.[1] ?? 0), b = Number(m?.[2] ?? 5);
+      for (let t = a; t <= b; t += stepS) times.push(t * 1000);
+    }
+  } else {
+    // B2 fix (BGA visual audit S3) — a bare --step used to mean '0-10s': the
+    // render-blocking text gate swept 2 frames of a 23.7-min film and PASSED.
+    // With no --segments, sweep the FULL timeline so the gate cannot
+    // silently shrink again.
+    for (let t = 0; t <= tl.durationMs / 1000; t += stepS) times.push(t * 1000);
   }
 }
 

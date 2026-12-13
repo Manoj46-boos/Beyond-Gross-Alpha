@@ -248,6 +248,10 @@ export function drawChapterCard(
   if (alpha <= 0) return;
 
   // navy room
+  // S3 gate fix (audit) — the chapter card's room is an OWNED backdrop (the
+  // same H2 law as paintStage): it paints OVER the previous scene, so scene
+  // graphics recorded earlier in the frame are stale once it lands. The QA
+  // harness clears recorded graphics when an owned stage-sized fill lands.
   const base = ctx.createLinearGradient(0, 0, 0, H);
   base.addColorStop(0, PALETTE.bg2);
   base.addColorStop(0.5, PALETTE.bg1);
@@ -255,7 +259,7 @@ export function drawChapterCard(
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.fillStyle = base;
-  ctx.fillRect(0, 0, W, H);
+  tagGraphic('stage', () => ctx.fillRect(0, 0, W, H));
   ctx.restore();
 
   ctx.save();
@@ -381,7 +385,10 @@ export function statementAnchor(
   // U8 (review fixes #38/#44) — the phone floor rises one more step: held
   // silence and the closing lines must stay legible at 40% brightness.
   const frameA = boost ? 0.85 : frame ? 0.72 : 0.55;
-  const ghostA = boost ? 0.34 : frame ? 0.40 : 0.31;
+  // S3 gate fix (audit) — the ghost numeral is DECORATIVE (below the gate's
+  // 0.35 record floor): policyRisk's "07" sat 23px under the headline's "it."
+  // and was flagged as a readable-text collision. Visually near-identical.
+  const ghostA = boost ? 0.32 : frame ? 0.32 : 0.31;
   const hairA = boost ? 0.38 : frame ? 0.30 : 0.22;
   const breathe = 0.5 + 0.5 * Math.sin(tMs / 3000);
   ctx.save();
