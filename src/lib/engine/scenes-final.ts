@@ -192,8 +192,8 @@ export function hierarchyScene(g: SceneCtx): void {
       setFont(ctx, 36, 700, FONT_DISPLAY);
       ctx.fillStyle = PALETTE.ink;
       ctx.fillText(tr.title, lx + 92, ly + 88);
-      setFont(ctx, 28, 500, FONT_UI);
-      ctx.fillStyle = PALETTE.inkMuted;
+      setFont(ctx, 30, 600, FONT_UI);
+      ctx.fillStyle = PALETTE.inkSoft; // F31 (report): save-asset sub-lines at the 30px floor + one value up
       ctx.fillText(tr.sub, lx + 92, ly + 120);
       // verdict chip (right)
       chip(ctx, tr.verdict, lx + w - 320, ly + h / 2 - 26, { size: 28, gold: tr.tone === 'gold' });
@@ -305,7 +305,11 @@ export function fiveQuestionsScene(g: SceneCtx): void {
     // R-S20 — ALL five cards preroll as ghosts (the old preroll ghosted only
     // Q1, leaving the lower stack empty for ~10s).
     const preroll = (g.sentenceIdx ?? -1) >= 0 && (g.sentenceIdx ?? -1) < 2;
-    const entEff = Math.max(ent, preroll ? RECEDE.cardGlass : 0);
+    // F30 (report): the full stack stays on stage — future questions ghost at
+    // half the recede floor while a question is being asked, so the save
+    // asset never shows a 4/5-empty frame
+    const futureGhost = qIdx >= 0 && !asked && !asksNow;
+    const entEff = Math.max(ent, (preroll || futureGhost) ? RECEDE.cardGlass * 0.5 : 0);
     if (entEff <= 0) return;
     const hot = asksNow;
     ctx.save();

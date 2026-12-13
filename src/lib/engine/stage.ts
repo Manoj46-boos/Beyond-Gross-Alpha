@@ -20,6 +20,10 @@ export interface StageOpts {
   /** large soft key-light pool behind the figure (D13) — separates the
    *  character from the room so the frame never reads as figures on a void */
   keyLight?: { x: number; y: number; r: number };
+  /** UP-4 (report) — the light floor: a measured navy lift so held statement
+   *  beats keep ≥45/255 mean luma on phones (the veil-stacking law is
+   *  exhausted; the room itself gets brighter, text contrast untouched). */
+  lift?: boolean;
 }
 
 /** The room. H2 — everything the stage draws (base, floor, glows, lattice,
@@ -46,6 +50,16 @@ function paintStageRoom(
   base.addColorStop(1, '#080D19');
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, W, H);
+
+  // 1.5 UP-4 — the light floor (report): the base gradient rises one value
+  // step on statement-family beats; measured on the render sweep, not guessed.
+  if (opts.lift) {
+    const l = ctx.createLinearGradient(0, 0, 0, H);
+    l.addColorStop(0, 'rgba(22,34,58,0.5)');
+    l.addColorStop(1, 'rgba(11,17,32,0.2)');
+    ctx.fillStyle = l;
+    ctx.fillRect(0, 0, W, H);
+  }
 
   // 2. breathing ambient glows — FIX C12 (one-light discipline): the whole
   // room now agrees with the character's key L = (−0.55, −0.85) upper-LEFT.

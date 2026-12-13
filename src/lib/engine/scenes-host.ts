@@ -416,7 +416,7 @@ export function hostScene(g: SceneCtx): void {
       // value: the film's hero number caught in hand must read from the
       // thumbnail; at 210px it read as a badge on his chest (verified
       // t=1185-1210s). (Benchmark: the shareable beat — "he holds the number".)
-      const bw = 300, bh = 66;
+      const bw = 420, bh = 84; // F29 (report): the hero catch at 420×84 — the number must read from the thumbnail
       const restY = palmRS.y - 4 - bh / 2;
       // S4/U4 (audit) — sentence-keyed re-drop: the fall clock runs off the
       // sentence clock modulo the 1.8s catch cycle, so the $5.1M catch
@@ -456,10 +456,10 @@ export function hostScene(g: SceneCtx): void {
         roundRect(ctx, bx + fw - capW, by, capW, bh, 10);
         ctx.fillStyle = cg2;
         ctx.fill();
-        setFont(ctx, 42, 800, FONT_DISPLAY);
+        setFont(ctx, 52, 800, FONT_DISPLAY);
         ctx.fillStyle = 'rgba(246,241,230,0.96)';
         ctx.textAlign = 'right';
-        ctx.fillText(comp.value ?? '$5.1M', bx + fw - 18, by + bh / 2 + 15);
+        ctx.fillText(comp.value ?? '$5.1M', bx + fw - 20, by + bh / 2 + 19);
         ctx.textAlign = 'left';
       }
       if (dropT >= 640 && dropT < 900) impactRing(ctx, bx + bw * 0.75, palmRS.y, dropT - 640, 40, 60, 0.5, PALETTE.gold);
@@ -549,7 +549,7 @@ export function hostScene(g: SceneCtx): void {
     wordTimes: speaking ? wordTimes : [],
     wordTexts: speaking ? wordTexts : [],
     beatT: g.beatT,
-    faceScale: 1.5, // C-02 — the head must carry the face at phone size
+    faceScale: 1.15, // UP-1a (report): head ≤ ~18% of rendered height at host rig // C-02 — the head must carry the face at phone size
     reflection: true,
     rimBoost: 0.06,
     vel,
@@ -674,7 +674,7 @@ export function drawChapterWalkOn(
       tagGraphic('figure', () => drawStickman(ctx, homeX, groundY, rigScale, tMs, {
         pose,
         flipScale: 1,
-        faceScale: 1.5,
+        faceScale: 1.15, // UP-1a (report): head ≤ ~18% of rendered height at host rig
         reflection: true,
         rimBoost: 0.06,
         alpha: fade,
@@ -702,7 +702,7 @@ export function drawChapterWalkOn(
   tagGraphic('figure', () => drawStickman(ctx, px, groundY, rigScale, tMs, {
     pose,
     flipScale,
-    faceScale: 1.5, // C-02 — same mobile face floor as the host scenes
+    faceScale: 1.15, // UP-1a (report): head ≤ ~18% of rendered height at host rig // C-02 — same mobile face floor as the host scenes
     reflection: true,
     rimBoost: 0.06,
     vel: velTurn,

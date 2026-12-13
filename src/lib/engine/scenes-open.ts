@@ -278,14 +278,14 @@ export function coldOpenScene(g: SceneCtx): void {
       tagGraphic('band', () => glassCard(ctx, W / 2 - 380, H * 0.40 - 96, 760, 148, { r: 18, alpha: 0.35 * a1, goldEdge: true, shadow: false, fill: 'rgba(255,255,255,0.045)' }));
       ctx.globalAlpha = a1;
       goldFillText(ctx, '$13,700,000', W / 2, H * 0.40, 110, 800, FONT_DISPLAY, 'center');
-      setFont(ctx, 28, 600, FONT_UI);
-      ctx.fillStyle = PALETTE.inkFaint;
+      setFont(ctx, 30, 700, FONT_UI);
+      ctx.fillStyle = PALETTE.inkMuted; // F16 (report): inkFaint 2.6:1 → inkMuted ≥3:1 contrast floor on the hook's labels
       ctx.fillText('INVESTOR ONE', W / 2, H * 0.40 - 110);
     }
     if (a2 > 0) {
       // PANEL ROUND 1 — the red-side card read half-rendered next to the gold
       // one: same fill, stronger border so both staging cards read symmetric.
-      tagGraphic('band', () => glassCard(ctx, W / 2 - 380, H * 0.64 - 96, 760, 148, { r: 18, alpha: 0.35 * a2, shadow: false, fill: 'rgba(255,255,255,0.045)', border: rgba(PALETTE.down, 0.55) }));
+      tagGraphic('band', () => glassCard(ctx, W / 2 - 380, H * 0.64 - 96, 760, 148, { r: 18, alpha: 0.5 * a2, shadow: false, fill: 'rgba(255,255,255,0.045)', border: rgba(PALETTE.down, 0.55) })); // F16 (report): 0.35 → 0.5 — the red card reads symmetric with the gold one (benchmark: WCAG-adjacent staging symmetry on the hook frame)
       ctx.globalAlpha = a2;
       const g2 = ctx.createLinearGradient(0, H * 0.52, 0, H * 0.66);
       g2.addColorStop(0, '#F08A8D');
@@ -293,8 +293,8 @@ export function coldOpenScene(g: SceneCtx): void {
       setFont(ctx, 110, 800, FONT_DISPLAY);
       ctx.fillStyle = g2;
       ctx.fillText('$8,600,000', W / 2, H * 0.64);
-      setFont(ctx, 28, 600, FONT_UI);
-      ctx.fillStyle = PALETTE.inkFaint;
+      setFont(ctx, 30, 700, FONT_UI);
+      ctx.fillStyle = PALETTE.inkMuted; // F16 (report): contrast floor (see INVESTOR ONE)
       ctx.fillText('INVESTOR TWO', W / 2, H * 0.64 - 112);
       // hairline between
       ctx.strokeStyle = rgba(PALETTE.inkSoft, 0.2);
@@ -527,7 +527,12 @@ export function gapBarsScene(g: SceneCtx): void {
     mode: 'point',
     impactNear: (pxs: number) => nearLanding(pxs, [tipA, tipB], [1250, 2250], t),
     focal: (si) => (si <= 1
-      ? { x: si === 0 ? tipA : tipB, y: si === 0 ? y + rh * 0.5 : y + rh + 70 + rh * 0.5 }
+      // F17 (report): the datum sits 26px PAST the fill tip, so the landing
+      // ring marks the number, never stamps the fill's edge
+      // F17 + R1 (reviewer round 2): 26px past the fill tip AND 38px above
+      // the row centre — the ring marks the tip from above the bar, clear of
+      // both the fill edge and the "17%" label
+      ? { x: (si === 0 ? tipA : tipB) + 12, y: (si === 0 ? y : y + rh + 70) - 26 } // round-5: the ring floats ABOVE the bar's top edge at the tip — clear of the fill, the value label and the track, whatever the beam clip does
       : { x: x + w * 0.545, y: y + rh + 55 }),
   });
 }
@@ -687,7 +692,7 @@ export function quietBeatScene(g: SceneCtx): void {
   // quietBeat-only vignette floor (0.36): navy reads as navy, and the frame
   // climbs out of the stalled-stream band. Verified by the dark-frame probe.
   ctx.save();
-  ctx.fillStyle = rgba('#1B2742', 0.55);
+  ctx.fillStyle = rgba('#1B2742', 0.72); // LUMA FLOOR (BGA frame review): quietBeat measured 34.5/255 mean luma — lifted so held silence reads as a room, not a stalled stream
   ctx.fillRect(0, 0, W, H);
   ctx.restore();
   // P0-2 (BGA visual review L3) — keep the silence in the AUDIO, not the
@@ -759,20 +764,22 @@ export function finalLinesScene(g: SceneCtx): void {
   // guard (786) and 20px clear of the caption pill top (796).
   const barP = clamp01((t - 2600) / 700);
   if (barP > 0) {
-    const bw = 560, bx = (W - bw) / 2, by = H * 0.30 + 3 * 118 + 64;
+    const bw = 560, bx = (W - bw) / 2, by = H * 0.30 + 3 * 118 + 60;
     ctx.save();
     ctx.globalAlpha = barP;
-    roundRect(ctx, bx, by, bw * 0.72, 14, 7);
+    // F32 (report): 14px/24px → 22px/28px + full ink — the film's last visual
+    // thought must survive phone size (benchmark: mobile type floor 28px)
+    roundRect(ctx, bx, by, bw * 0.72, 22, 11);
     ctx.fillStyle = rgba(PALETTE.inkSoft, 0.35);
     ctx.fill();
-    roundRect(ctx, bx + bw * 0.72, by, bw * 0.28, 14, 7);
+    roundRect(ctx, bx + bw * 0.72, by, bw * 0.28, 22, 11);
     ctx.fillStyle = PALETTE.goldBright;
     ctx.fill();
-    setFont(ctx, 24, 600, FONT_UI);
-    ctx.fillStyle = PALETTE.inkMuted;
-    ctx.fillText('earned', bx, by + 34);
+    setFont(ctx, 28, 700, FONT_UI);
+    ctx.fillStyle = PALETTE.ink;
+    ctx.fillText('earned', bx, by + 40);
     ctx.textAlign = 'right';
-    ctx.fillText('kept', bx + bw, by + 34);
+    ctx.fillText('kept', bx + bw, by + 40);
     ctx.textAlign = 'left';
     ctx.restore();
   }

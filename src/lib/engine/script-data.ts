@@ -83,10 +83,20 @@ export const SCRIPT: ChapterSpec[] = [
         scene: { type: 'gapBars', sceneKey: 'c0-gap', closeup: { x: 180, y: 300, w: 1680, h: 500 } },
       },
       {
-        vo: 'Today: the four levers that close the gap, the real numbers behind each one, and where the tax-alpha industry is selling you something — because some of it is. Stay to the end for five questions to ask whoever manages your money, and the one case where the best tax strategy is to do nothing at all.',
-        pauseAfter: 420,
+        vo: 'Today: the four levers that close the gap, the real numbers behind each one, and where the tax-alpha industry is selling you something — because some of it is.',
+        pauseAfter: 320,
         voStyle: 'neutral',
         scene: { type: 'host', sceneKey: 'c0-intro', headline: 'Four levers. Real numbers. Both sides.', kicker: 'Episode 3 · After-Tax Returns', gesture: 'present', entrance: 'walk', walkMs: 2800, companion: { kind: 'coin' } },
+      },
+      {
+        // UP-6 (report): mid-beat sceneKey split — the intro becomes TWO
+        // compositions (the levers, then the stay-to-the-end contract) with a
+        // hard group cut between them. Same words, same total runtime — the
+        // 24.9s single-layout hold the pacing gate flagged is gone.
+        vo: 'Stay to the end for five questions to ask whoever manages your money, and the one case where the best tax strategy is to do nothing at all.',
+        pauseAfter: 420,
+        voStyle: 'neutral',
+        scene: { type: 'host', sceneKey: 'c0-intro2', headline: 'Five questions. One honest test.', kicker: 'Episode 3 · After-Tax Returns', gesture: 'count' },
       },
     ],
   },
@@ -169,11 +179,21 @@ export const SCRIPT: ChapterSpec[] = [
     title: 'The Anatomy of Tax Drag',
     beats: [
       {
-        vo: "Schwab's Center for Financial Research modeled a portfolio earning six percent in capital gains, held thirty years, taxed at top federal rates — forty point eight percent on short-term gains, twenty-three point eight on long-term. That's the thirty-seven percent top bracket plus the three-point-eight investment-income surtax. In California, add thirteen point three — long-term gains run past thirty-seven percent there.",
-        pauseAfter: 400,
+        vo: "Schwab's Center for Financial Research modeled a portfolio earning six percent in capital gains, held thirty years, taxed at top federal rates — forty point eight percent on short-term gains, twenty-three point eight on long-term. That's the thirty-seven percent top bracket plus the three-point-eight investment-income surtax.",
+        pauseAfter: 320,
         voStyle: 'calm',
         source: S3,
         scene: { type: 'taxRates', sceneKey: 'c3-rates', closeup: { x: 140, y: 290, w: 1640, h: 560 } },
+      },
+      {
+        // UP-6 (report): the California sentence becomes its own composition —
+        // a fresh group cut onto the state surtax payoff instead of holding
+        // one 30.3s layout (the pacing gate's 10.1s/state worst case).
+        vo: 'In California, add thirteen point three — long-term gains run past thirty-seven percent there.',
+        pauseAfter: 400,
+        voStyle: 'reveal',
+        source: S3,
+        scene: { type: 'taxRates', sceneKey: 'c3-rates2', closeup: { x: 140, y: 290, w: 1640, h: 560 } },
       },
       {
         vo: 'Now vary one thing: turnover. Sell and replace five percent of the portfolio a year — barely trading — and taxes shave about zero point seven percentage points off your annual return. Turn over the whole portfolio every year — normal for many active funds — and the drag nearly triples, to about one point nine.',
@@ -420,19 +440,40 @@ export const SCRIPT: ChapterSpec[] = [
         scene: { type: 'exchangeFund', sceneKey: 'c7-xfund-lock', phase: 'lock', closeup: { x: 900, y: 250, w: 1000, h: 480 } },
       },
       {
-        vo: 'And the exotic one: tax-aware long-short. Long a basket, short another, harvesting losses from both sides in any market. The engineering is real: a peer-reviewed 2020 study in the Financial Analysts Journal found the structure more tax-efficient than comparable long-only active strategies — and later simulations found the tax benefit can be worth more than double the pre-tax return it sacrifices.',
-        pauseAfter: 380,
+        vo: 'And the exotic one: tax-aware long-short. Long a basket, short another, harvesting losses from both sides in any market.',
+        pauseAfter: 320,
         voStyle: 'calm',
         source: S21,
-        gestures: { 0: 'present', 1: 'sweep', 2: 'weigh' },
-        scene: { type: 'longShort', sceneKey: 'c7-ls', closeup: { x: 90, y: 300, w: 1760, h: 480 }, editMap: [1, 2] }, // U5/P1 — three-stage recomposition (wide / LONG close / verdict full)
+        gestures: { 0: 'present' },
+        scene: { type: 'longShort', sceneKey: 'c7-ls', closeup: { x: 90, y: 300, w: 1760, h: 480 }, editMap: [1] },
       },
       {
-        vo: 'But in April 2026, Elm Wealth — the quant firm founded by Victor Haghani of Long-Term Capital Management fame — ran the numbers on the typical pitch. Base case: fees consumed more than half the tax benefit, and the investor ended with a lower after-tax expected return than if she had just sold the stock, paid the tax, and bought an index fund. Even granting the manager half a point of stock-picking alpha, it was roughly a coin flip.',
+        // UP-6 (report): the evidence + verdict sentences cut to their own
+        // composition (chart recedes, verdict card owns the frame) instead of
+        // one 29.7s layout at 9.9s/state — the pacing gate's flag.
+        vo: 'The engineering is real: a peer-reviewed 2020 study in the Financial Analysts Journal found the structure more tax-efficient than comparable long-only active strategies — and later simulations found the tax benefit can be worth more than double the pre-tax return it sacrifices.',
+        pauseAfter: 380,
+        voStyle: 'reveal',
+        source: S21,
+        gestures: { 0: 'sweep', 1: 'weigh' },
+        scene: { type: 'longShort', sceneKey: 'c7-ls2', closeup: { x: 90, y: 300, w: 1760, h: 480 }, editMap: [1] }, // U5/P1 + UP-6 — verdict-full composition from the study sentence
+      },
+      {
+        vo: 'But in April 2026, Elm Wealth — the quant firm founded by Victor Haghani of Long-Term Capital Management fame — ran the numbers on the typical pitch. Base case: fees consumed more than half the tax benefit, and the investor ended with a lower after-tax expected return than if she had just sold the stock, paid the tax, and bought an index fund.',
+        pauseAfter: 320,
+        voStyle: 'reveal',
+        source: S19,
+        scene: { type: 'elmVerdict', sceneKey: 'c7-elm', editMap: [2] },
+      },
+      {
+        // UP-6 (report): the coin-flip payoff sentence is its own cut — the
+        // verdict panel + flipping coin from sentence 0 (editMap [0]) instead
+        // of arriving 2/3 through one 34.8s hold (the gate's 11.6s/state worst).
+        vo: 'Even granting the manager half a point of stock-picking alpha, it was roughly a coin flip.',
         pauseAfter: 360,
         voStyle: 'reveal',
         source: S19,
-        scene: { type: 'elmVerdict', sceneKey: 'c7-elm', editMap: [2] }, // U5/P1 — verdict payoff composition from the coin-flip sentence
+        scene: { type: 'elmVerdict', sceneKey: 'c7-elm2', editMap: [0] }, // UP-6 — verdict composition immediately
       },
       {
         vo: "Their exceptions are telling. It can make sense if a step-up at death is near — or you're about to move from a high-tax state to a low-tax one. Notice what those exceptions have in common: the strategy isn't creating returns. It's moving gains across time and tax rates. Which brings us to the quietest, most powerful fact in this entire video.",
@@ -531,7 +572,7 @@ export const TAGS = [
 // SIGNATURE gestures the audience learns across the film:
 //   leanin (the secret lean-in) · verdict (both-palms-open) ·
 //   behind (hand-behind-back at quiet moments) · pointcount (enumerations).
-const FIGURE_SCENE_TYPES = new Set([
+export const FIGURE_SCENE_TYPES = new Set([
   'host', 'growthCurves', 'signatureCurve', 'locationMap', 'trapTile', 'iraSplit',
   'bpsCompare', 'waterfall', 'vendorCompare', 'wealthfrontCase', 'secCase',
   'distribBars', 'benchmarkBar', 'pitchDeck', 'exchangeFund', 'fiveQuestions', 'gapBars',

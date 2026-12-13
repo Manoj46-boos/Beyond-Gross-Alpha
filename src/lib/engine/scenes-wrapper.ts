@@ -86,7 +86,7 @@ export function plumbingScene(g: SceneCtx): void {
       ctx.globalAlpha = ta;
       setFont(ctx, 28, 600, FONT_DISPLAY);
       ctx.fillStyle = PALETTE.ink;
-      ctx.fillText('Buy in December → owe taxes on gains realized in March, before you owned a share.', x + 40, y + 390);
+      ctx.fillText('Buy in December → owe taxes on gains realized in March, before you owned a share.', x + 170, y + 390); // R2 (reviewer round 2): +130px — the footnote clears the presenter's trouser line
       ctx.restore();
     }
     // UP-4.5 (review report) — the spray is an EVENT: 8 gold motes fly from the
@@ -342,6 +342,7 @@ export function heartbeatScene(g: SceneCtx): void {
       void enter2;
     } },
     holdWhen: (si2) => si2 >= 4,
+    holdRestDy: 180, // F23/U-5 (report): the caught $48B plate lands at belly height, clear of the collar/face
     holdCatchSi: 4,
     beamObstacles: [{ x: W * 0.62, y: 310, w: 640, h: 260 }],
     focal: (si) => (si <= 2 ? { x: TOKEN_X - 40, y: H * 0.52 - 60 } : { x: CARD_X + 320, y: 470 }),
@@ -535,12 +536,15 @@ export function taxManagedScene(g: SceneCtx): void {
     beamObstacles: [
       { x, y: 345, w: tmLabelW + 10, h: 150 },
       { x, y: 555, w: tmLabelW + 10, h: 150 },
-      { x: x + w + 56, y: 350, w: 460, h: 380 },
+      { x: x + w + 96, y: 350, w: 460, h: 380 }, // F25: card +40px right — the 7.16%/6.76% values get a ≥40px clear column
     ],
     focal: (si) => {
       const zone = si < 0 ? 0 : si === 0 ? 0 : si === 1 ? 1 : 2;
-      if (zone === 0) return { x: x + tmLabelW + 130, y: 420 };
-      if (zone === 1) return { x: x + tmLabelW + 130, y: 630 };
+      // F25 (reviewer round 2): +130 → +260 — the measured label column ran
+      // narrower than the drawn one, dropping the tip into the empty gap;
+      // +260 lands mid-fill at any font metric
+      if (zone === 0) return { x: x + tmLabelW + 260, y: 420 };
+      if (zone === 1) return { x: x + tmLabelW + 260, y: 630 };
       return { x: x + w + 200, y: 560 };
     },
   });
@@ -1074,7 +1078,7 @@ export function longShortScene(g: SceneCtx): void {
   // 0.45 recede measured as a caption-only 6.5% diff — the panel could not
   // SEE the recomposition) and the verdict card scales 1.10. Same mechanism
   // the report specified, film-visible amplitudes: the verdict owns the frame.
-  ctx.globalAlpha = stLS === 2 ? 0.18 : hotZone === 2 ? 0.55 : hotZone === 1 ? 0.45 : 1;
+  ctx.globalAlpha = stLS === 2 ? 0.18 : hotZone === 2 ? 0.7 : hotZone === 1 ? 0.65 : 1; // F27 (report): recede floors 0.55/0.45 → 0.7/0.65 — recessed evidence stays legible
   lineChart(ctx, {
     x, y: 360, w, h: 316,
     series: [{ tone: 'up', points: ptsL, width: 4.6 }],
@@ -1087,7 +1091,7 @@ export function longShortScene(g: SceneCtx): void {
   });
   ctx.restore();
   ctx.save();
-  ctx.globalAlpha = stLS === 2 ? 0.18 : hotZone === 2 ? 0.55 : hotZone === 0 ? 0.45 : stLS === 1 ? 0.30 : 1;
+  ctx.globalAlpha = stLS === 2 ? 0.18 : hotZone === 2 ? 0.7 : hotZone === 0 ? 0.65 : stLS === 1 ? 0.4 : 1; // F27 (report): see above — recessed evidence stays legible
   lineChart(ctx, {
     x, y: 360, w, h: 316,
     series: [{ tone: 'down', points: ptsS, width: 4.6 }],
@@ -1246,7 +1250,7 @@ export function elmVerdictScene(g: SceneCtx): void {
       ctx.scale(1.06, 1.06);
       ctx.translate(-w / 2, -(h / 2 + 60));
     }
-    const coinX = w - 150, coinY = 368;
+    const coinX = w - 170, coinY = 356; const CR = 64; // F28 (report): 44px pea → 64px coin — the metaphor must read at phone size
     const spin = (t / 900) % 2; // full cycle: front→back→front
     const squash = Math.abs(Math.cos(spin * Math.PI)); // 1 at face-on, 0 edge-on
     const face = Math.floor(spin) % 2 === 0 ? 'SELL' : 'FUND';
@@ -1259,7 +1263,7 @@ export function elmVerdictScene(g: SceneCtx): void {
     // turned beige and its text became unreadable for ~26s of the beat).
     tagGraphic('band', () => {
       ctx.beginPath();
-      ctx.ellipse(coinX, coinY, Math.max(14, 44 * squash), 44, 0, 0, Math.PI * 2);
+      ctx.ellipse(coinX, coinY, Math.max(20, CR * squash), CR, 0, 0, Math.PI * 2);
     });
     const cg = ctx.createLinearGradient(coinX - 44, coinY - 44, coinX + 44, coinY + 44);
     cg.addColorStop(0, '#F6E7BD');

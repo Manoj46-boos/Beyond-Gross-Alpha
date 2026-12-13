@@ -53,8 +53,8 @@ import { clamp01, clamp, lerp, springTo, hashStr, hash01, easeOutCubic, easeInOu
 //   → figure ≈ 6.4 heads tall, shoulders ≈ 1.85 head-widths.
 // Total height changes only +3%, so every scene anchor (groundY, plate Y,
 // camera framing) keeps working; the mass just redistributes off the head.
-const U_LEG = 64, L_LEG = 58, TORSO = 96, NECK = 10;
-const U_ARM = 58, L_ARM = 54;
+const U_LEG = 74, L_LEG = 68, TORSO = 108, NECK = 11; // UP-1a (report): body +12% so the rendered head lands ~7.5 heads — anchors are ground-based so scenes keep working
+const U_ARM = 64, L_ARM = 60; // UP-1a: arms follow the body (+11%)
 const HEAD_R = 19.5;
 const SHOULDER_HW = 36, HIP_HW = 12;
 
@@ -63,7 +63,7 @@ const SHOULDER_HW = 36, HIP_HW = 12;
  *  The old split (solve clamp 190/rigScale vs draw clamp 190/scale) made the
  *  drawn tip overshoot the solved tip by ~46 local units, so the sight line
  *  emerged from behind the baton. One constant = tip-true contact. */
-export const ROD_LEN_LOCAL = 120;
+export const ROD_LEN_LOCAL = 132; // UP-1a: rod follows the longer arm
 
 // FIX C6 (frame audit) — three clearly separated values per garment group.
 // The old #43598A lit tone collapsed torso and legs into one navy value; the
@@ -310,9 +310,11 @@ function clothCrease(ctx: CanvasRenderingContext2D, x: number, y: number, axisDe
   // UP-2.6 (review report) — alpha 0.30 → 0.18: a crease, not a pin ring.
   // FLAW A2 (BGA visual review) — back up to 0.26: with the smaller, darker
   // joint cap the crease must carry the bend read again.
-  // UP-2 — 0.26 → 0.20: with the 0.46r dark cap the pair now reads as cloth.
-  ctx.strokeStyle = 'rgba(5,8,16,0.20)';
-  ctx.lineWidth = 1.5;
+  // UP-2 — 0.26 → 0.20 → KNEE-BAND FIX (BGA frame review): even at 0.20 the
+  // crease rendered as a dark band ACROSS the shin/thigh (the "leggings"
+  // read, verified on rendered 45s/910s crops). 0.10 alpha + half radius.
+  ctx.strokeStyle = 'rgba(5,8,16,0.10)';
+  ctx.lineWidth = 1.2;
   ctx.lineCap = 'round';
   ctx.stroke();
 }
@@ -865,10 +867,10 @@ function drawFace(
     ctx.stroke();
   }
 
-  // brows — U5/C-1 fix (visual audit): TAPERED two-pass strokes (thin tail →
-  // thick head) instead of the uniform 2.4k bars that read as a permanent
-  // worried arch. The LEADING brow keeps the word strike.
-  const browLift = p.brow * 4.6 * k;
+  // brows — U5/C-1 fix + FACE CALM PASS: the tapered two-pass strokes keep
+  // their shape, but the lift gain drops 4.6k → 3.2k so the resting face
+  // stops reading as a permanent worried arch.
+  const browLift = p.brow * 3.2 * k;
   ctx.lineCap = 'round';
   for (const s of [-1, 1]) {
     const liftS = browLift + (s === 1 ? (p.browAsym ?? 0) * 4.6 * k : 0);
@@ -898,12 +900,13 @@ function drawFace(
   const gaze = look * 9;
   for (const s of [-1, 1]) {
     const ex = s * eyeX + gaze * 0.6;
-    // U5/C-1 fix (visual audit) — the composed, half-lidded gaze: aperture
-    // 0.150R with a small iris read as a startled stare in EVERY frame (the
-    // t=235s crop). Now: 0.118R aperture, a lid floor of 0.10 at BOTH detail
-    // levels, and a larger iris — the "listener" read of a composed gentleman.
-    const lidEff = Math.max(lid, 0.10);
-    const openH = R * (lo ? 0.104 : 0.118) * (1 - lidEff * 0.92) * (1 + surprise * 0.5);
+    // U5/C-1 fix + FACE CALM PASS (BGA frame review) — the composed, half-lidded
+    // gaze: aperture 0.118R + lid floor 0.10 still rendered a wide startled
+    // stare at every scale (verified on rendered frames at 45s/1275s). Now:
+    // aperture 0.096R, a lid floor of 0.16 at BOTH detail levels, a smaller
+    // iris and a lower brow gain — the "listener" read of a composed gentleman.
+    const lidEff = Math.max(lid, 0.16);
+    const openH = R * (lo ? 0.086 : 0.096) * (1 - lidEff * 0.92) * (1 + surprise * 0.5);
     ctx.beginPath();
     ctx.ellipse(ex, eyeY, R * 0.165, Math.max(0.6, openH), 0, 0, Math.PI * 2);
     ctx.fillStyle = '#EFE9DC'; // warm ivory — matches the skin family, kills the white-hole read
@@ -912,7 +915,7 @@ function drawFace(
     // R9 (BGA visual review) — at 'lo' detail the iris grows a touch more
     // (1.18 → 1.22) and the pupil keeps its glint: the data-scale face keeps
     // a readable gaze instead of collapsing into two dark dots under a helmet.
-    const irisR = R * 0.098 * (lo ? 1.18 : 1) * (1 + surprise * 0.25);
+    const irisR = R * 0.084 * (lo ? 1.18 : 1) * (1 + surprise * 0.25);
     ctx.beginPath();
     ctx.arc(ex + gaze, eyeY, irisR, 0, Math.PI * 2);
     ctx.fillStyle = '#2E3B55';
@@ -1328,7 +1331,9 @@ export function drawStickman(
     // FIX M1 — the far leg keeps a 3-4px LIGHTER value than the near leg
     // (shade 0.24 vs the shared 0.34 darkening): at the pass position the two
     // legs read as two limbs, not one merged mass.
-    bone(ctx, hipX, hipY, knee.x, knee.y, 2.5, { w0: W, w1: W * 0.82, lit: SUIT.lit, dark: SUIT.dark, rim: near ? rim * 0.7 : 0, far: !near, ink: inkW, shade: 0.24 });
+    const TROUSER_LIT = hexLerp(SUIT.lit, SUIT.dark, 0.42); // TROUSER VALUE FIX (BGA frame review) — trousers one step darker than the jacket so the silhouette reads suit + trouser, not a pajama slab
+    const TROUSER_DARK = hexLerp(SUIT.dark, '#05080F', 0.22);
+    bone(ctx, hipX, hipY, knee.x, knee.y, 2.5, { w0: W, w1: W * 0.82, lit: TROUSER_LIT, dark: TROUSER_DARK, rim: near ? rim * 0.7 : 0, far: !near, ink: inkW, shade: 0.24 });
     // C-08 — sleeved knee: the shin starts 2.5px inside the joint (cloth
     // overlaps the joint) and a soft crease replaces the polished sphere
     const kSx = knee.x - Math.sin(thighAng * D2R) * 2.5, kSy = knee.y - Math.cos(thighAng * D2R) * 2.5;
@@ -1336,11 +1341,11 @@ export function drawStickman(
     // trouser hem MEETS the shoe instead of ending above it (the 'socks' read)
     // FIX C4/M1 leg widths + UP-2.7 — shin widens at the break (w1 → W*0.74)
     // so the trouser hem MEETS the shoe instead of ending above it.
-    bone(ctx, kSx, kSy, knee2.x, knee2.y, 2, { w0: W * 0.90, w1: W * 0.76, lit: SUIT.lit, dark: SUIT.dark, rim: near ? rim * 0.5 : 0, far: !near, ink: inkW, shade: 0.24 });
+    bone(ctx, kSx, kSy, knee2.x, knee2.y, 2, { w0: W * 0.90, w1: W * 0.76, lit: TROUSER_LIT, dark: TROUSER_DARK, rim: near ? rim * 0.5 : 0, far: !near, ink: inkW, shade: 0.24 });
     // UP-2.7 — trouser centre crease on the near leg: a 1px dark line knee→ankle
     // turns the shin tube into tailored cloth.
     if (near) {
-      ctx.strokeStyle = 'rgba(5,8,16,0.35)';
+      ctx.strokeStyle = 'rgba(5,8,16,0.16)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(kSx, kSy);
@@ -1351,14 +1356,17 @@ export function drawStickman(
     // crease reads as trouser cloth INSIDE the covered joint
     // FLAW A2 (BGA visual review) — cap radius W*0.38 → W*0.30 (under-cloth)
     jointCap(ctx, knee.x, knee.y, W * 0.30, !near);
-    clothCrease(ctx, knee.x + Math.sin((thighAng + kneeBend) * D2R) * 2.0, knee.y + Math.cos((thighAng + kneeBend) * D2R) * 2.0, thighAng + kneeBend - 90, W * 0.22);
+    clothCrease(ctx, knee.x + Math.sin((thighAng + kneeBend) * D2R) * 2.0, knee.y + Math.cos((thighAng + kneeBend) * D2R) * 2.0, thighAng + kneeBend - 90, W * 0.15);
     // shoe — tailored profile (FIX C5) — UP-2.8: the whole shoe scales ×1.35
     // about the ankle (length ~29 → ~39 local units ⇒ ~39 px at rig 1.8), so
     // the foot stops reading as a sock sliver under a stilt leg.
     ctx.save();
     ctx.translate(knee2.x + side * 1.1, knee2.y);
     ctx.rotate(Math.atan2(foot.y - knee2.y, foot.x - knee2.x));
-    ctx.scale(1.35, 1.35);
+    // SHOE PROPORTION FIX (BGA frame review) — the ×1.35 block rendered as a
+    // clown shoe under a stilt leg at every rig scale (verified 45s/910s
+    // crops). ×1.12 keeps the tailored profile without the mass.
+    ctx.scale(1.12, 1.12);
     const sg = ctx.createLinearGradient(0, -5, 12, 5);
     sg.addColorStop(0, SHOE.lit);
     sg.addColorStop(1, SHOE.dark);
@@ -1778,7 +1786,12 @@ export function drawStickman(
     const shX2 = shX + side * shW * 0.74;
     const shY2 = shY + 2;
     const elbow = pt(shX2, shY2, aU, U_ARM);
-    const wrist = pt(elbow.x, elbow.y, aU + aL, L_ARM);
+    // UP-2 (report): the visible forearm never reads as rising above the
+    // elbow — the dislocated "Z" arm tell on pointing poses. The draw clamps
+    // the wrist to the elbow's own height band; the pose solver re-converges
+    // next frame, so the floor only guards the rendered silhouette.
+    let wrist = pt(elbow.x, elbow.y, aU + aL, L_ARM);
+    if (wrist.y < elbow.y - 4) wrist = pt(elbow.x, elbow.y, Math.max(aU + aL, aU + 6), L_ARM);
     const W = near ? 12.4 : 10.4;
     bone(ctx, shX2, shY2, elbow.x, elbow.y, 2.2, { w0: W, w1: W * 0.8, lit: SUIT.lit, dark: SUIT.dark, rim: near ? rim * 0.75 : 0, far: !near, ink: inkW });
     // C-03 — deltoid sleeve cap over the arm root: overlaps the torso edge and
@@ -1796,7 +1809,7 @@ export function drawStickman(
     // crease reads as sleeve cloth INSIDE the covered joint
     // FLAW A2 (BGA visual review) — cap radius W*0.38 → W*0.30 (under-cloth)
     jointCap(ctx, elbow.x, elbow.y, W * 0.30, !near);
-    clothCrease(ctx, elbow.x + Math.sin((aU + aL) * D2R) * 2.0, elbow.y + Math.cos((aU + aL) * D2R) * 2.0, aU + aL - Math.sign(aL || 1) * 90, W * 0.22);
+    clothCrease(ctx, elbow.x + Math.sin((aU + aL) * D2R) * 2.0, elbow.y + Math.cos((aU + aL) * D2R) * 2.0, aU + aL - Math.sign(aL || 1) * 90, W * 0.15);
     // FIX C6 — the shirt cuff is drawn HERE, in the forearm's frame at the
     // wrist: the hand's follow-through rotation can never detach it from the
     // sleeve again (the old cuff was parented to the hand transform).
@@ -1848,7 +1861,7 @@ export function drawStickman(
       const rodAng = handAng + 3 + clamp((r.vel?.rAL ?? 0) * 0.25, -6, 6); // carriage droop + tip lag
       const tipP = pt(wrist.x, wrist.y, rodAng, pLen);
       const buttP = pt(wrist.x, wrist.y, rodAng, -6);
-      const rodW = clamp(8 / scale, 2.6, 5.2);
+      const rodW = Math.max(4.2, clamp(8 / scale, 2.6, 5.2)); // F17: 4px width floor — the pointer reads as an instrument, never a scratch line
       const ux = -Math.cos(rodAng * D2R), uy = Math.sin(rodAng * D2R); // under-edge normal (away from the upper-left key)
       ctx.lineCap = 'round';
       // soft under-shadow
@@ -1879,7 +1892,7 @@ export function drawStickman(
       ctx.stroke();
       // lit top edge — one light, upper-left
       ctx.strokeStyle = 'rgba(244,229,191,0.32)';
-      ctx.lineWidth = Math.max(0.9, rodW * 0.22);
+      ctx.lineWidth = Math.max(0.9, rodW * 0.15);
       ctx.beginPath();
       ctx.moveTo(wrist.x - ux * rodW * 0.3, wrist.y - uy * rodW * 0.3);
       ctx.lineTo(tipP.x - ux * rodW * 0.3, tipP.y - uy * rodW * 0.3);
@@ -2024,7 +2037,7 @@ function drawHand(
   }
   // suit value (0.42→0.55): a bright cream blob beside a dark torso read as
   // a rubber glove; now it stays subordinate to the near hand.
-  const fk = hexLerp(SKIN.lit, SKIN.dark, near ? 0.3 : 0.55);
+  const fk = hexLerp(SKIN.lit, SKIN.dark, near ? 0.45 : 0.66); // HAND VALUE FIX (BGA frame review): cream-on-dark-suit read as rubber gloves at every scale; shaded skin keeps the hands subordinate to the face
   ctx.lineCap = 'round';
   // FIX C4 — two-value finger separation: every capsule is drawn twice, a
   // warm shadow pass under a lit pass, so adjacent fingers read as separate
@@ -2079,10 +2092,11 @@ function drawHand(
       // the hand must read as intentional at every scale.)
       twoTone(-size * 0.15, size * 0.10, size * 0.35, -size * 0.18, size * 0.62, -size * 0.02, size * 0.40);
       twoTone(-size * 0.05, size * 0.26, size * 0.30, size * 0.02, size * 0.58, size * 0.20, size * 0.34);
-      // knuckle mass where the curl meets the palm
-      ctx.fillStyle = fk;
+      // knuckle mass where the curl meets the palm — one value step darker so
+      // the half-curl reads as a hand shadow, not a ping-pong ball
+      ctx.fillStyle = hexLerp(fk, SKIN.deep, 0.35);
       ctx.beginPath();
-      ctx.ellipse(size * 0.10, size * 0.06, size * 0.40, size * 0.34, 0, 0, Math.PI * 2);
+      ctx.ellipse(size * 0.10, size * 0.06, size * 0.36, size * 0.30, 0, 0, Math.PI * 2);
       ctx.fill();
     }
     // thumb wraps across the near edge (AUDIT C-02 — thickened so the wrap
@@ -2124,6 +2138,19 @@ function drawHand(
     ctx.beginPath();
     ctx.moveTo(size * 0.04, -size * 0.30);
     ctx.quadraticCurveTo(size * 0.34, -size * 0.52, size * 0.52, -size * 0.18);
+    ctx.stroke();
+  } else if (small) {
+    // UP-1b (report): below ~30px of on-screen hand the four-capsule fan
+    // collapses into a mitten regardless of value discipline. The small hand
+    // is a CLEAN two-shape glove: palm slab (already drawn) + one index hint.
+    // (Benchmark: read-the-silhouette law — one shape per finger count the
+    // pixel budget can actually resolve.)
+    twoTone(size * 0.5, -size * 0.05, size * 0.72, -size * 0.28, size * 0.94, -size * 0.5, size * 0.30);
+    ctx.lineWidth = size * 0.34;
+    ctx.strokeStyle = fk;
+    ctx.beginPath();
+    ctx.moveTo(-size * 0.2, -size * 0.34);
+    ctx.quadraticCurveTo(size * 0.1, -size * 0.62, size * 0.4, -size * 0.4);
     ctx.stroke();
   } else {
     // C-07 — four tapered capsules fanned from the palm edge + opposing thumb

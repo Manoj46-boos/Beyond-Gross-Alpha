@@ -124,6 +124,27 @@ def main():
     if any(c != 0 for c in codes):
         sys.exit('a render chunk failed')
 
+    # UP-10 (report) — per-chunk determinism check: re-render each chunk's
+    # first frame through the QA harness and byte-compare against the chunk's
+    # own frame (same pure-function draw). Catches the stale-arc / instance-
+    # state class (A8) that once shipped a chunk drawn from another chunk's
+    # camera state.
+    for w in range(args.workers):
+        lo = w * per
+        probe_dir = f'chunks/det{w}'
+        sh(['node', 'tools/render-headless.mjs',
+            '--from', str(lo), '--to', str(lo), '--fps', str(args.fps),
+            '--scale', str(args.scale), '--manifest', manifest or 'none',
+            '--out', probe_dir])
+        a = os.path.join(probe_dir, 'f%06d.jpg' % 0) if os.path.exists(os.path.join(probe_dir, 'f%06d.jpg' % 0)) else os.path.join(probe_dir, 'f000000.jpg')
+        b = os.path.join(f'chunks/c{w}', 'f%06d.jpg' % 0) if os.path.exists(os.path.join(f'chunks/c{w}', 'f%06d.jpg' % 0)) else os.path.join(f'chunks/c{w}', 'f000000.jpg')
+        import hashlib
+        ha = hashlib.sha256(open(a, 'rb').read()).hexdigest()
+        hb = hashlib.sha256(open(b, 'rb').read()).hexdigest()
+        if ha != hb:
+            sys.exit(f'determinism check FAILED: chunk c{w} frame {lo} differs between passes ({ha[:12]} vs {hb[:12]})')
+    print('determinism check green: every chunk re-renders bit-identical')
+
     # 4) offline mix (score + VO, ducked) — mix.wav
     sh(['node', 'tools/offline-mix.mjs', '--manifest', manifest or 'none',
         '--vo', 'tts', '--fps', str(args.fps), '--out', 'mix.wav'])
@@ -151,9 +172,18 @@ def main():
     with open('chunklist.txt', 'w') as fh:
         for m in chunk_mp4s:
             fh.write(f"file '{os.path.abspath(m)}'\n")
+    # UP-10 (report) — loudness normalization before the final mux: the mix
+    # targets -14 LUFS but nothing verified it; loudnorm guarantees the
+    # YouTube delivery target (I=-14, TP=-1.5, LRA=11) on every build.
+    sh(['ffmpeg', '-y', '-i', 'mix.wav', '-af',
+        'loudnorm=I=-14:TP=-1.5:LRA=11', '-ar', '48000', 'mix_norm.wav'])
     sh(['ffmpeg', '-y', '-f', 'concat', '-safe', '0', '-i', 'chunklist.txt',
-        '-i', 'mix.wav', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '256k',
+        '-i', 'mix_norm.wav', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '256k',
         '-movflags', '+faststart', '-shortest', 'beyond-gross-alpha-ep3.mp4'])
+
+    # UP-10 (report) — ship the four tested thumbnail keys with every upload:
+    # the thumbnail generators already exist; the pipeline just never ran them.
+    sh(['node', 'tools/make-thumbnails.mjs'])
 
     # 6) Hugging Face upload
     if args.hf_repo:

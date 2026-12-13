@@ -236,6 +236,34 @@ function auditTextFrame(tMs, sceneType) {
       console.log(`  ⚠ ROD TIP t=${(tMs / 1000).toFixed(1)}s [${sceneType}] tip lands at (${tp.x.toFixed(0)}, ${tp.y.toFixed(0)}) — below the floor line or off-frame`);
     }
   }
+  // UP-8 (report) — FIGURE-CLIP gate: the presenter's drawn silhouette
+  // (half-span 210·rig/1.8 local) may never cross the 40px frame margin.
+  // The memoCard/plumbing half-cut class (verified t≈215s/835s) is gated,
+  // not hoped away. Runs on every rendered frame with a stance probe.
+  if (POINTER_PROBE.stance) {
+    const st = POINTER_PROBE.stance;
+    // half-span = drawn silhouette half-width ≈ 45 local (torso 36 + far-arm
+    // sliver), scaled by rig — NOT the arm+rod reach (that's the stand-clear
+    // side, toward the scene, not the frame edge)
+    const left = st.px - 45 * st.rig;
+    if (left < 40) {
+      gateViolations++;
+      console.log(`  ⚠ FIGURE CLIP t=${(tMs / 1000).toFixed(1)}s [${sceneType}] stance ${st.px.toFixed(0)} rig ${st.rig} — silhouette left edge ${left.toFixed(0)}px crosses the 40px margin`);
+    }
+  }
+  // UP-8 (report) — BEAM-INTO-TEXT gate: a drawn sight line may never END
+  // inside a declared protected rect (the benchmarkBar class — the beam that
+  // crossed the whole benchmark fill, verified t≈1275s).
+  if (POINTER_PROBE.beamEnd && !POINTER_PROBE.beamSuppressed && POINTER_PROBE.beamObstacles) {
+    const be = POINTER_PROBE.beamEnd;
+    for (const o of POINTER_PROBE.beamObstacles) {
+      if (be.x > o.x + 6 && be.x < o.x + o.w - 6 && be.y > o.y + 6 && be.y < o.y + o.h - 6) {
+        gateViolations++;
+        console.log(`  ⚠ BEAM IN TEXT t=${(tMs / 1000).toFixed(1)}s [${sceneType}] beam end (${be.x.toFixed(0)}, ${be.y.toFixed(0)}) lands inside a declared rect (${o.x},${o.y} ${o.w}×${o.h})`);
+        break;
+      }
+    }
+  }
   if (!CHECK_TEXT) return;
   for (let i = 0; i < textBoxes.length; i++) {
     for (let j = i + 1; j < textBoxes.length; j++) {
@@ -376,6 +404,10 @@ if (process.argv.includes('--check-dark')) {
   if (lum < 8) {
     gateViolations++;
     console.log(`  ⚠ DARK FRAME t=${tLast.toFixed(1)}s mean luminance ${lum.toFixed(1)}/255 — stalled-stream read`);
+  } else if (lum < 45) {
+    // UP-8 (report): the 45/255 target floor — warn, not fail (mood beats may
+    // sit below it by design), but every sub-floor frame is visible in CI.
+    console.log(`  ⚠ LUMA FLOOR t=${tLast.toFixed(1)}s mean luminance ${lum.toFixed(1)}/255 under the 45 target (warning)`);
   } else {
     console.log(`  ✓ dark-frame probe t=${tLast.toFixed(1)}s mean luminance ${lum.toFixed(1)}/255`);
   }

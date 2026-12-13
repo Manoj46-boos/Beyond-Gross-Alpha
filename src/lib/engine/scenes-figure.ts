@@ -30,7 +30,11 @@ import { clamp01, clamp, easeOutCubic } from './easing';
 export const POINTER_PROBE: {
   tip: { x: number; y: number } | null;
   datum: { x: number; y: number } | null;
-} = { tip: null, datum: null };
+  stance: { px: number; rig: number } | null;
+  beamEnd: { x: number; y: number } | null;
+  beamObstacles: Array<{ x: number; y: number; w: number; h: number }> | null;
+  beamSuppressed: boolean;
+} = { tip: null, datum: null, stance: null, beamEnd: null, beamObstacles: null, beamSuppressed: false };
 
 export interface FigureOpts {
   /** focal target per playing sentence (screen coords); null = idle stance */
@@ -81,13 +85,20 @@ export interface FigureOpts {
 function beamDatum(
   tip: { x: number; y: number }, datum: { x: number; y: number },
   obs: Array<{ x: number; y: number; w: number; h: number }> = []
-): { x: number; y: number } {
+): { x: number; y: number; suppressed: boolean } {
   let end = { ...datum };
   // Liang-Barsky clip: the beam ENDS at the first declared rect it would
   // enter, 14px short of the border — a declared rect can never be crossed,
   // whether the datum sits inside it or the segment merely passes through.
+  // SUPPRESS LAW (BGA frame review round 2): the old `t0 > 0.02` epsilon let
+  // beams that START on/inside a declared rect escape the clip entirely —
+  // benchmarkBar's tip sat ON the gold row's left border (entry fraction
+  // ≈0.008), so the beam crossed the whole fill to the value card (verified on
+  // rendered frames before/after). When the tip is inside a protected rect the
+  // beam is suppressed outright: a sight line born inside text is a scratch.
   const dx = datum.x - tip.x, dy = datum.y - tip.y;
   let tEnter = 1;
+  let suppressed = false;
   for (const o of obs) {
     let t0 = 0, t1 = 1;
     const clip = (p: number, q: number): boolean => {
@@ -101,14 +112,15 @@ function beamDatum(
     if (!clip(dx, o.x + o.w - tip.x)) continue;
     if (!clip(-dy, tip.y - o.y)) continue;
     if (!clip(dy, o.y + o.h - tip.y)) continue;
-    if (t0 < tEnter && t0 > 0.02) tEnter = t0;
+    if (t0 < 0.02) { suppressed = true; continue; } // the tip itself is inside the rect
+    if (t0 < tEnter) tEnter = t0;
   }
   if (tEnter < 1) {
     end = { x: tip.x + dx * tEnter, y: tip.y + dy * tEnter };
     const l = Math.hypot(dx, dy) || 1;
     end.x -= (dx / l) * 14; end.y -= (dy / l) * 14;
   }
-  return end;
+  return { x: end.x, y: end.y, suppressed };
 }
 
 /** A5 fix (frame-review §A5/P1.6b) — the text-clearance law. The figure's
@@ -128,10 +140,17 @@ function standClearOfText(px: number, rigScale: number,
   for (const o of obstacles) {
     if (o.y + o.h < groundY - 460 * rigScale / 1.8) continue; // rect above the silhouette
     if (spanR > o.x - 16 && px < o.x + o.w) {
-      corrected = Math.min(corrected, o.x - 16 - 190 * rigScale / 1.8);
+      corrected = Math.min(corrected, o.x - 16 - 210 * rigScale / 1.8); // UP-1a: span follows the longer arm + rod
     }
   }
-  return Math.max(corrected, 60);
+  // VISIBILITY FLOOR (BGA frame review): the old 60px floor let the stand
+  // clamp park the figure's CENTRELINE at x≈60 — at rig 2.1 the silhouette
+  // spans ±150px, so the figure rendered HALF-CUT by the frame edge
+  // (memoCard t≈215s, plumbing t≈835s). The floor is one silhouette
+  // half-width + 40px of margin; when a text obstacle makes that impossible,
+  // the scene layout must move the obstacle — a clipped presenter is the
+  // worse defect.
+  return Math.max(corrected, 200);
 }
 
 /** U-03 (frame-review P2.2) — honest body impact for every bar landing.
@@ -190,6 +209,10 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   // lands below the floor line or off-frame (the S2 class, gated not hoped).
   POINTER_PROBE.tip = null;
   POINTER_PROBE.datum = null;
+  POINTER_PROBE.stance = null;
+  POINTER_PROBE.beamEnd = null;
+  POINTER_PROBE.beamObstacles = null;
+  POINTER_PROBE.beamSuppressed = false;
   const basePx = W * 0.108;
   const sid = sentenceId ?? `data-${g.chapterIdx}`;
   // AUDIT R-04 — script-level gestures: beat.gestures[sentenceIdx] (script-data)
@@ -410,10 +433,16 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
       // toward frame centre so the weigh brackets TWO elements again.
       const nearT = focal;
       let next = opts.focal(si + 1) ?? focal;
+      // F24 (report): a neighbour more than ~480px past the figure draws the
+      // far palm BEHIND the torso (occluded — reads as one hand gesturing at
+      // nothing). Beyond that distance the far arm holds the quiet rest and
+      // the NEAR arm alone presents, gaze and head carrying the address.
+      if (next && nearT && next.x - px > 480) next = null;
       if (next && nearT && Math.abs(next.x - nearT.x) < 60 && Math.abs(next.y - nearT.y) < 60) {
         next = { x: next.x + (next.x < W / 2 ? 260 : -260), y: next.y };
       }
-      companionArmL(pose, px, groundY, rigScale, { x: next.x, y: next.y + 90 }, 'present', { instance: `d${g.chapterIdx}`, now: t });
+      if (next) companionArmL(pose, px, groundY, rigScale, { x: next.x, y: next.y + 90 }, 'present', { instance: `d${g.chapterIdx}`, now: t });
+      else { pose.lAU = -13 + Math.sin(t / 3400 + 1.9) * 2.4; pose.lAL = 11; }
     } else {
       // R8 (BGA visual review) — the far-arm guard: with no companion target
       // this sentence, the far arm holds the QUIET REST angles instead of the
@@ -440,6 +469,17 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     pose.brow += 0.25 * versusPulse;
   }
 
+  // UP-9b (report) — the step-back-weigh: on the script's dropOut beats (the
+  // score falls out, the payoff lands), the final sentence drives a 600ms
+  // body recede — weight drops 10px, the chest opens 3°. The 12-principles
+  // "delivery" read: the line lands, then the body withdraws from it.
+  if (g.beat.dropOut && (g.sentenceIdx ?? -1) >= 0 && (g.sentenceIdx ?? -1) >= (g.sentenceCount ?? 99) - 1) {
+    const recede = easeOutCubic(clamp01((g.sentenceT ?? 0) / 600));
+    pose.rootY += 10 * recede;
+    pose.lean -= 3 * recede;
+    pose.brow -= 0.3 * recede;
+  }
+
   // D4 — finite-difference velocities drive head lag / tie / wrists
   const posePrev: Pose = poseAt(sid, sentenceT ?? t, t - 90, speaking ? wordTimes : [], speaking ? wordTexts : [], prevSentenceId);
   const vel = {
@@ -453,6 +493,7 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   // baton tip when the baton carries the sight line (point mode), the beam
   // origin when the laser does, and the PALM itself in present/cup mode (no
   // rod is drawn there — the gate checks the hand that actually renders).
+  POINTER_PROBE.stance = { px, rig: rigScale };
   if (focal && !walking && !holding && !opts.avoid) {
     const probeLen = (opts.mode ?? 'point') === 'point' ? (laserOn ? 16 : tipLenLocal) : 0;
     POINTER_PROBE.tip = rodTipScreen(pose, px, groundY, rigScale, vel.rAL, 'point', probeLen);
@@ -470,7 +511,7 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   // designed layering it is (the same law class as the landing ring).
   tagGraphic('figure', () => drawStickman(ctx, px, groundY, rigScale, t, {
     pose: walking ? walking.pose : pose,
-    faceScale: 1.7, // R3/R11 (visual audit) — the data-scene face floor rises 1.5→1.7 (R11 spec'd 2.35/1.9; shipped 2.1/1.7 — the repo's headline band at y 170-300 collides with anything taller, so the text-clearance law capped the bump) so the face reads as a face for the ~70% of runtime that plays at data scale (the S3 cap read); rig stays 2.1
+    faceScale: 1.25, // UP-1a (report): the data-scene head drops to ≤ ~18% of the rendered figure (was 1.7 → chibi read). Face legibility is carried by the calm-pass aperture + glasses rims, and the rim light, not by head mass. (Benchmark: premium figure 6.5-7.5 heads.)
     reflection: true,
     rimBoost: 0.12, // S5/U5 (audit) — the figure separates from the navy room at phone brightness (was 0.05, sub-perceptual)
     vel,
@@ -502,6 +543,14 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     const hy = palm.y - opts.hold.size * 0.5 - 6 - (1 - fall) * 28 + settle;
     ctx.save();
     ctx.translate(palm.x, hy);
+    // UP-9a (report) — the flip-to-camera: over the 300ms after the plate
+    // lands it turns toward the viewer (scaleX 0.25 → 1 cosine) so the hero
+    // number visually PRESENTS instead of appearing in place. (Benchmark:
+    // signature motion vocabulary — a learned, repeatable body motion.)
+    {
+      const flip = holdAge >= 0 && holdAge < 300 ? Math.abs(Math.cos((holdAge / 300) * Math.PI)) * 0.75 + 0.25 : 1;
+      if (flip !== 1) ctx.scale(flip, 1);
+    }
     if (enter > 0.75) {
       ctx.save();
       ctx.globalAlpha = 0.28 * ((enter - 0.75) / 0.25);
@@ -540,7 +589,13 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
       const tip = rodTipScreen(pose, px, groundY, rigScale, vel.rAL, 'point', 16);
       const a = clamp01((sentenceT ?? 0) / 160) * (speaking ? 0.95 : 0.5);
       if (a > 0.02) {
-        const end = beamDatum(tip, armFocal, opts.beamObstacles);
+        const beam = beamDatum(tip, armFocal, opts.beamObstacles);
+        const end = { x: beam.x, y: beam.y };
+        const suppressed = beam.suppressed;
+        POINTER_PROBE.beamEnd = { ...end };
+        POINTER_PROBE.beamObstacles = opts.beamObstacles ?? null;
+        POINTER_PROBE.beamSuppressed = suppressed;
+        if (!suppressed) {
         ctx.save();
         ctx.lineCap = 'round';
         const dx = end.x - tip.x, dy = end.y - tip.y;
@@ -564,9 +619,12 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
         ctx.moveTo(tip.x, tip.y);
         ctx.lineTo(ex, ey);
         ctx.stroke();
-        // 3) ON-datum landing — a pulsing ring + the contact dot (same datum).
-        // UP-1.6 — ring radius 9+18·rp and a 10px dark backing disc under the
-        // 4.6px gold dot so the marker survives ANY fill it lands on.
+        // 3) ON-datum landing — a pulsing ring + the contact dot. MARKER LAW
+        // (BGA frame review): the marker anchors to the CLIPPED beam end (the
+        // border the sight line actually reaches), never the raw datum — the
+        // old block drew the ring + dark backing disc AT armFocal even when
+        // beamDatum had clipped the beam, so on benchmarkBar the 10px dark
+        // disc + 19px ring were stamped INSIDE the benchmark fill.
         const age = (sentenceT ?? 0) % 1200;
         const rp = clamp01(age / 1200);
         tagGraphic('ring', () => {
@@ -578,14 +636,14 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
           ctx.strokeStyle = rgba(PALETTE.goldPale, a * fade * fade * 0.9);
           ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.arc(armFocal.x, armFocal.y, 7 + 12 * rp, 0, Math.PI * 2);
+          ctx.arc(end.x, end.y, 7 + 12 * rp, 0, Math.PI * 2);
           ctx.stroke();
           ctx.beginPath();
-          ctx.arc(armFocal.x, armFocal.y, 10, 0, Math.PI * 2);
+          ctx.arc(end.x, end.y, 10, 0, Math.PI * 2);
           ctx.fillStyle = 'rgba(8,12,22,0.78)';
           ctx.fill();
           ctx.beginPath();
-          ctx.arc(armFocal.x, armFocal.y, 4.6, 0, Math.PI * 2);
+          ctx.arc(end.x, end.y, 4.6, 0, Math.PI * 2);
           ctx.fillStyle = rgba(PALETTE.goldPale, Math.min(1, a * 1.6));
           ctx.fill();
           ctx.strokeStyle = rgba(PALETTE.goldDeep, Math.min(1, a * 1.4));
@@ -593,6 +651,7 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
           ctx.stroke();
         });
         ctx.restore();
+        } // !suppressed
       }
   }
 }

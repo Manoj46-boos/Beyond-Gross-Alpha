@@ -178,6 +178,11 @@ export function feeChipsScene(g: SceneCtx): void {
         { at: 0.62, label: 'tax work → 0', tone: 'violet' },
       ],
     });
+    // F19 (report): the y axis prints indexed values — label the index so the
+    // numerals read as a workload scale, not bare numbers
+    setFont(ctx, 22, 600, FONT_UI);
+    ctx.fillStyle = PALETTE.inkFaint;
+    ctx.fillText('tax-management workload · index (pre-compression = 100)', x2 + 96, y2 + 330);
     setFont(ctx, 28, 600, FONT_UI);
     ctx.fillStyle = PALETTE.inkFaint;
     ctx.fillText('fee ↓   ·   tax-management hours ↓↓', x2 + 90, y2 + 58);
@@ -331,7 +336,8 @@ export function memoCardScene(g: SceneCtx): void {
     // 330px wrap: at x=120 its last lines ran under the presenter's head.
     setFont(ctx, 38, 600, FONT_DISPLAY);
     ctx.fillStyle = PALETTE.ink;
-    wrapText(ctx, 'Advisors are people. Loss aversion makes selling a loser feel like failure — even when it’s a win.', 330, 38, 600, FONT_DISPLAY).forEach((ln, i) => {
+    // F20 (report): the emotional core at 42px wrap 360 — mobile type floor
+    wrapText(ctx, 'Advisors are people. Loss aversion makes selling a loser feel like failure — even when it’s a win.', 360, 42, 600, FONT_DISPLAY).forEach((ln, i) => {
       ctx.fillText(ln, 300, 310 + i * 46);
     });
     ctx.restore();
@@ -621,7 +627,9 @@ export function growthCurvesScene(g: SceneCtx): void {
     ],
     focal: (si) => si >= 3
       ? { x: chartX + chartW + 38 - 26, y: chartY + 115 }
-      : { x: chartX + chartW * Math.min(1, t / 2600), y: chartY + 150 },
+      // U-3 (report): the ride caps at 70% of the chart width and hovers ABOVE
+      // the curves — no 900px baton scratch across the hero chart
+      : { x: chartX + chartW * Math.min(0.7, t / 2600), y: chartY + 40 },
   });
 }
 
@@ -895,8 +903,8 @@ export function signatureCurveScene(g: SceneCtx): void {
     ctx.strokeStyle = rgba(PALETTE.gold, 0.5);
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(120, 226);
-    ctx.lineTo(120 + 150, 226);
+    ctx.moveTo(108, 238);
+    ctx.lineTo(108, 262);
     ctx.stroke();
     ctx.restore();
   }
@@ -1039,7 +1047,11 @@ export function benchmarkBarScene(g: SceneCtx): void {
     ],
     focal: (si) => (si >= 3 ? null
       : si <= 2
-        ? { x: x + w * 0.60 + 12, y: 352 }
+        // F9 residual fix (round-2 render): the datum above the row put the
+        // drawn ROD across the row label's tail ("held for decades"). The tip
+        // now lands ON the benchmark fill's tip zone, below the label band —
+        // contact with the data itself, no text crossing.
+        ? { x: x + w * 0.30, y: 500 } // round-5: the palm parks a rod-length back from the datum — (770,490) put the mitt on the label; (899,500) sits ON the fill's lower tip with the palm clear of every text band
         : { x: x + 160, y: 596 }),
   });
 }

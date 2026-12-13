@@ -110,10 +110,16 @@ export function drawCaptions(
       ctx.fillStyle = fill;
       const punch = active ? 1 + 0.12 * (1 - clamp01((tMs - item.t) / 260)) : 1; // U4.4 — 1.12
       if (punch !== 1) {
+        // CAPTION SPACE FIX (BGA frame review) — the old punch scaled the word
+        // about its CENTRE, so a wide active word grew LEFT into the reserved
+        // 10.8px space and jammed against the previous word ("returnsactually",
+        // "lossbecomes", "openingisn't" — every wide gold word in the film).
+        // The pop now scales VERTICALLY only (the karaoke read is the lift, not
+        // the width), so no active word can ever eat an inter-word space.
         ctx.save();
-        ctx.translate(cx + item.ww / 2, cy);
-        ctx.scale(punch, punch);
-        ctx.fillText(item.w, -item.ww / 2, 0);
+        ctx.translate(cx, cy);
+        ctx.scale(1, punch);
+        ctx.fillText(item.w, 0, 0);
         ctx.restore();
       } else {
         ctx.fillText(item.w, cx, cy);

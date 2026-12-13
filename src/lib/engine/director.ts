@@ -14,7 +14,7 @@ import { restageHotZone, RESTAGE_FALLBACK } from './pacing';
 import { setCamState, goldDust, bokehField, drawGrain, vignette, dofPass, lightBlade, scalePunch, softBloom, godRays } from './fx';
 import { SceneCtx, SceneDrawer } from './scene-context';
 import { splitSentences } from './easing';
-import { SCRIPT } from './script-data';
+import { SCRIPT, FIGURE_SCENE_TYPES } from './script-data';
 
 import { coldOpenScene, gapBarsScene, titleCardScene, rehookScene, statementScene, turnCardScene, quietBeatScene, policyRiskScene, finalLinesScene, circleBackScene } from './scenes-open';
 import { hostScene, drawChapterWalkOn } from './scenes-host';
@@ -233,7 +233,7 @@ export function drawFrame(
           // amplitude the repo itself measured as the perception floor
           // (FIX M3 raised the cut punches to 3.6-3.8% but left the reveal
           // at the sub-perceptual 2%).
-          revealPunch = Math.max(revealPunch, scalePunch(gt - bl, 160, 0.036));
+          revealPunch = Math.max(revealPunch, scalePunch(gt - bl, 160, 0.05)); // UP-6/F35 (report): 0.036 → 0.05 — the per-sentence motion change must read at phone distance (benchmark: felt change every 3-8s)
           lastPunchBl = bl;
         }
       }
@@ -260,6 +260,21 @@ export function drawFrame(
         // intent); the room around it may crop instead.
         const statementFam = sceneType === 'statement' || sceneType === 'finalLines' || sceneType === 'turnCard' || sceneType === 'policyRisk';
         const cu = (beat.beat.scene.closeup ?? DEFAULT_CLOSEUP) as { x: number; y: number; w: number; h: number };
+        let full = SCENE_FULL_BBOX[sceneType] ?? DEFAULT_FULL;
+        // FIGURE-IN-FRAME LAW (BGA frame review): the union clamp protected the
+        // DECLARED content bbox but not the presenter — memoCard rendered the
+        // figure HALF-CUT by the left frame edge for the whole close-up phase
+        // (verified t≈215s), and plumbing pushed him to x≈60. On figure scenes
+        // the presenter's margin (span x 56..500, head top ~340) joins the
+        // union, so no camera phase can crop the character.
+        if (FIGURE_SCENE_TYPES.has(sceneType)) {
+          full = {
+            x: Math.min(full.x, 56),
+            y: Math.min(full.y, 268),
+            w: Math.max(full.x + full.w, 500) - Math.min(full.x, 56),
+            h: Math.max(full.y + full.h, 895) - Math.min(full.y, 268),
+          };
+        }
       // UP-6 (S-06) — the close-up must CROSS the perception threshold or it
       // is not a cut: the zoom floors at 1.18× (payoff fit, capped 1.30).
       // S9 (frame-quality audit) — the union-fit margin drops 120 → 40px: at
@@ -271,7 +286,7 @@ export function drawFrame(
       // 40px frame margin — the brokerageStatement title sat at x=31 in the
       // first after-render with an 8px clamp (gate-caught, fixed same day).
       const m = 40;
-        const full = SCENE_FULL_BBOX[sceneType] ?? DEFAULT_FULL;
+        // (full was resolved above, with the figure margin on figure scenes)
         // S2/S3-gate fix (audit) — the clamp rect is the UNION of the declared
         // payoff rect and the scene's full-content bbox: a payoff-only clamp
         // slid the scene's TITLE (signatureCurve t≈405s) and side paragraphs
@@ -309,7 +324,7 @@ export function drawFrame(
       }
       // FIX M3 — the cut punch raised to 3.8% (was 3%) with scalePunch's
       // visible 2-frame peak hold — the cut now lands at viewing distance.
-      if (k > 0) cutPunch = scalePunch(gt - k * 8000, 240, 0.038);
+      if (k > 0) cutPunch = scalePunch(gt - k * 8000, 200, 0.05); // UP-6/F36 (report): 0.038/240ms → 0.05/200ms — the alternation reads as an editorial CUT (benchmark: hard-cut grammar)
     }
   }
   const punchAge = group ? t - group.startMs : 9999;
@@ -343,6 +358,7 @@ export function drawFrame(
     grid: isStatement ? 0.5 : 1,
     floor: !isFullCard && !isStatement && type !== 'secCase',
     sheen: 0.8, // U4.2 — the sheen sweep stays on through the statement family
+    lift: isStatement, // UP-4 (report): the measured light floor — the navy base lifts so held statement beats read ≥45/255 mean luma, not 34
   });
   // U6 / X-4 fix (visual audit) — the statement-family brightness floor: the
   // dark room + dim veils + vignette stacked into bottom-decile frames on
@@ -354,7 +370,7 @@ export function drawFrame(
     // family still stacked into the bottom brightness decile (quietBeat 790s,
     // rehook 805s still measured near-black on the rendered sweep). One
     // measured step lifts navy to navy at phone auto-brightness.
-    ctx.fillStyle = rgba(PALETTE.bg2, 0.24);
+    ctx.fillStyle = rgba(PALETTE.bg2, 0.32); // LUMA FLOOR (BGA frame review): the held-statement family measured mean luma 34/255 on render — a stalled-stream read on a phone; the wash lifts the navy without touching text contrast
     ctx.fillRect(0, 0, W, H);
   }
 
@@ -468,6 +484,19 @@ export function drawFrame(
     }
     bokehField(ctx, W, H, t, chapterIdx * 3 + 1, true, isStatement ? 0.5 : (dataScene ? 0.4 : 0.75), !dataScene);
 
+    // UP-4/F11 (report) — SCREEN-SPACE luminance floor: the veil-stacking law
+    // measured only +2.3 luma (34.5 → 36.8); the target is ≥45 or ≥+10. A
+    // 'screen' composite over the finished scene adds ~+11 to the room while
+    // adding <2% to near-white text — contrast preserved by the blend math,
+    // not by hope. (Benchmark: held-beat luma floor 45/255.)
+    if (isStatement) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      ctx.fillStyle = 'rgba(34,47,78,0.40)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
     // UP-4 — the pacing contract: any beat whose average sentence exceeds
     // 2.5s carries a per-sentence hot-zone restage (the D17 sweep marks the
     // content rect at every sentence boundary), so no flagged group holds one
@@ -557,7 +586,7 @@ export function drawFrame(
   // S-09 — the statement-family vignette drops 0.6 → 0.5: with the stronger
   // bg2 wash above, the residual corner crush no longer pulls the bottom
   // third to near-black on OLED auto-brightness.
-  vignette(ctx, W, H, type === 'quietBeat' ? 0.36 : isStatement ? 0.5 : 0.75);
+  vignette(ctx, W, H, type === 'quietBeat' ? 0.26 : isStatement ? 0.34 : 0.75); // UP-4 (report): the vignette was taxing exactly the beats that already measured darkest
   drawGrain(ctx, W, H, t, isStatement ? 0.06 : 0.10);
 
   // global fades: fade-in from dark (navy, not white) + fade-out

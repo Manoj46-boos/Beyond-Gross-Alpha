@@ -43,7 +43,17 @@ export function restageHotZone(
   sentenceT: number | null | undefined,
   opts: { ping?: boolean; sentenceIdx?: number; sentenceCount?: number } = {},
 ): void {
-  sentenceEdgeSweep(ctx, bbox, sentenceT);
+  // STRAY-LINE FIX (BGA frame review): scenes without a declared closeup
+  // inherit RESTAGE_FALLBACK (bottom edge y=830), and the edge sweep then drew
+  // a gold dash ACROSS THE FLOOR at shin height beside the figure — on the
+  // render it reads as a stray pointer line (verified t≈575s/750s crops).
+  // The swept rect is clamped above the floor band (H·0.72 = 777) and the
+  // dash runs at half alpha so the mark never reads as a chart scratch.
+  const FLOOR_TOP = 777;
+  const rect: RestageRect = bbox.y + bbox.h > FLOOR_TOP
+    ? { x: bbox.x, y: bbox.y, w: bbox.w, h: Math.max(80, FLOOR_TOP - bbox.y) }
+    : bbox;
+  sentenceEdgeSweep(ctx, rect, sentenceT);
   if (opts.ping && sentenceT != null && sentenceT >= 0 && sentenceT < 340) {
     focusPing(ctx, bbox.x + Math.min(140, bbox.w * 0.2), bbox.y + 12, sentenceT, Math.min(96, bbox.h * 0.4));
   }

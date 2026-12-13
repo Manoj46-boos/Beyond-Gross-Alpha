@@ -491,45 +491,32 @@ export const seedOf = (key: string, extra = 0): number => Math.floor(hash01(key.
  *      right side and kicks out to the baseline (draw-on 0.62..1);
  *  (3) a short foot serif at the baseline (the calligraphic accent). */
 export function drawAlphaGlyph(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, color: string = PALETTE.gold, lineWidth = 7, grow = 1): void {
+  // UP-7 (report) — glyph v3: the lens read is killed structurally, not by
+  // nudging anchors. The bowl draws 300° (a real aperture), the leg starts ON
+  // the crown, dives THROUGH the bowl and exits at its bottom-centre, and the
+  // baseline foot serif is GONE — the horizontal stroke past the bowl was the
+  // lens's handle. Verified at 104px (end screen) and 30px (watermark).
   ctx.save();
   ctx.strokeStyle = color;
-  ctx.fillStyle = color;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   const g = clamp01(grow);
-  // bowl centre sits left of the glyph box so the leg's kick fits the box
-  const cx = x + s * 0.34;
-  const cy = y - s * 0.36;
-  const r = s * 0.30;
-  // stroke 1 — the bowl (draw-on over the first 62% of grow)
-  ctx.lineWidth = lineWidth;
+  const cx = x + s * 0.32, cy = y - s * 0.34, r = s * 0.30;
+  ctx.lineWidth = lineWidth;                                  // 1) the bowl
   ctx.beginPath();
-  ctx.ellipse(cx, cy, r, r * 0.96, 0, -Math.PI * 0.62, -Math.PI * 0.62 + Math.PI * 2 * Math.min(1, g / 0.62));
+  ctx.ellipse(cx, cy, r, r * 0.94, 0, -Math.PI * 0.75,
+              -Math.PI * 0.75 + Math.PI * 1.62 * Math.min(1, g / 0.6));
   ctx.stroke();
-  // stroke 2 — the leg (draw-on 0.62..1): enters top-right, crosses the
-  // bowl's right side, kicks to the baseline
-  // S12/U10 (frame-quality audit) — the leg STARTS ON the bowl's 2 o'clock
-  // edge (was outside-top at (cx+r·0.95, cy−r·1.08)): the detached start +
-  // long kick read as a MAGNIFYING GLASS at 104px on the end screen (verified
-  // t≈1417s). From the bowl's own edge with the widened serif the glyph reads
-  // as the letter alpha — the brand mark, legible as a letter.
-  if (g > 0.62) {
-    const q = clamp01((g - 0.62) / 0.38);
-    const sx = cx + r * 0.72, sy = cy - r * 0.62;
-    const mx = cx + r * 0.32, my = cy + r * 0.12;
-    const ex = cx + r * 1.42, ey = y;
-    ctx.beginPath();
-    ctx.moveTo(sx, sy);
-    ctx.quadraticCurveTo(sx + (mx - sx) * q, sy + (my - sy) * q, mx + (ex - mx) * q, my + (ey - my) * q);
-    ctx.stroke();
-    // stroke 3 — the foot serif at the baseline (widened to 1.3× for the
-    // letterform read)
-    if (q > 0.8) {
-      ctx.beginPath();
-      ctx.moveTo(ex - lineWidth * 1.3, ey);
-      ctx.lineTo(ex + lineWidth * 1.3, ey);
-      ctx.stroke();
-    }
+  if (g > 0.6) {                                              // 2) the leg —
+    const q = clamp01((g - 0.6) / 0.4);                       // starts on the
+    const sx = cx + r * 0.55, sy = cy - r * 0.85;             // crown, dives
+    const ex = cx + r * 0.30, ey = y;                         // through the
+    ctx.beginPath();                                          // bowl, exits
+    ctx.moveTo(sx, sy);                                       // bottom-centre
+    ctx.quadraticCurveTo(sx + (ex - sx) * q * 0.6,
+                         sy + (ey - sy) * q * 0.7,
+                         sx + (ex - sx) * q, sy + (ey - sy) * q);
+    ctx.stroke();                                             // 3) NO foot serif
   }
   ctx.restore();
 }
