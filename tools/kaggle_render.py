@@ -94,6 +94,19 @@ def main():
         sys.exit('pacing gate red (UP-4: no hold past 8s without a restage):\n  ' + '\n  '.join(red))
     print('pacing gate green: no hold past 8s without a per-sentence restage')
 
+    # R13/S15 — source-date integrity: every on-screen chip must cite a source
+    # dated on or before the build date (the chips are the retention device;
+    # a future-dated citation voids the trust it exists to build).
+    sh(['python', 'tools/source-lint.py'])
+
+    # R13/S1+S2 — renderer gates BEFORE the multi-hour frame pass: the
+    # luminance flash probe (catches the softBloom opaque-flash class, which
+    # lasts ~268ms and is invisible to the 5s text sweep) and the alpha
+    # hygiene sweep (fails on any e-notation alpha — node-canvas parses those
+    # as fully opaque while Chromium parses them as transparent).
+    sh(['node', 'tools/flash-gate.mjs'])
+    sh(['node', 'tools/alpha-hygiene.mjs'])
+
     # 3) parallel chunks (Kaggle: 4 vCPU → 4 workers; each writes its own dir)
     per = math.ceil(total / args.workers)
     procs = []

@@ -150,7 +150,14 @@ export function drawSourceChip(
   // 1066). While captions paint, the chip moves up to y=960 in the left
   // column — horizontally clear of the centred pill — so the karaoke sweep
   // owns the caption line.
-  const x = MARGIN_X, y = capOn ? 960 : 1000; // GATE FIX — baseline bottom clears the 40px frame margin (1040)
+  // R7 (visual audit) — the bottom band still stacked FOUR layers (chip +
+  // takeaway + pill + progress + lockup within ~120px, S12). While captions
+  // run, the chip now lives in the TOP-RIGHT kicker column (right-aligned to
+  // the 64px margin, under the kicker line) — the bottom band carries the
+  // takeaway and the caption only. One band, one owner per layer.
+  // (Benchmark: retention guides' "one reading per band" discipline.)
+  const x = capOn ? W - 64 - w : MARGIN_X;
+  const y = capOn ? 84 : 1000; // GATE FIX — baseline bottom clears the 40px frame margin (1040)
   ctx.save();
   ctx.globalAlpha = alpha;
   glassCard(ctx, x, y, w, h, { r: 10, shadow: false, fill: 'rgba(9,13,24,0.7)', border: rgba(PALETTE.gold, 0.3), sheen: false });

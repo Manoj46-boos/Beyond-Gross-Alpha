@@ -364,6 +364,15 @@ export function drawFrame(
     const sentenceIdx = Math.max(0, startedCount - 1);
     const sentenceCount = beat.sentences.length;
 
+    // R9 (visual audit) — pacing-v3 edit index: the number of editMap
+    // thresholds the playing sentence has passed. Scenes key real
+    // recompositions off it (the restage border strobe is retired).
+    const editMap = (gBeat.scene.editMap as number[] | undefined) ?? null;
+    let editIdx = 0;
+    if (editMap) {
+      for (const m of editMap) if (sentenceIdx >= m) editIdx++;
+    }
+
     const g: SceneCtx = {
       ctx, W, H,
       beatT: bt,
@@ -381,6 +390,7 @@ export function drawFrame(
       sentenceT,
       sentenceIdx,
       sentenceCount,
+      editIdx,
       // AUDIT R-04 — the script's gesture for this sentence (may be undefined;
       // poseAt then falls back to its sentenceHash pick)
       gesture: gBeat.gestures?.[sentenceIdx],

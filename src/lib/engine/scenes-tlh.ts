@@ -5,7 +5,7 @@
  */
 
 import { SceneCtx } from './scene-context';
-import { PALETTE, RECEDE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, FONT_DISPLAY, FONT_UI, kicker, chip, hexLerp, fitText, dimRect, tagGraphic, takeaway, gradientFill } from './theme';
+import { PALETTE, RECEDE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, FONT_DISPLAY, FONT_UI, kicker, chip, hexLerp, fitText, dimRect, tagGraphic, takeaway, gradientFill, FIGURE_SPAN_PX } from './theme';
 import { clamp01, easeOutCubic, easeInOutCubic, springTo, hash01, fmtComma, entClock, chartDrawP } from './easing';
 import { goldDust, impactRing, softBloom, glowLine, spinToken, floatY, microShake, focusPing, impactPuff, sentenceEdgeSweep } from './fx';
 import { panelTitle, waterfall, donut, column, dotGrid, barRow, statCard, lineChart, labelColWidth } from './charts';
@@ -209,7 +209,7 @@ export function trapTileScene(g: SceneCtx): void {
   ctx.restore();
 
   // FIX G1 — bottom device: the beat's takeaway anchors the dead bottom band (baseline 740, inside CAPTION_SAFE_TOP 786)
-  takeaway(ctx, W * 0.10, 740, W * 0.80, 'A muni in an IRA shelters income that was already tax-free.', clamp01((t - 2400) / 600));
+  takeaway(ctx, W * 0.10, 740, W * 0.80, 'A muni in an IRA shelters income that was already tax-free.', clamp01((t - 2400) / 600), 28, { clearOf: FIGURE_SPAN_PX });
 
   // UP-3 (review report) — the Principal presents the trap: the index finger
   // rides the conversion-flow row (the sentence's subject), verdict later.
@@ -356,7 +356,7 @@ export function bpsCompareScene(g: SceneCtx): void {
   // FIX G1 — bottom device (review fix #29 — the takeaway was quoting the TLH
   // rule "$3,000 cap" on the ASSET-LOCATION beat; it now carries this beat's
   // own conclusion, so the screenshot line matches the narration)
-  takeaway(ctx, W * 0.165, 740, W * 0.80, 'Real money — but capped by your tax-advantaged space.', clamp01((t - 2400) / 600), 30);
+  takeaway(ctx, W * 0.165, 700, W * 0.80, 'Real money — but capped by your tax-advantaged space.', clamp01((t - 2400) / 600), 30, { clearOf: FIGURE_SPAN_PX }); // S12 v2 — baseline 700: the panel measured the 740 baseline's band sharing pixels with the caption pill's 793 top border zone
 
   // UP-3 (review report) — the Principal presents the two bars: open palm at
   // the hot bar's fill tip (Vanguard 30bps / Goldman 45bps per sentence).
@@ -950,7 +950,9 @@ export function vendorCompareScene(g: SceneCtx): void {
   // FIX G1 — bottom device (review fix #34 — the old line quoted a 9bps FEE
   // comparison the narration never makes on this beat; the replacement stays
   // inside the beat's own claim)
-  takeaway(ctx, W * 0.165, 740, W * 0.80, 'Vendor alpha is a marketing number until it is audited after tax.', clamp01((t - 2400) / 600), 30);
+  // R6 (visual audit) — clearOf: the takeaway starts right of the figure span
+  // so "Vendor" never renders behind the presenter's suit (the S9 class).
+  takeaway(ctx, W * 0.165, 740, W * 0.80, 'Vendor alpha is a marketing number until it is audited after tax.', clamp01((t - 2400) / 600), 30, { clearOf: FIGURE_SPAN_PX });
 
   // UP-3 (review report) — the Principal presents the two plates: palm at the
   // hot plate's near edge per sentence (independent ↔ vendor).
@@ -1020,17 +1022,29 @@ export function wealthfrontCaseScene(g: SceneCtx): void {
   }
 
   // FIX G1 — bottom device: the beat's takeaway anchors the dead bottom band (baseline 740, inside CAPTION_SAFE_TOP 786)
-  takeaway(ctx, W * 0.165, 740, W * 0.80, 'Published results are gross until taxed — ask for the after-tax column.', clamp01((t - 2400) / 600));
+  // R6 (visual audit) — clearOf: "Published" rendered BEHIND the presenter's
+  // suit at 0.165W (S9, verified 722s); the line now starts right of the
+  // figure span and reads whole.
+  takeaway(ctx, W * 0.165, 740, W * 0.80, 'Published results are gross until taxed — ask for the after-tax column.', clamp01((t - 2400) / 600), 28, { clearOf: FIGURE_SPAN_PX });
 
   // UP-3 (review report) — the Principal presents the production case: palm at
   // the $161M plate's near edge, then the 3-day tariff card's edge.
+  // S8 (visual audit) — this was the only plate scene with NO declared beam
+  // obstacles, so the present palm entered the $161M card and sat ON the
+  // hero numeral (verified 722s). Both cards are declared, and the si<2
+  // focal aims at the PLATE's near edge — the old (W*0.10, 480) pointed the
+  // palm at the figure's own chest, contradicting this block's own comment.
   dataSceneFigure(g, 2.1, {
     seed: 37,
     mood: 'neutral',
     mode: 'present',
+    beamObstacles: [
+      { x: W * 0.245, y: 330, w: 520, h: 300 },
+      { x: W * 0.54, y: 330, w: 560, h: 300 },
+    ],
     focal: (si) => (si >= 2
       ? { x: W * 0.54 - 6, y: 480 }
-      : { x: W * 0.10 - 6, y: 480 }),
+      : { x: W * 0.245 - 6, y: 480 }),
   });
 }
 

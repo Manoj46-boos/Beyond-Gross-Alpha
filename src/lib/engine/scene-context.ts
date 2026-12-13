@@ -36,6 +36,11 @@ export interface SceneCtx {
    *  (beat.gestures[sentenceIdx] from script-data), overriding the
    *  sentenceHash pick inside poseAt when it names a pool gesture. */
   gesture?: string;
+  /** R9 (visual audit) — pacing-v3 edit index: how many entries of the beat's
+   *  scene.editMap (sentence thresholds) the playing sentence has passed.
+   *  Scenes key REAL recompositions (column swaps, emphasis moves) off this
+   *  instead of frame-wide flashes. */
+  editIdx?: number;
   channelName: string;
   nextVideoTitle: string;
   chapterIdx: number;

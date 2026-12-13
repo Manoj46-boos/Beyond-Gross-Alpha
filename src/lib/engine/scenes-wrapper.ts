@@ -201,7 +201,13 @@ export function heartbeatScene(g: SceneCtx): void {
   const pulse = (t / 1100) % 1;
   // U6 (review fix #61) — the figure owns the left margin; the token zone and
   // the $48B card shift right so the composition carries a presenter.
-  const TOKEN_X = W * 0.42, CARD_X = W * 0.62;
+  // R9 — editMap recomposition: at the catch sentence (editIdx 1) the token
+  // column migrates to the RIGHT while the $48B plate lives in his palm, so
+  // the stage re-arranges around the held number — a real cut-to-new-layout
+  // (the pacing-v3 law) instead of a frame-wide flash. The blend is a pure
+  // function of (sentenceIdx, sentenceT): scrub-exact.
+  const editSwap = (g.editIdx ?? 0) >= 1 ? clamp01((g.sentenceT ?? 0) / 500) : 0;
+  const TOKEN_X = W * (0.42 + 0.30 * editSwap), CARD_X = W * 0.62;
   ctx.save();
   ctx.globalAlpha = Math.max(0.30, 0.5 * (1 - pulse)) * (hi === 0 || hi < 0 ? 1 : RECEDE.graphic);
   // H2 — the pulse ring is owned room atmosphere (the same class as the
@@ -245,7 +251,7 @@ export function heartbeatScene(g: SceneCtx): void {
     ctx.textAlign = 'center';
     // anchor sits RIGHT of the IN-KIND chip (its pill spans TOKEN_X±~150), so
     // the two chips can never share pixels
-    ctx.fillText(`${String(beats).padStart(2, '0')} · IN-KIND PULSE`, TOKEN_X + 320, H * 0.52 + 172); // U8 touch-up (review): chip() draws from x as its LEFT edge (pill spans TOKEN_X..TOKEN_X+~290), so the counter sits below-right of the pill, clear of it
+    ctx.fillText(`${String(beats).padStart(2, '0')} · IN-KIND PULSE`, TOKEN_X + 340, H * 0.52 + 206); // NEW-3 — dropped 18px clear of the IN-KIND pill's bottom edge // U8 touch-up (review): chip() draws from x as its LEFT edge (pill spans TOKEN_X..TOKEN_X+~290), so the counter sits below-right of the pill, clear of it
     ctx.textAlign = 'left';
     ctx.restore();
   }
@@ -285,14 +291,17 @@ export function heartbeatScene(g: SceneCtx): void {
   }
   // L-02 — "File that away…" renders INSIDE the $48B card (was baseline
   // y=800, half-hidden under the caption pill whose top sits at ≈796)
+  // R9 — during the catch recomposition the line re-anchors left of the
+  // migrated token so it never shares pixels with it.
   const fa = clamp01((t - 3400) / 500);
   if (fa > 0) {
+    const faX = editSwap > 0 ? TOKEN_X - 320 : CARD_X + 320;
     ctx.save();
     ctx.globalAlpha = fa * (hi === 2 || hi < 0 ? 1 : RECEDE.cardGlass);
     setFont(ctx, 28, 600, FONT_DISPLAY);
     ctx.fillStyle = PALETTE.goldBright;
     ctx.textAlign = 'center';
-    ctx.fillText('File that away. We\'ll come back to it.', CARD_X + 320, 554);
+    ctx.fillText('File that away. We\'ll come back to it.', faX, 554);
     ctx.textAlign = 'left';
     ctx.restore();
   }
@@ -753,6 +762,12 @@ export function diDecayScene(g: SceneCtx): void {
     // R-02 — when a sentence owns the cost line it gets the fresh gold edge
     // and the ping; the overview sentences alternate bars ↔ cost line
     if (hotZone === 2) {
+      // R9 — editMap emphasis: from editIdx 1 the cost band carries a gold
+      // glass backdrop — the recomposition reads as a cut to the cost story,
+      // not a strobe.
+      if ((g.editIdx ?? 0) >= 1) {
+        glassCard(ctx, x + 24, 278, w - 24, 58, { r: 12, goldEdge: true, fill: 'rgba(212,175,55,0.10)' });
+      }
       ctx.save();
       ctx.globalAlpha = 0.22 + 0.5 * fresh;
       ctx.strokeStyle = PALETTE.goldBright;
@@ -761,9 +776,12 @@ export function diDecayScene(g: SceneCtx): void {
       ctx.stroke();
       ctx.restore();
       // S8 (audit) — the ping anchors on the COST LINE's right end (the
-      // datum), not the Years 1–5 label the old x+60 ring encircled; radius
-      // 48 keeps the ring under the line, clear of the label text above it.
-      focusPing(ctx, x + w - 24, 320, g.sentenceT, 48);
+      // datum), not the Years 1–5 label the old x+60 ring encircled.
+      // R5/S7 (visual audit) — the ring was still ON the label's tail (the
+      // label ends AT x+w, so any ring at the line's right end overlapped
+      // glyphs — verified 1050s). It now anchors on the line 60px LEFT of
+      // the label's start: same datum, zero glyph overlap.
+      focusPing(ctx, x + w - 440, 320, g.sentenceT, 44);
     }
     if (hotZone === 3 && ca >= 1) {
       focusPing(ctx, x + w * 0.5, siDD % 2 === 0 ? 320 : 470, g.sentenceT, 84);

@@ -79,12 +79,22 @@ export const W_REF = 1920;
 export const H_REF = 1080;
 
 // ── color utilities ──────────────────────────────────────────────────────────
+// R0 (visual audit) — node-canvas parses e-notation alphas ("8.6e-18") as
+// FULLY OPAQUE while Chromium parses them as transparent, so any alpha that
+// underflows below ~1e-6 white-flashes the frame in the Kaggle/YouTube render
+// but not in the studio preview (the verified S1 root cause). Snap tiny
+// alphas to a literal 0 — "0" serializes as a plain decimal and parses
+// identically in both renderers — and clamp the range. (Benchmark: one
+// emitter, one law — no call site can ever re-introduce the class.)
 export function rgba(hex: string, a: number): string {
+  let aa: number;
+  if (!Number.isFinite(a) || a < 1e-4) aa = 0;
+  else aa = Math.min(1, a);
   const h = hex.replace('#', '');
   const r = parseInt(h.slice(0, 2), 16);
   const g = parseInt(h.slice(2, 4), 16);
   const b = parseInt(h.slice(4, 6), 16);
-  return `rgba(${r},${g},${b},${a})`;
+  return `rgba(${r},${g},${b},${aa})`;
 }
 export function hexLerp(a: string, b: string, t: number): string {
   const pa = parseInt(a.replace('#', ''), 16);
@@ -409,6 +419,12 @@ export function kicker(ctx: CanvasRenderingContext2D, text: string, x: number, y
 }
 
 // ── FIX G1 (frame audit) — the bottom device ─────────────────────────────────
+/** R6 (visual audit) — the data-scene figure span (rig 2.1-2.35 silhouette +
+ *  baton), measured. takeaway() clamps its left edge to this span so the
+ *  bottom device can never start behind the presenter's suit (the S9
+ *  "…ublished results" read). Scenes that move the figure pass their own
+ *  clearOf instead. */
+export const FIGURE_SPAN_PX = 560;
 /** A gold rule with the beat's takeaway, anchored at the bottom band
  *  (baseline ≈ 740 — inside CAPTION_SAFE_TOP 786, clear of the caption pill).
  *  Eight scenes ended their content between y=600 and 700, leaving a 200-300px
@@ -416,17 +432,21 @@ export function kicker(ctx: CanvasRenderingContext2D, text: string, x: number, y
  *  the frame answers "what changed in the last 5 seconds?" to the last pixel. */
 export function takeaway(
   ctx: CanvasRenderingContext2D, x: number, y: number, w: number,
-  text: string, alpha: number, size = 28
+  text: string, alpha: number, size = 28,
+  opts: { clearOf?: number } = {}
 ): void {
   if (alpha <= 0.01) return;
+  // R6 — the text and its rule start RIGHT of the figure span, never behind it
+  const x0 = Math.max(x, opts.clearOf ?? 0);
+  w -= x0 - x;
   ctx.save();
   setFont(ctx, size, 600, FONT_UI);
   const tw = Math.min(ctx.measureText(text).width, w);
   // the rule draws outward from the left edge as the line fades in
-  goldRule(ctx, x + tw / 2, y + 18, tw * Math.min(1, alpha * 1.4), alpha, 0.85, 2.2);
+  goldRule(ctx, x0 + tw / 2, y + 18, tw * Math.min(1, alpha * 1.4), alpha, 0.85, 2.2);
   ctx.globalAlpha = alpha;
   ctx.fillStyle = PALETTE.inkMuted;
-  ctx.fillText(text, x, y);
+  ctx.fillText(text, x0, y);
   ctx.restore();
 }
 
@@ -462,12 +482,14 @@ export const fadeOut = (t: number, end: number, dur = 420): number => clamp01((e
 /** deterministic seed per scene/beat */
 export const seedOf = (key: string, extra = 0): number => Math.floor(hash01(key.length * 131 + extra * 17 + (key.charCodeAt(0) || 7)) * 1e6);
 
-/** the brand α glyph (U1.4) — ONE vector, defined once, used by the watermark,
- *  chapter cards and end screen. Two-stroke calligraphic construction:
- *  (1) a 300-degree ellipse loop with its opening at the upper right;
- *  (2) a TAPERING tail that dives through the loop's right side and kicks out
- *  to the baseline, with a small serif wedge at the entry. Replaces the three
- *  per-site parametric approximations (one of which read as 'Q'). */
+/** the brand α glyph (U1.4 → R8 v2) — ONE vector, defined once, used by the
+ *  watermark, chapter cards and end screen. The audit found the old
+ *  loop+tail build read as an ambiguous curl at the end screen's 104px size
+ *  (S13), so the glyph is rebuilt as the actual letterform in three strokes:
+ *  (1) a near-full circular bowl (draw-on 0..0.62);
+ *  (2) a leg that enters over the bowl's top-right, dives through the bowl's
+ *      right side and kicks out to the baseline (draw-on 0.62..1);
+ *  (3) a short foot serif at the baseline (the calligraphic accent). */
 export function drawAlphaGlyph(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, color: string = PALETTE.gold, lineWidth = 7, grow = 1): void {
   ctx.save();
   ctx.strokeStyle = color;
@@ -475,59 +497,33 @@ export function drawAlphaGlyph(ctx: CanvasRenderingContext2D, x: number, y: numb
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   const g = clamp01(grow);
-  const cx = x + s * 0.36;       // loop centre
-  const cy = y - s * 0.44;       // loop centre above the baseline
-  const rl = s * 0.335;          // loop radius
-  // stroke 1 — the 300° ellipse loop (draw-on over the first 78% of grow)
-  // S10/U9 (audit) — the loop OPENS WIDER (262° sweep from a raised start):
-  // at 24-30px watermark sizes the old 300° loop read as a 'G'/'Q'; the
-  // wider opening breaks the circle so the alpha character reads.
-  const sweep = (Math.PI * 2 * (262 / 360)) * Math.min(1, g / 0.78);
+  // bowl centre sits left of the glyph box so the leg's kick fits the box
+  const cx = x + s * 0.34;
+  const cy = y - s * 0.36;
+  const r = s * 0.30;
+  // stroke 1 — the bowl (draw-on over the first 62% of grow)
   ctx.lineWidth = lineWidth;
   ctx.beginPath();
-  ctx.ellipse(cx, cy, rl, rl * 0.94, 0, -Math.PI * 0.55, -Math.PI * 0.55 + sweep);
+  ctx.ellipse(cx, cy, r, r * 0.96, 0, -Math.PI * 0.62, -Math.PI * 0.62 + Math.PI * 2 * Math.min(1, g / 0.62));
   ctx.stroke();
-  // stroke 2 — the tapering tail (last 22% of the draw-on)
-  if (g > 0.78) {
-    const q = clamp01((g - 0.78) / 0.22);
-    const sx = cx + rl * 1.02, sy = cy - rl * 1.28;              // entry (top right)
-    const mx = cx + rl * (0.05 + 0.42 * q), my = cy - rl * (0.27 - 1.05 * q);
-    const ex = cx + rl * (1.02 + 1.16 * q), ey = cy + rl * (1.13 - 0.05 * q);
-    // serif wedge at the entry — the calligraphic entry accent
+  // stroke 2 — the leg (draw-on 0.62..1): enters top-right, crosses the
+  // bowl's right side, kicks to the baseline
+  if (g > 0.62) {
+    const q = clamp01((g - 0.62) / 0.38);
+    const sx = cx + r * 0.95, sy = cy - r * 1.08;
+    const mx = cx + r * 0.32, my = cy + r * 0.12;
+    const ex = cx + r * 1.42, ey = y;
     ctx.beginPath();
-    ctx.moveTo(sx - lineWidth * 0.55, sy - lineWidth * 0.30);
-    ctx.lineTo(sx + lineWidth * 0.75, sy + lineWidth * 0.18);
-    ctx.lineTo(sx + lineWidth * 0.10, sy + lineWidth * 0.62);
-    ctx.closePath();
-    ctx.fill();
-    // tapering tail: a thin filled crescent — wide at the entry, needle at the tip
-    const steps = 14;
-    ctx.beginPath();
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      // quadratic through (mx,my) from (sx,sy) to (ex,ey)
-      const bxp = (1 - t) * (1 - t) * sx + 2 * (1 - t) * t * mx + t * t * ex;
-      const byp = (1 - t) * (1 - t) * sy + 2 * (1 - t) * t * my + t * t * ey;
-      const w = lineWidth * 0.42 * (1 - t) + lineWidth * 0.10;
-      // normal of the curve direction
-      const tx = 2 * (1 - t) * (mx - sx) + 2 * t * (ex - mx);
-      const ty = 2 * (1 - t) * (my - sy) + 2 * t * (ey - my);
-      const tl = Math.hypot(tx, ty) || 1;
-      if (i === 0) ctx.moveTo(bxp - (-ty / tl) * w, byp - (tx / tl) * w);
-      else ctx.lineTo(bxp - (-ty / tl) * w, byp - (tx / tl) * w);
+    ctx.moveTo(sx, sy);
+    ctx.quadraticCurveTo(sx + (mx - sx) * q, sy + (my - sy) * q, mx + (ex - mx) * q, my + (ey - my) * q);
+    ctx.stroke();
+    // stroke 3 — the foot serif at the baseline
+    if (q > 0.8) {
+      ctx.beginPath();
+      ctx.moveTo(ex - lineWidth * 1.05, ey);
+      ctx.lineTo(ex + lineWidth * 0.95, ey);
+      ctx.stroke();
     }
-    for (let i = steps; i >= 0; i--) {
-      const t = i / steps;
-      const bxp = (1 - t) * (1 - t) * sx + 2 * (1 - t) * t * mx + t * t * ex;
-      const byp = (1 - t) * (1 - t) * sy + 2 * (1 - t) * t * my + t * t * ey;
-      const w = lineWidth * 0.42 * (1 - t) + lineWidth * 0.10;
-      const tx = 2 * (1 - t) * (mx - sx) + 2 * t * (ex - mx);
-      const ty = 2 * (1 - t) * (my - sy) + 2 * t * (ey - my);
-      const tl = Math.hypot(tx, ty) || 1;
-      ctx.lineTo(bxp + (-ty / tl) * w, byp + (tx / tl) * w);
-    }
-    ctx.closePath();
-    ctx.fill();
   }
   ctx.restore();
 }

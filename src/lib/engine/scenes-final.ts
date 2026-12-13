@@ -18,14 +18,21 @@ export function stepUpScene(g: SceneCtx): void {
   paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 }, tone: 'gold' }); // U5 (audit) — gold key pool so the figure separates from the room
   godRays(ctx, W, H, t, { alpha: 0.5, x: W * 0.25 });
   goldDust(ctx, W, H, t, 51, 1.2);
-  kicker(ctx, 'The quietest, most powerful fact', W * 0.10, 220, clamp01(t / 500));
+  // S10 (visual audit) — the headline block shifts right of the figure span:
+  // at x=W*0.10 the figure's head (rig 2.3 + faceScale 1.8 reaches ~y245-460,
+  // x 120-295) grazed and occluded the gold line "is often patience."
+  // (verified 1240s). The block now starts at W*0.30 — clear of the presenter
+  // at any data-scene rig — with the card below unaffected (top y 480).
+  // (Benchmark: the figure-span ownership law — headline and head never
+  // share pixels.)
+  kicker(ctx, 'The quietest, most powerful fact', W * 0.30, 220, clamp01(t / 500));
   const bigA = clamp01((t - 300) / 700);
   ctx.save();
   ctx.globalAlpha = bigA;
   setFont(ctx, 76, 700, FONT_DISPLAY);
   ctx.fillStyle = PALETTE.ink;
-  ctx.fillText('The best tax strategy in America', W * 0.10, 320);
-  goldFillText(ctx, 'is often patience.', W * 0.10, 412, 76, 700, FONT_DISPLAY);
+  ctx.fillText('The best tax strategy in America', W * 0.30, 320);
+  goldFillText(ctx, 'is often patience.', W * 0.30, 412, 76, 700, FONT_DISPLAY);
   ctx.restore();
   // stepped-up basis visual: gains wiped (S-05 — card shifts right of the
   // figure margin; the headline above stays clear of his head)
@@ -276,10 +283,13 @@ export function fiveQuestionsScene(g: SceneCtx): void {
     const ent = g.sentenceIdx != null
       ? (asked ? 1 : asksNow ? clamp01((g.sentenceT ?? 0) / 500) : 0)
       : clamp01((t - 700 - i * 800) / 500);
-    // S4/U4 (audit) — the empty open: during the two intro sentences Q1 waits
-    // on stage as a ghost card at the recede floor, so the beat's first ten
-    // seconds carry the save asset instead of a bare title + figure.
-    const preroll = (g.sentenceIdx ?? -1) >= 0 && (g.sentenceIdx ?? -1) < 2 && i === 0;
+    // S4/U4 (audit) — the empty open: during the two intro sentences the
+    // question stack waits on stage as ghost cards at the recede floor, so
+    // the beat's first ten seconds carry the save asset instead of a bare
+    // title + figure over a two-thirds-empty frame (S20, verified 1345s).
+    // R-S20 — ALL five cards preroll as ghosts (the old preroll ghosted only
+    // Q1, leaving the lower stack empty for ~10s).
+    const preroll = (g.sentenceIdx ?? -1) >= 0 && (g.sentenceIdx ?? -1) < 2;
     const entEff = Math.max(ent, preroll ? RECEDE.cardGlass : 0);
     if (entEff <= 0) return;
     const hot = asksNow;
@@ -396,9 +406,13 @@ export function endScreenScene(g: SceneCtx): void {
   wrapText(ctx, nextVideoTitle, w - 120, 54, 700, FONT_DISPLAY).forEach((ln, i) => {
     ctx.fillText(ln, 60, 180 + i * 68);
   });
+  // R8/S13 (visual audit) — the tagline printed TWICE in the same frame (here
+  // at the card foot AND under the SUBSCRIBE chip, verified 1419s). The card
+  // keeps a quiet provenance line; the tagline itself lives only under the
+  // subscribe chip — one reading, one CTA.
   setFont(ctx, 28, 600, FONT_UI);
   ctx.fillStyle = PALETTE.inkMuted;
-  ctx.fillText('Every number sourced. Both sides, always.', 60, h - 80);
+  ctx.fillText('Every figure on screen carries its source.', 60, h - 80);
   ctx.restore();
 
   // channel mark (right — YouTube end elements live top-right; we keep bottom-right free)

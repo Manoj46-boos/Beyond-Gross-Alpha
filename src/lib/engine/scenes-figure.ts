@@ -413,7 +413,7 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   // designed layering it is (the same law class as the landing ring).
   tagGraphic('figure', () => drawStickman(ctx, px, groundY, rigScale, t, {
     pose: walking ? walking.pose : pose,
-    faceScale: 1.5, // C-02 — same mobile face floor as the host scenes
+    faceScale: 1.7, // R3/R11 (visual audit) — the data-scene face floor rises 1.5→1.7 (R11 spec'd 2.35/1.9; shipped 2.1/1.7 — the repo's headline band at y 170-300 collides with anything taller, so the text-clearance law capped the bump) so the face reads as a face for the ~70% of runtime that plays at data scale (the S3 cap read); rig stays 2.1
     reflection: true,
     rimBoost: 0.12, // S5/U5 (audit) — the figure separates from the navy room at phone brightness (was 0.05, sub-perceptual)
     vel,
@@ -515,7 +515,10 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
         tagGraphic('ring', () => {
           // UPG R4a (BGA visual review) — ring 9+18·rp → 7+12·rp: the old pulse
           // halo read as a UI ping stamped on the data.
-          ctx.strokeStyle = rgba(PALETTE.goldPale, a * (1 - rp) * 0.9);
+          // R2 — the pulse dies quadratically (fade² like impactRing) so the
+          // tail can never pop to solid — the same alpha-underflow class S2.
+          const fade = Math.max(0, 1 - rp);
+          ctx.strokeStyle = rgba(PALETTE.goldPale, a * fade * fade * 0.9);
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.arc(armFocal.x, armFocal.y, 7 + 12 * rp, 0, Math.PI * 2);

@@ -345,7 +345,7 @@ export const SCRIPT: ChapterSpec[] = [
         pauseAfter: 420,
         voStyle: 'neutral',
         source: S12,
-        scene: { type: 'heartbeat', sceneKey: 'c6-heartbeat' },
+        scene: { type: 'heartbeat', sceneKey: 'c6-heartbeat', editMap: [4] }, // R9 — recomposition at the catch sentence
       },
       {
         vo: "The scoreboard: State Street's 2026 analysis found that in 2025, fifty-seven percent of equity mutual funds paid out capital-gains distributions. Among equity ETFs: six percent. That's not a rounding error. That's a structural moat. And it's about to get wider — Vanguard's patent on pairing an ETF share class with a mutual fund expired in May 2023; dozens of firms have since filed to copy it.",
@@ -401,7 +401,7 @@ export const SCRIPT: ChapterSpec[] = [
         pauseAfter: 420,
         voStyle: 'calm',
         source: S16,
-        scene: { type: 'diDecay', sceneKey: 'c7-decay' },
+        scene: { type: 'diDecay', sceneKey: 'c7-decay', editMap: [3] }, // R9 — cost-line emphasis recomposition
       },
       {
         vo: "Exchange funds solve a different problem. BlackRock estimates over a trillion dollars of US household wealth sits in low-basis single stock — founders and early employees who can't diversify without a tax event. You contribute your concentrated shares into a private pool alongside other people's concentrated shares, and get back a diversified basket carrying your old basis. No tax today.",

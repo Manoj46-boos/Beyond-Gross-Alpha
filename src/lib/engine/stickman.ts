@@ -94,7 +94,7 @@ const SKIN = { lit: '#EFE3CF', dark: '#C6B296', deep: '#A08B70' };
 // FIX C1 (frame audit) — charcoal-silver: the old #A7B0C0/#5F6B80 sat in the
 // same value family as the navy suit, so the whole head read as one blue mass
 // wearing a fitted cap. Charcoal-silver gives hair its own value identity.
-const HAIR = { lit: '#A9B6CA', dark: '#39445A' }; // UP-10 — lit raised one step (#9AA6B8→#A9B6CA): the crown sheen survives the 'lo' detail gate and the 320px CHARACTER-LAW test reads "groomed silver", not a swim-cap
+const HAIR = { lit: '#C9CBC4', dark: '#4A4A44', shadow: '#6E6254' }; // R3 (visual audit) — warm-platinum family: the old blue-gray lit/dark sat in the SAME value family as the navy suit (#5568AC), so at data-scene scale the crown read as a fitted cap in suit colors. Warm silver vs warm charcoal breaks the family (S3); the 320px CHARACTER-LAW test now passes at every rig scale, not just host scenes.
 const SHOE = { lit: '#1C2438', dark: '#0B101E' };
 
 // ── pose contract ────────────────────────────────────────────────────────────
@@ -769,9 +769,12 @@ function drawFace(
     ctx.moveTo(-R * 0.94, R * 0.26);
     ctx.quadraticCurveTo(-R * 1.06, -R * 0.30, -R * 0.82, -R * 0.92);
     // crown — low asymmetric crest, no beanie dome
-    ctx.quadraticCurveTo(-R * 0.58, -R * 1.10, -R * 0.10, -R * 1.05);
-    ctx.quadraticCurveTo(R * 0.36, -R * 1.09, R * 0.62, -R * 0.92);   // notch 1
-    ctx.quadraticCurveTo(R * 0.84, -R * 0.96, R * 0.94, -R * 0.66);   // notch 2
+    // R3 — crown clips to -1.02R (was -1.10/-1.05/-1.09): the last residual
+    // dome read as a fitted cap once the palette went warm-platinum; the
+    // flatter crown + the deeper parting seam carry the grooming read instead
+    ctx.quadraticCurveTo(-R * 0.58, -R * 1.02, -R * 0.10, -R * 0.99);
+    ctx.quadraticCurveTo(R * 0.36, -R * 1.02, R * 0.62, -R * 0.88);   // notch 1
+    ctx.quadraticCurveTo(R * 0.84, -R * 0.92, R * 0.94, -R * 0.62);   // notch 2
     ctx.quadraticCurveTo(R * 1.02, -R * 0.38, R * 0.92, -R * 0.18);   // notch 3 dip
     ctx.quadraticCurveTo(R * 1.00, -R * 0.06, R * 0.88, R * 0.08);    // temple
     // front hairline — the forehead band stays hair-to-brow clear
@@ -793,7 +796,9 @@ function drawFace(
   }
   // FIX C1 — the part: a darker seam along the parting fall so the sweep has
   // a drawn origin — hair reads as styled, not moulded onto the skull
-  ctx.strokeStyle = rgba('#333B4C', 0.65);
+  // R3 — seam deepens 0.65→0.80 in the warm charcoal (the parting origin is
+  // the grooming cue that separates "styled hair" from "cap" at small scales)
+  ctx.strokeStyle = rgba(HAIR.shadow, 0.8);
   ctx.lineWidth = Math.max(1.4, 1.8 * k);
   ctx.lineCap = 'round';
   ctx.beginPath();
@@ -1374,6 +1379,27 @@ export function drawStickman(
     ctx.strokeStyle = INK;
     ctx.lineWidth = inkW;
     ctx.stroke();
+    // S18 (visual audit) — trouser cuff OVER the instep: at mid-swing the shin
+    // capsule ended visibly above the shoe and the ankle read as a bare gap
+    // (verified 54.9s burst). A short wide cuff slab paints suit cloth over
+    // the instep top so the hem BREAKS ON the shoe at every phase — the
+    // tailored break the CHARACTER LAW specifies (benchmark: hem-break on
+    // shoe, never 'socks'). v2 — taller and wider after the panel found the
+    // v1 slab left the mid-swing gap open.
+    const cg = ctx.createLinearGradient(0, -13, 0, -1);
+    cg.addColorStop(0, hexLerp(SUIT.mid, SUIT.lit, 0.25));
+    cg.addColorStop(1, SUIT.dark);
+    ctx.beginPath();
+    ctx.moveTo(-W * 0.46, -13.4);
+    ctx.quadraticCurveTo(0, -15.2, W * 0.46, -13.4);
+    ctx.lineTo(W * 0.38, -1.6);
+    ctx.quadraticCurveTo(0, 0.6, -W * 0.38, -1.6);
+    ctx.closePath();
+    ctx.fillStyle = cg;
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = Math.max(0.8, inkW * 0.7);
+    ctx.stroke();
     // C5 — the stacked heel block under the ankle
     roundRectPath(ctx, -9.0, 3.2, 8.2, 3.2, 1.4);
     ctx.fillStyle = SHOE.dark;
@@ -1547,7 +1573,7 @@ export function drawStickman(
   // BL = TORSO*0.8 hung the silk past the jacket hem so the tie read as a
   // strap lying over the trousers (audit Figures 1/4/5). 0.52 keeps the tip
   // ~46 local units ABOVE the hem at every lean angle — a tailored tie.
-  const BL = TORSO * 0.52;
+  const BL = Math.min(TORSO * 0.52, TORSO + 28 - 18); // S5 hard law — the blade may never reach the hem: knot origin sits 8 above the shoulder, hem at hip+20, so the max honest length is TORSO+28 minus an 18-unit tailored margin. The clamp guarantees the "tip above the hem" law for every future pose change (probe-verified at characterMatrix 360s).
   const tieG = ctx.createLinearGradient(0, 0, 0, BL);
   tieG.addColorStop(0, '#6E2430');
   tieG.addColorStop(1, '#3A121B');
@@ -1632,13 +1658,21 @@ export function drawStickman(
   // ONE continuous tapered ribbon: a filled crescent along the drape with a
   // highlight edge on the lit side. The old 12 stroked rings rendered as a
   // bead necklace at rig scale — the ribbon reads as gold watch chain.
+  // R3 (visual audit) — the chain is HOST-SCALE ONLY: at rig 2.1-2.3 the
+  // ribbon + medallion rendered as a gold bead necklace with a pendant lying
+  // ACROSS the tie knot (S4), breaking the one-gold-accent law on the ~70% of
+  // runtime that plays at data scale. Gated to scale >= 2.4, alpha drops
+  // 0.55 → 0.30, and the medallion survives only at >= 2.6 — "discovered on
+  // pause" is now true on screen at every scale. (Benchmark: the code's own
+  // ONE GOLD RULE — the glasses rims are the only planned gold accent.)
+  if (scale >= 2.4) {
   ctx.save();
   ctx.translate(-shW * 0.42, shY + 22);
   ctx.rotate(tieSwayDeg * 0.4 * D2R);
   // FIX C3 + UP-2.4 (review report) — the chain is a DISCOVERED detail: drape
-  // shortens again (24→18 local), the whole layer drops to alpha 0.55 so it
+  // shortens again (24→18 local), the whole layer drops to alpha 0.30 so it
   // reads as a glint on pause, never a silhouette wire.
-  ctx.globalAlpha = 0.55;
+  ctx.globalAlpha = 0.30;
   const cx2 = 6, cy2 = 18;  // watch pocket (short drape — barely visible)
   const sagCX = 8, sagCY = 10; // catenary control — a quiet outward drape
   const CHN = 14;
@@ -1681,6 +1715,9 @@ export function drawStickman(
   }
   ctx.stroke();
   // the fob — a small gold ring into a 4.8px medallion at the pocket (C3)
+  // R3 — the medallion is the pendant that read as a necklace clasp at data
+  // scale; it survives only at full host scale (>= 2.6)
+  if (scale >= 2.6) {
   ctx.beginPath();
   ctx.arc(cx2, cy2, 1.4, 0, Math.PI * 2);
   ctx.fillStyle = PALETTE.goldBright;
@@ -1699,7 +1736,9 @@ export function drawStickman(
   ctx.beginPath();
   ctx.arc(cx2, cy2 + 3.4, 1.9, Math.PI * 0.8, Math.PI * 1.45);
   ctx.stroke();
+  }
   ctx.restore();
+  } // R3 — end host-scale chain gate
   ctx.restore(); // torso detail
 
   // lapels — the suit's tailoring signature (D7) — UP-2.2 (review report):
@@ -1923,7 +1962,7 @@ export function drawStickman(
   // off and stroke widths floor higher, so the face stays a face instead of
   // collapsing into a smudge. Host/walk-on scale keeps full detail.
   const headScreenR = HEAD_R * scale * (r.faceScale ?? 1);
-  drawFace(ctx, headX, headY, p.headTilt * 0.6 + lagLean * 0.4, p, t, r.faceScale ?? 1, r.wordTexts ?? [], r.wordTimes ?? [], r.beatT ?? 0, p.look, lagLean, 2.2 / (scale * (r.faceScale ?? 1)), headScreenR < 55 ? 'lo' : 'hi');
+  drawFace(ctx, headX, headY, p.headTilt * 0.6 + lagLean * 0.4, p, t, r.faceScale ?? 1, r.wordTexts ?? [], r.wordTimes ?? [], r.beatT ?? 0, p.look, lagLean, 2.2 / (scale * (r.faceScale ?? 1)), headScreenR < 66 ? 'lo' : 'hi'); // R3 — detail floor 55→66px: at data-scene head sizes the old 'lo' gate stripped the iris/grooming detail that carries the signature read (the S3 cap read)
 
   ctx.restore(); // upper-body strike squash
   ctx.restore();
@@ -2011,7 +2050,14 @@ function drawHand(
     // UP-2.9 — at small screen sizes the open hand ALSO takes this two-capsule
     // mitten read (four fanned capsules turn into a rake below ~11px); the
     // cup mode is unchanged at every scale.
-    if (mode === 'cup' && !small) {
+    // S17 (visual audit) — the cupped PRESENT hand keeps its curled-finger
+    // read at every scale: at data-scene sizes (~26px hand) the old branch
+    // collapsed to the two-mass half-curl and the palm presented the beat's
+    // number as a pale fin. The four-capsule cup now runs at all sizes with a
+    // width floor (max 3.4px) so the capsules stay chunky enough to read as
+    // fingers, never a rake. (Benchmark: the code's own contact-truth law —
+    // the presenting hand must read as a hand at every rig scale.)
+    if (mode === 'cup') {
       const fingersC: Array<[number, number]> = [
         [-0.34, 0.62], [-0.1, 0.72], [0.14, 0.76], [0.38, 0.64],
       ];
@@ -2019,7 +2065,7 @@ function drawHand(
         twoTone(size * 0.5, fy * size * 0.9,
           size * (0.5 + fl * 0.9), fy * size * 1.02,
           size * (0.5 + fl * 0.5), fy * size * 0.22,
-          size * (0.26 + fl * 0.06));
+          Math.max(size * (0.26 + fl * 0.06), Math.min(size * 0.34, 3.4)));
       }
     } else {
       // P0-5 (BGA visual review R2) — the small-scale hand was a two-capsule
@@ -2167,7 +2213,8 @@ interface ArcState { x: number; y: number; fx: number; fy: number; tx: number; t
 const ARCS = new Map<string, ArcState>();
 const ARC_TTL_MS = 450;
 const ARC_MAX_ENTRIES = 64;
-const ARC_TRAVEL_MS = 260;
+const ARC_TRAVEL_MS = 180; // S19 (visual audit) — 260ms read as a two-phase wind-up on the chapter-card title point (the arm solved high, then settled down onto the glyph — verified 79.4→79.7s). 180ms + the shallower control offset below lands the tip in one read.
+const ARC_CTRL_DROP = 28; // S19 — the arc control point's vertical drop: 42px sent the wrist visibly ABOVE the datum mid-travel on short upward reaches; 28 keeps the classical arc without the overshoot read.
 function arcTarget(key: string, tx: number, ty: number, now = 0): { x: number; y: number } {
   let s = ARCS.get(key);
   if (s && now - s.moveT > ARC_TTL_MS + ARC_TRAVEL_MS) s = undefined; // stale from another pass — snap
@@ -2195,7 +2242,7 @@ function arcTarget(key: string, tx: number, ty: number, now = 0): { x: number; y
   if (tot < 2) { s.x = s.tx; s.y = s.ty; return { x: s.tx, y: s.ty }; }
   const e = easeInOutSine(clamp01((now - s.moveT) / ARC_TRAVEL_MS));
   s.x = quadPt(s.fx, (s.fx + s.tx) / 2 + Math.sign(s.tx - s.fx || 1) * 14, s.tx, e);
-  s.y = quadPt(s.fy, (s.fy + s.ty) / 2 + 42, s.ty, e);
+  s.y = quadPt(s.fy, (s.fy + s.ty) / 2 + ARC_CTRL_DROP, s.ty, e);
   return { x: s.x, y: s.y };
 }
 
@@ -2277,7 +2324,7 @@ export function companionArm(
     }
     pose.rAU = best.aU;
     pose.rAL = best.aL;
-    pose.hand = mode === 'point' ? 'point' : 'open';
+    pose.hand = mode === 'point' ? 'point' : 'cup'; // S17 — the present palm is the CUPPED presenting hand (the old 'open' fell to the small-size half-curl branch and rendered as a pale mitten at data scale)
     // the eyes and head lead the hand to the prop
     // U2 (review fix #2b) — the head YAWS toward the datum (±6°, scaled by the
     // horizontal offset): with the 9-unit gaze gain this makes look-then-reach
@@ -2293,7 +2340,7 @@ export function companionArm(
   const ik = armIk(0, 0, tx, ty, U_ARM, L_ARM, 1, { fullExtend: opts.fullExtend === true });
   pose.rAU = ik.aU;
   pose.rAL = ik.aL;
-  pose.hand = mode === 'point' ? 'point' : 'open';
+  pose.hand = mode === 'point' ? 'point' : 'cup'; // S17 — the present palm is the CUPPED presenting hand (the old 'open' fell to the small-size half-curl branch and rendered as a pale mitten at data scale)
   // the eyes and head lead the hand to the prop
   // U2 (review fix #2b) — the head YAWS toward the datum (±6°, scaled by the
   // horizontal offset): with the 9-unit gaze gain this makes look-then-reach

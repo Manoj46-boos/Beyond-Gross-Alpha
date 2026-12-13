@@ -284,16 +284,21 @@ export function impactRing(ctx: CanvasRenderingContext2D, cx: number, cy: number
   const p = clamp01(age / 620);
   const rr = (r * 0.2 + r * easeOutCubic(p)) * scale;
   // H2 — rings circle their own datum by design: owned for the proximity rule
+  // R2 (visual audit) — the fade dies QUADRATICALLY and the width floors at
+  // 1.5px: the old linear tail kept the ring at visible width while its alpha
+  // underflowed (the S2 pop class — the ring blinked to solid for its last
+  // frames instead of fading out).
   tagGraphic('ring', () => {
+    const fade = Math.max(0, 1 - p);
     ctx.beginPath();
     ctx.arc(cx, cy, rr, 0, Math.PI * 2);
-    ctx.strokeStyle = rgba(col, 0.8 * (1 - p));
-    ctx.lineWidth = 14 * (1 - p) + 1.5;
+    ctx.strokeStyle = rgba(col, 0.8 * fade * fade);
+    ctx.lineWidth = Math.max(1.5, 14 * fade);
     ctx.stroke();
     if (scale > 1.2) {
       ctx.beginPath();
       ctx.arc(cx, cy, rr * 0.7, 0, Math.PI * 2);
-      ctx.strokeStyle = rgba('#FFF3D6', 0.4 * (1 - p));
+      ctx.strokeStyle = rgba('#FFF3D6', 0.4 * fade * fade);
       ctx.lineWidth = 3;
       ctx.stroke();
     }
@@ -399,11 +404,24 @@ export function sentenceEdgeSweep(
 }
 
 // ── soft bloom (reveal flash) ────────────────────────────────────────────────
+// R1 (visual audit) — v2: a bounded radial veil centred above the horizon
+// replaces the full-frame flat fill. The old flat veil was the S1 flash
+// vehicle (its fade-out underflow painted the whole frame opaque cream in
+// node-canvas); the radial build cannot white out a composition even before
+// the R0 clamp, and it reads as light rather than as a filter slap.
+// (Benchmark: premium reveal accents — light blooms, never full-frame flats.)
 export function softBloom(ctx: CanvasRenderingContext2D, W: number, H: number, age: number, dur = 420, strength = 0.16): void {
   if (age < 0 || age > dur) return;
   const p = clamp01(age / dur);
-  ctx.fillStyle = rgba('#F2E3B3', strength * (1 - p) * Math.sin(Math.PI * Math.min(1, p * 2.4)));
+  const a = Math.min(0.12, strength * (1 - p) * Math.sin(Math.PI * Math.min(1, p * 2.4)));
+  if (a < 0.004) return;
+  ctx.save();
+  const g = ctx.createRadialGradient(W / 2, H * 0.40, H * 0.18, W / 2, H * 0.40, H * 0.95);
+  g.addColorStop(0, rgba('#F2E3B3', a));
+  g.addColorStop(1, rgba('#F2E3B3', 0));
+  ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
+  ctx.restore();
 }
 
 // ── micro shake ──────────────────────────────────────────────────────────────

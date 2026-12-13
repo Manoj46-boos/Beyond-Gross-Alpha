@@ -616,12 +616,20 @@ export function drawChapterWalkOn(
   // the ±20° stride re-lock the walk lands at ~1.1 strides/s (presenter pace)
   // with zero slide; the rehearsed point compresses to 0.5s and the blade
   // exit keeps its 0.9s (2.2 + 0.5 + 0.9 = 3.6s card, unchanged).
-  const WALK_MS = 2200;
+  // R4 (visual audit) — the walk-on rebuild: (a) the walk STARTS at -260 —
+  // one full figure-width further off-frame — so the head is never half-clipped
+  // by the left edge while the body straddles it (S6, verified 78.2-78.5s);
+  // (b) the clock shortens to 1600ms so the rehearsed point keeps ≥1.1s of
+  // the 3.6s card; (c) he walks in FACING the direction of travel
+  // (flipScale 1 during the walk — the old -1 mirror walked him backward into
+  // frame, a moonwalk read on all 8 cards) and the 120ms paper turn stays at
+  // the stop, where it still reads as a plant-and-settle.
+  const WALK_MS = 1600;
   let px = homeX;
   let pose: Pose;
   if (tMs < WALK_MS) {
-    // walk-on from the left edge (mirrored silhouette; he turns at the stop)
-    const w = walkIn(tMs, -120, homeX, WALK_MS, rigScale, index);
+    // walk-on from fully off-frame, facing travel
+    const w = walkIn(tMs, -260, homeX, WALK_MS, rigScale, index);
     px = w.x;
     pose = w.pose;
   } else if (tMs < EXIT_AT) {
@@ -671,12 +679,11 @@ export function drawChapterWalkOn(
     lightBlade(ctx, W, H, clamp01(exitAge / 500));
     return;
   }
-  // AUDIT C-08 — the paper turn: the mirror scale animates CONTINUOUSLY from
-  // −1→1 over 120ms (a paper-turn that reads as rotation), the weight leans
-  // 6° AWAY from travel as the feet plant, and the head leads through the
-  // same finite-difference lag the rest of the rig uses. The old code popped
-  // the flip in one frame — an identity teleport at the most-replayed moment.
-  const flipScale = tMs < WALK_MS ? -1 : tMs < WALK_MS + 120 ? Math.sign(-1 + 2 * easeInOutSine((tMs - WALK_MS) / 120)) * Math.max(0.08, Math.abs(-1 + 2 * easeInOutSine((tMs - WALK_MS) / 120))) : 1;
+  // AUDIT C-08 — the paper turn: with R4 the walk-in already faces travel, so
+  // the flip is 1 throughout; the arrival still carries the plant-and-settle
+  // (a 6° weight lean away from travel as the feet plant) and the head-lag
+  // velTurn pass, keeping the arrival beat without the backward mirror.
+  const flipScale = 1;
   let velTurn = { lean: 0, rootY: 0, rAL: 0, rAU: 0 };
   if (tMs >= WALK_MS - 60 && tMs < WALK_MS + 240) {
     const age = tMs - (WALK_MS - 60);

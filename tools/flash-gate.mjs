@@ -1,0 +1,59 @@
+/**
+ * R13/S1 gate — full-timeline luminance-flash probe (QA estimate mode).
+ * Samples the timeline every 200ms at 480x270 and flags frames whose mean
+ * luminance spikes >2.5x the rolling 2s median — the signature of the
+ * softBloom opaque cream flash (node-canvas e-notation alpha bug) that the
+ * 5s text sweep can never catch (the flash lasts ~268ms).
+ * Exit 1 blocks the multi-hour frame render in tools/kaggle_render.py.
+ */
+import { createRequire } from 'module';
+import { createCanvas } from 'canvas';
+import fs from 'fs';
+import path from 'path';
+import url from 'url';
+
+const require = createRequire(import.meta.url);
+const REPO = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
+const BUILD = path.join(REPO, '.qa-build');
+
+globalThis.document = { createElement: () => createCanvas(256, 256) };
+globalThis.OffscreenCanvas = class { constructor(w, h) { return createCanvas(w, h); } };
+
+const F = path.join(REPO, 'public/fonts');
+const { registerFont } = require('canvas');
+for (const [f, w] of [['PlayfairDisplay-500', '500'], ['PlayfairDisplay-600', '600'], ['PlayfairDisplay-700', '700'], ['PlayfairDisplay-800', '800'], ['PlayfairDisplay-900', '900'], ['Manrope-400', '400'], ['Manrope-500', '500'], ['Manrope-600', '600'], ['Manrope-700', '700'], ['Manrope-800', '800']]) {
+  registerFont(path.join(F, `${f}.ttf`), { family: f.startsWith('Playfair') ? 'Playfair Display' : 'Manrope', weight: w });
+}
+
+const { drawFrame } = require(path.join(BUILD, 'director.js'));
+const { buildTimeline } = require(path.join(BUILD, 'timeline.js'));
+const { SCRIPT } = require(path.join(BUILD, 'script-data.js'));
+const { splitSentences } = require(path.join(BUILD, 'easing.js'));
+
+// QA manifest — same estimator as render-frames.mjs (no TTS needed for the gate)
+const est = (t) => { const ws = t.split(/\s+/); let x = 0; return ws.map((w) => { const d = Math.min(680, 170 + w.replace(/[^A-Za-z0-9$%.,-]/g, '').length * 55); const it = { t: x, d, w }; x += d + 15; return it; }); };
+const man = { lines: {} };
+SCRIPT.forEach((c, ci) => c.beats.forEach((b, bi) => { if (!b.vo.trim()) return; splitSentences(b.vo).forEach((s, si) => { const ws = est(s); man.lines[`${ci}-${bi}-${si}`] = { key: 'qa', durationMs: ws.length ? ws[ws.length - 1].t + ws[ws.length - 1].d : 800, words: ws }; }); }));
+const tl = buildTimeline(man, 30);
+const OPTS = { captions: 'karaoke', channelName: 'Beyond Gross Alpha', nextVideoTitle: 'Episode 4', watermark: false, progressBar: false };
+
+const ctx = createCanvas(480, 270).getContext('2d');
+const lum = (d) => { let s = 0; for (let i = 0; i < d.length; i += 4) s += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; return s / (d.length / 4); };
+const hist = [];
+const bad = [];
+const STEP = 200;
+for (let t = 0; t < tl.durationMs; t += STEP) {
+  drawFrame(ctx, tl, t, OPTS);
+  const L = lum(ctx.getImageData(0, 0, 480, 270).data);
+  const win = hist.slice(-10).slice().sort((a, b) => a - b);
+  const med = win.length ? win[Math.floor(win.length / 2)] : L;
+  if (L > med * 2.5 + 24) bad.push({ t: Math.round(t / 1000 * 10) / 10, L: Math.round(L), med: Math.round(med) });
+  hist.push(L);
+}
+if (bad.length) {
+  console.error('FLASH GATE FAILED — luminance spikes (frame-wide flashes):');
+  for (const b of bad.slice(0, 10)) console.error(`  t=${b.t}s  L=${b.L}  median=${b.med}`);
+  console.error(`  ${bad.length} flagged samples of ${hist.length}`);
+  process.exit(1);
+}
+console.log(`flash gate clean — ${hist.length} samples, no frame-wide luminance spikes`);

@@ -5,7 +5,7 @@
  */
 
 import { SceneCtx } from './scene-context';
-import { PALETTE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, FONT_DISPLAY, FONT_UI, kicker, chip, hexLerp, dimRect, takeaway, tagGraphic, goldRule } from './theme';
+import { PALETTE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, FONT_DISPLAY, FONT_UI, kicker, chip, hexLerp, dimRect, takeaway, tagGraphic, goldRule, FIGURE_SPAN_PX } from './theme';
 import { clamp01, easeOutCubic, springTo, hash01, fmtComma, fmtMoney, entClock, chartDrawP } from './easing';
 import { goldDust, impactRing, softBloom, glowLine, spinToken, floatY, focusPing, impactPuff, sentenceEdgeSweep } from './fx';
 import { panelTitle, lineChart, column, statCard, barRow, labelColWidth } from './charts';
@@ -161,7 +161,11 @@ export function feeChipsScene(g: SceneCtx): void {
       x: x2 + 90, y: y2 + 84, w: 560, h: 250,
       series: [
         { tone: 'gold', points: squeezePts, width: 5 },
-        { tone: 'violet', points: squeezePts.map(([xx, yy]) => [xx, yy * 1.9 - 55]), width: 4.2, dashed: true },
+        // S21 (visual audit) — the violet series' start caps at 118 (was
+        // 1.9×−55 = 135): at 135 the dashed line ran along the plot's top
+        // edge INTO the header band's descenders. The faster-fall story and
+        // the crossing read survive — the peak just stays inside the plot.
+        { tone: 'violet', points: squeezePts.map(([xx, yy]) => [xx, yy * 1.62 - 44]), width: 4.2, dashed: true },
       ],
       p: clamp01((t - 700) / 1400), t,
       yFormat: (v: number) => `${Math.round(v)}`, gridLines: 3,
@@ -172,7 +176,7 @@ export function feeChipsScene(g: SceneCtx): void {
     });
     setFont(ctx, 28, 600, FONT_UI);
     ctx.fillStyle = PALETTE.inkFaint;
-    ctx.fillText('fee ↓   ·   tax-management hours ↓↓', x2 + 90, y2 + 64);
+    ctx.fillText('fee ↓   ·   tax-management hours ↓↓', x2 + 90, y2 + 58);
     // "tax management: invisible" chip — AUDIT T-01: fitText guard so the
     // 55-char pill fits to x=1880 instead of being guillotined at 1920.
     // R-02 — the chip is the third cadence element: it pops when its
@@ -195,7 +199,8 @@ export function feeChipsScene(g: SceneCtx): void {
   // FIX G1 — bottom device: the beat's takeaway anchors the dead bottom band
   // (review fix #19 — 34px: the old 28px inkMuted line left the bottom-left
   // quadrant reading empty at a glance)
-  takeaway(ctx, W * 0.165, 742, W * 0.80, 'The fee you can see is not the fee you pay.', clamp01((t - 2400) / 600), 34);
+  // R6 — clearOf keeps the line right of the figure span (S9 class).
+  takeaway(ctx, W * 0.165, 742, W * 0.80, 'The fee you can see is not the fee you pay.', clamp01((t - 2400) / 600), 34, { clearOf: FIGURE_SPAN_PX });
 
   // UP-3 (review report) — the Principal presents the beat: palm at the 83%
   // plate's near edge, squeeze chart narrated by the laser when it is hot.
@@ -443,7 +448,11 @@ export function taxRatesScene(g: SceneCtx): void {
     beamObstacles: [0, 1, 2].map((i) => ({ x: W * 0.27 + i * 464, y: 330, w: 430, h: 400 })),
     focal: (si) => {
       const idx = ((si % 3) + 3) % 3;
-      return { x: W * 0.27 + idx * 464 + 215, y: 470 };
+      // NEW-1 (panel round 2) — aim at the plate's LEFT EDGE, not its centre:
+      // the centre focal landed the baton ON the "Long-term gains" row label
+      // inside the plate (the S7 class). Border − 6 matches the sibling
+      // present scenes' edge-aim law.
+      return { x: W * 0.27 + idx * 464 - 6, y: 470 };
     },
   });
 }
@@ -546,13 +555,18 @@ export function growthCurvesScene(g: SceneCtx): void {
   if (epB > 0) {
     ctx.save();
     ctx.globalAlpha = epB;
-    glassCard(ctx, chartX + chartW * 0.62, chartY + 190, 210, 62, { r: 10, border: rgba(PALETTE.down, 0.45), shadow: false, fill: 'rgba(12,16,30,0.85)', sheen: false });
+    // S15 (visual audit) — the endpoint card lifts out of the plot: at
+    // chartY+190 it sat ON both curves (the gold curve passed behind its
+    // fill — the card occluded the very divergence the beat narrates,
+    // verified 335s). The empty band above the curves at this x is clear at
+    // both endpoints, so the card annotates without hiding.
+    glassCard(ctx, chartX + chartW * 0.62, chartY + 52, 210, 62, { r: 10, border: rgba(PALETTE.down, 0.45), shadow: false, fill: 'rgba(12,16,30,0.85)', sheen: false });
     setFont(ctx, 28, 800, FONT_DISPLAY);
     ctx.fillStyle = '#F08A8D';
-    ctx.fillText('$330,190', chartX + chartW * 0.62 + 16, chartY + 230);
+    ctx.fillText('$330,190', chartX + chartW * 0.62 + 16, chartY + 92);
     setFont(ctx, 28, 600, FONT_UI);
     ctx.fillStyle = PALETTE.inkMuted;
-    ctx.fillText('high turnover', chartX + chartW * 0.62 + 16, chartY + 186 + 14);
+    ctx.fillText('high turnover', chartX + chartW * 0.62 + 16, chartY + 48 + 14);
     ctx.restore();
   }
   if (epA > 0) {
@@ -867,14 +881,18 @@ export function signatureCurveScene(g: SceneCtx): void {
     ctx.fillStyle = PALETTE.inkSoft;
     // U10 regression fix (panel review) — at rig 2.1 the head top reaches
     // ≈374px; the hold note lifts clear of it (lines at 300/340).
+    // R3 correction — with faceScale 1.7 the head crown reaches ≈312px and
+    // spans x 137-277, so the note lifts to 250/290 (rule at 226): clear of
+    // the crown below, the title underline (y 239-242) above-left, and the
+    // $14M axis label (y 320+, x 500+) to the right.
     wrapText(ctx, 'It isn’t a scare number. It’s arithmetic.', 400, 30, 600, FONT_DISPLAY).forEach((ln, i) => {
-      ctx.fillText(ln, 120, 300 + i * 40);
+      ctx.fillText(ln, 120, 250 + i * 40);
     });
     ctx.strokeStyle = rgba(PALETTE.gold, 0.5);
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(120, 276);
-    ctx.lineTo(120 + 150, 276);
+    ctx.moveTo(120, 226);
+    ctx.lineTo(120 + 150, 226);
     ctx.stroke();
     ctx.restore();
   }
@@ -982,7 +1000,7 @@ export function benchmarkBarScene(g: SceneCtx): void {
   }
 
   // FIX G1 — bottom device: the beat's takeaway anchors the dead bottom band (baseline 742, inside CAPTION_SAFE_TOP 786)
-  takeaway(ctx, W * 0.30, 742, W * 0.60, 'The floor is after-tax: beat it before you buy complexity.', clamp01((t - 2400) / 600), 30);
+  takeaway(ctx, W * 0.30, 742, W * 0.60, 'The floor is after-tax: beat it before you buy complexity.', clamp01((t - 2400) / 600), 30, { clearOf: FIGURE_SPAN_PX });
 
   // UP-3 (review report) — the Principal presents the floor: index finger at
   // the benchmark bar's value zone, then the verdict card once it is hot.

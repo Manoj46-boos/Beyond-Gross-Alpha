@@ -249,7 +249,12 @@ export function coldOpenScene(g: SceneCtx): void {
       : clamp01((beatT - bd2 * 0.35) / 600);
     ctx.save();
     if (restage > 0) {
-      ctx.fillStyle = `rgba(5,8,15,${0.42 * restage})`;
+      // S14 (visual audit) — the restage dim drops 0.42 → 0.22: this beat is
+      // the film's opening payoff and stacked with the statement-family
+      // washes it rendered as the darkest high-stakes window of the film
+      // (verified 20s/26s). (Benchmark: the repo's own S-09 dark-stack law —
+      // mood must not tax phone viewers in the hook window.)
+      ctx.fillStyle = `rgba(5,8,15,${0.22 * restage})`;
       ctx.fillRect(0, 0, W, H);
       ctx.translate(W / 2, H * 0.52);
       const sc = 1 - 0.10 * restage;
@@ -333,7 +338,11 @@ export function coldOpenScene(g: SceneCtx): void {
     // band's top edge 5px INTO the gold card's bottom border (verified t=20s);
     // now 11px clear of the card above and 32px clear of the red card below.
     if (restage > 0) {
-      const bandY = H * 0.49;
+      // S16 (visual audit) — the band lifts to H·0.475: its bottom edge now
+      // clears the "INVESTOR TWO" label by 31px (was 17px — the band, the
+      // label and the red card's top border stacked into one block at phone
+      // size, verified t=20s). Still 27px below the gold card's bottom border.
+      const bandY = H * 0.475;
       const bw = W * 0.42 * easeOutCubic(restage);
       ctx.save();
       ctx.globalAlpha = restage;
@@ -475,7 +484,11 @@ export function gapBarsScene(g: SceneCtx): void {
     ctx.restore();
   }
   // the gap annotation — U4.1: enters exactly on sentence 3
-  const gp = g.sentenceIdx != null ? (g.sentenceIdx >= 2 ? clamp01((g.sentenceT ?? 0) / 600) : 0) : clamp01((t - 2400) / 700);
+  // S16 (visual audit) — the annotation no longer lands while the karaoke
+  // caption reads the same arithmetic (the double-read moment): it enters on
+  // sentence 4 as a post-sentence confirmation instead of duplicating the
+  // words being spoken. (Benchmark: one reading of any number per moment.)
+  const gp = g.sentenceIdx != null ? (g.sentenceIdx >= 4 ? clamp01((g.sentenceT ?? 0) / 600) : 0) : clamp01((t - 3400) / 700);
   if (gp > 0) {
     ctx.save();
     ctx.globalAlpha = gp;
@@ -494,14 +507,22 @@ export function gapBarsScene(g: SceneCtx): void {
   // index finger rides the FILLED TIP of the bar the sentence is narrating.
   // U-03 (frame-review P2.2) — the body answers both bar landings when it
   // stands within 140px of the landing tip (honest-impact rule).
+  // R5 (visual audit) — pointer datum law: the focal is the MEASURED fill tip
+  // returned by barRow (tipA/tipB), never a row-width fraction — the old
+  // x + w·0.17 + 30 landed mid-LABEL and the baton/laser struck the words
+  // "After-tax drives decisions" (S7, verified 45s + the 34.2s burst frame).
+  // NOTE: the label columns are deliberately NOT declared as beam obstacles —
+  // the beamDatum router snaps to an obstacle's near border, which pointed the
+  // marker at the column EDGE instead of the bar tip; with the tip-datum focal
+  // the beam passes just above the label caps and lands ON the 17% fill.
   dataSceneFigure(g, 2.1, {
     seed: 30,
     mood: 'reveal',
     mode: 'point',
-    impactNear: (pxs: number) => nearLanding(pxs, [x + w * 0.92, x + w * 0.17], [1250, 2250], t),
+    impactNear: (pxs: number) => nearLanding(pxs, [tipA, tipB], [1250, 2250], t),
     focal: (si) => (si <= 1
-      ? { x: x + w * (si === 0 ? 0.92 : 0.17) + 30, y: si === 0 ? 465 : 665 }
-      : { x: x + w * 0.545, y: 585 }),
+      ? { x: si === 0 ? tipA : tipB, y: si === 0 ? y + rh * 0.5 : y + rh + 70 + rh * 0.5 }
+      : { x: x + w * 0.545, y: y + rh + 55 }),
   });
 }
 
