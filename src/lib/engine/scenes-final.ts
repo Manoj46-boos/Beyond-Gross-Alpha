@@ -72,7 +72,7 @@ export function stepUpScene(g: SceneCtx): void {
       setFont(ctx, 40, 700, FONT_DISPLAY);
       ctx.fillStyle = PALETTE.inkSoft;
       ctx.fillText('every embedded gain — wiped', W * 0.24 + 40, 620);
-      ctx.strokeStyle = rgba(PALETTE.up, 0.9);
+      ctx.strokeStyle = rgba(PALETTE.inkFaint, 0.85); // F-51 — a GREEN strike read as celebrating a deletion; neutral ink reads as erasure
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.moveTo(W * 0.24 + 36, 606);
@@ -216,7 +216,7 @@ export function hierarchyScene(g: SceneCtx): void {
     // phone contrast floor instead of dissolving.
     TIERS.forEach((tr, i) => {
       ctx.save();
-      ctx.globalAlpha = RECEDE.cardGlass;
+      ctx.globalAlpha = 0.92; // F-13 — the 0.82 recede dissolved the "screenshot this" asset during its own payoff hold
       const x = W * 0.10, y = 292 + i * 156, w = W * 0.80, h = 138;
       ctx.translate(x + w / 2, y + h / 2);
       const lx = -w / 2, ly = -h / 2;
@@ -309,7 +309,7 @@ export function fiveQuestionsScene(g: SceneCtx): void {
     // half the recede floor while a question is being asked, so the save
     // asset never shows a 4/5-empty frame
     const futureGhost = qIdx >= 0 && !asked && !asksNow;
-    const entEff = Math.max(ent, (preroll || futureGhost) ? RECEDE.cardGlass * 0.5 : 0);
+    const entEff = Math.max(ent, (preroll || futureGhost) ? RECEDE.cardGlass * 0.76 : 0); // F-53 — 0.41 rendered Q5 as an invisible row; 0.62 keeps the pre-roll ghost readable but quiet
     if (entEff <= 0) return;
     const hot = asksNow;
     ctx.save();

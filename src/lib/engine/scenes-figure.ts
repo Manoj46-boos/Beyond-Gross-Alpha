@@ -19,7 +19,39 @@
  * by a presenter-laser read: dark casing + gold core + landing pulse + dot.
  */
 import { SceneCtx } from './scene-context';
-import { poseAt, drawStickman, applyMood, companionArm, companionArmL, palmPosition, palmScreenSquashed, rodTipScreen, shoulderScreen, armReachPx, walkIn, ROD_LEN_LOCAL, type Pose } from './stickman';
+import { poseAt, drawStickman, applyMood, companionArm, companionArmL, palmPosition, palmScreenSquashed, rodTipScreen, shoulderScreen, armReachPx, walkIn, headBottomScreenY, ROD_LEN_LOCAL, type Pose } from './stickman';
+
+/** UPG-7 — NUMERIC ROD-AIM CORRECTOR. The audit measured 18% of pointer-active
+ *  seconds aiming the rod BELOW the datum (the taxRates/turnoverBars class: a
+ *  sight line pointed at the floor beside the presenter's feet). Root cause:
+ *  companionArm solves a wrist target, but the DRAWN rod axis carries the
+ *  wrist-band clamp + the −8° pointing cock + carriage droop + velocity lag —
+ *  so the solved tip and the rendered tip disagree by up to ~300px. The
+ *  corrector closes the loop: it finite-differences the SHARED probe
+ *  (rodTipScreen, now clamp-true via UPG-1) and nudges rAU/rAL until the
+ *  rendered tip converges on the datum, with a hard exit so unreachable
+ *  datums fall back to the laser. Deterministic: pure function of the pose. */
+function convergeRodTip(
+  pose: Pose, px: number, groundY: number, rigScale: number,
+  datum: { x: number; y: number }, velRAL: number, tipLenLocal: number,
+): void {
+  for (let i = 0; i < 10; i++) {
+    const tip = rodTipScreen(pose, px, groundY, rigScale, velRAL, 'point', tipLenLocal);
+    const dx = datum.x - tip.x, dy = datum.y - tip.y;
+    if (Math.hypot(dx, dy) < 30) return; // contact
+    const probe = { ...pose } as Pose;
+    probe.rAL = pose.rAL + 6;
+    const t2 = rodTipScreen(probe, px, groundY, rigScale, velRAL, 'point', tipLenLocal);
+    const gx = t2.x - tip.x, gy = t2.y - tip.y;
+    const gl = gx * gx + gy * gy;
+    if (gl > 1) pose.rAL = pose.rAL + Math.max(-12, Math.min(12, ((dx * gx + dy * gy) / gl) * 7));
+    probe.rAU = pose.rAU + 6; probe.rAL = pose.rAL;
+    const t3 = rodTipScreen(probe, px, groundY, rigScale, velRAL, 'point', tipLenLocal);
+    const hx = t3.x - tip.x, hy = t3.y - tip.y;
+    const hl = hx * hx + hy * hy;
+    if (hl > 1) pose.rAU = pose.rAU + Math.max(-12, Math.min(12, ((dx * hx + dy * hy) / hl) * 7));
+  }
+}
 import { PALETTE, rgba, tagGraphic, glassCard, goldFillText, setFont, FONT_DISPLAY, FONT_UI } from './theme';
 import { clamp01, clamp, easeOutCubic } from './easing';
 
@@ -34,7 +66,15 @@ export const POINTER_PROBE: {
   beamEnd: { x: number; y: number } | null;
   beamObstacles: Array<{ x: number; y: number; w: number; h: number }> | null;
   beamSuppressed: boolean;
-} = { tip: null, datum: null, stance: null, beamEnd: null, beamObstacles: null, beamSuppressed: false };
+  /** U-10 — the pointer-contact gate needs to know whether the sight line is
+   *  carried by the rod (gate applies) or the laser (the rod parks at 16-local). */
+  laserOn: boolean;
+  pointMode: boolean;
+  /** U2 Law 3 — true during the 260ms look-then-reach lead window: the arm
+   *  deliberately still holds the PREVIOUS sentence's datum, so a tip-vs-datum
+   *  gate comparison in this window is a false positive by design. */
+  lead: boolean;
+} = { tip: null, datum: null, stance: null, beamEnd: null, beamObstacles: null, beamSuppressed: false, laserOn: false, pointMode: true, lead: false };
 
 export interface FigureOpts {
   /** focal target per playing sentence (screen coords); null = idle stance */
@@ -85,8 +125,9 @@ export interface FigureOpts {
 function beamDatum(
   tip: { x: number; y: number }, datum: { x: number; y: number },
   obs: Array<{ x: number; y: number; w: number; h: number }> = []
-): { x: number; y: number; suppressed: boolean } {
-  let end = { ...datum };
+): { x: number; y: number; suppressed: boolean; crossing?: boolean; tipInsideRect?: boolean } {
+  const end0 = { ...datum };
+  let end = end0;
   // Liang-Barsky clip: the beam ENDS at the first declared rect it would
   // enter, 14px short of the border — a declared rect can never be crossed,
   // whether the datum sits inside it or the segment merely passes through.
@@ -99,6 +140,32 @@ function beamDatum(
   const dx = datum.x - tip.x, dy = datum.y - tip.y;
   let tEnter = 1;
   let suppressed = false;
+  // F-45 — born-inside scoped exception: compute it here so the clip loop
+  // below can hand back the EXIT border instead of suppressing.
+  const tipInside = obs.find((o) => tip.x > o.x && tip.x < o.x + o.w && tip.y > o.y && tip.y < o.y + o.h);
+  const tipInsideRect = !!tipInside;
+  // datum-depth law: a datum ON a border zone (≤90px inside a rect — a fill
+  // tip, a snap gutter) is contactable data — the beam may land ON it (the
+  // marker law's X-3 fix anchors the ring there). A DEEP datum (a value
+  // card's interior) keeps the suppress law: no beam crosses into text.
+  const datumDepth = Math.min(...obs.map((o) => {
+    if (!(datum.x > o.x && datum.x < o.x + o.w && datum.y > o.y && datum.y < o.y + o.h)) return Infinity;
+    return Math.min(datum.x - o.x, o.x + o.w - datum.x, datum.y - o.y, o.y + o.h - datum.y);
+  }));
+  const datumInsideAny = datumDepth < 90;
+  if (tipInside && !datumInsideAny && obs.length) {
+    // exit border toward the datum (the rect between tip and datum) — the
+    // landing marker lands 14px short of that border, in the datum's gutter
+    const exitX = dx >= 0 ? tipInside.x + tipInside.w : tipInside.x;
+    const exitY = dy >= 0 ? tipInside.y + tipInside.h : tipInside.y;
+    const tExit = dx !== 0 ? (exitX - tip.x) / dx : (dy !== 0 ? (exitY - tip.y) / dy : 1);
+    if (tExit > 0 && tExit < 1) {
+      const segx = dx * tExit, segy = dy * tExit;
+      const restx = dx - segx, resty = dy - segy;
+      const restl = Math.hypot(restx, resty) || 1;
+      return { x: datum.x - (restx / restl) * 14, y: datum.y - (resty / restl) * 14, suppressed: false, crossing: true };
+    }
+  }
   for (const o of obs) {
     let t0 = 0, t1 = 1;
     const clip = (p: number, q: number): boolean => {
@@ -120,7 +187,7 @@ function beamDatum(
     const l = Math.hypot(dx, dy) || 1;
     end.x -= (dx / l) * 14; end.y -= (dy / l) * 14;
   }
-  return { x: end.x, y: end.y, suppressed };
+  return { x: end.x, y: end.y, suppressed, tipInsideRect };
 }
 
 /** A5 fix (frame-review §A5/P1.6b) — the text-clearance law. The figure's
@@ -199,6 +266,28 @@ function planStandPx(f: { x: number; y: number } | null, base: number, W: number
   return Math.min(Math.max(base + dirX * shift, W * 0.06), W * 0.16);
 }
 
+/** U-13 (audit report Part 3 upgrade a) — anticipation keyed to the DATUM-
+ *  driven arm. When the focal datum JUMPS (new sentence → new target ≥40px
+ *  away), the reach plays a 240ms reach-back windup (forearm folds 12°,
+ *  upper arm lifts 8°, torso tips 2°) before the chase — the 12-principles
+ *  anticipation beat applied to the film's most frequent body motion, not
+ *  just the pool gestures. Follows the same module-state pattern as the
+ *  A8 arc chase (sequential render keeps it scrub-exact). */
+const WIND_MAP: Record<string, { x: number; y: number; t0: number }> = {};
+function datumWindup(key: string, datum: { x: number; y: number } | null, t: number): number {
+  if (!datum) return 0;
+  const prev = WIND_MAP[key];
+  if (!prev || Math.hypot(prev.x - datum.x, prev.y - datum.y) > 40) {
+    WIND_MAP[key] = { x: datum.x, y: datum.y, t0: t };
+    return 0;
+  }
+  const age = t - prev.t0;
+  // review round 2 — the windup starts at +120ms so the +0ms onset frame
+  // still shows the rod aimed at the PREVIOUS datum (no zero-pointer frame;
+  // the eyes lead 0-260ms, the reach-back plays 120-360ms, then the chase).
+  return age >= 120 && age < 360 ? Math.sin((Math.PI * (age - 120)) / 240) : 0;
+}
+
 export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts): void {
   const { ctx, W, H, t, speaking, wordTimes, wordTexts, sentenceId, prevSentenceId, sentenceT, sentenceIdx } = g;
   const bt0 = g.beatT; // beat-local ms — wordTimes are beat-local too (UP-5c/UP-9a word-onset ages)
@@ -213,6 +302,9 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   POINTER_PROBE.beamEnd = null;
   POINTER_PROBE.beamObstacles = null;
   POINTER_PROBE.beamSuppressed = false;
+  POINTER_PROBE.laserOn = false;
+  POINTER_PROBE.pointMode = (opts.mode ?? 'point') === 'point';
+  POINTER_PROBE.lead = false;
   const basePx = W * 0.108;
   const sid = sentenceId ?? `data-${g.chapterIdx}`;
   // AUDIT R-04 — script-level gestures: beat.gestures[sentenceIdx] (script-data)
@@ -319,8 +411,12 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   // themselves. A line through "23.8%" reads as strikethrough — the opposite
   // of emphasis; edge contact reads as touching the element.
   if (opts.mode !== 'present' && focal && opts.beamObstacles?.length) {
+    // F-45b — strict interior (36px margin): the sibling cards overlap by
+    // ~10px, so a snap-gutter datum 26px off card 1's border registered as
+    // "inside card 0" and the suppress law killed the beam (tlhMechanic
+    // si 1-3 rendered zero pointers on the laser sweep).
     const hit = opts.beamObstacles.find((o) =>
-      focal.x > o.x - 6 && focal.x < o.x + o.w + 6 && focal.y > o.y - 6 && focal.y < o.y + o.h + 6);
+      focal.x > o.x + 36 && focal.x < o.x + o.w - 36 && focal.y > o.y + 36 && focal.y < o.y + o.h - 36);
     if (hit) {
       focal = { x: (basePx < hit.x ? hit.x - 26 : hit.x + hit.w + 26), y: focal.y };
     }
@@ -421,6 +517,13 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     // state from another render pass expires (deterministic re-renders)
     const aim = companionArm(pose, px, groundY, rigScale, armFocal, opts.mode ?? 'point', { tipLen: tipLenLocal, instance: `d${g.chapterIdx}`, now: t });
     laserOn = aim.laser; // ONE decision, made by the solve itself (U1 law)
+    // UPG-7 — close the solve→draw gap before the body paints: the rendered
+    // tip must land ON the datum (or the laser takes over — the one-pointer law).
+    if (!laserOn && (opts.mode ?? 'point') === 'point') {
+      convergeRodTip(pose, px, groundY, rigScale, armFocal, 0, tipLenLocal);
+      const tipNow = rodTipScreen(pose, px, groundY, rigScale, 0, 'point', tipLenLocal);
+      if (Math.hypot(tipNow.x - armFocal.x, tipNow.y - armFocal.y) > 92) laserOn = true;
+    }
     if (opts.weigh) {
       // UP-1.4 / A3 (review report) — the far palm presents the NEIGHBOURING
       // element at a clean target (90px under its cap), never a clamp-mangled
@@ -489,6 +592,25 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     rAU: pose.rAU - (walking ? walking.pose.rAU : posePrev.rAU),
   };
 
+  // UPG-7b — second convergence pass with the real velocity term (the
+  // wrist follow-through rides the drawn axis); a miss >150px hands the
+  // sight line to the laser (the one-pointer law).
+  if (!laserOn && focal && !walking && !holding && !opts.avoid && (opts.mode ?? 'point') === 'point') {
+    convergeRodTip(pose, px, groundY, rigScale, armFocal, vel.rAL, tipLenLocal);
+    const tipNow = rodTipScreen(pose, px, groundY, rigScale, vel.rAL, 'point', tipLenLocal);
+    if (Math.hypot(tipNow.x - armFocal.x, tipNow.y - armFocal.y) > 92) laserOn = true;
+  }
+  // U-13 — the windup rides AFTER the convergence passes (so it cannot be
+  // undone) and suppresses the laser for its 240ms: the reach-back is a
+  // gesture, not a miss. The beam gate (U-11) stays closed meanwhile.
+  const wA = datumWindup(`d${g.chapterIdx}`, focal, t);
+  if (wA > 0.02 && focal && !walking && !holding && !opts.avoid && (opts.mode ?? 'point') === 'point') {
+    pose.rAL -= 12 * wA;
+    pose.rAU += 8 * wA;
+    pose.torsoTilt += 2 * wA;
+    laserOn = false;
+  }
+
   // U1c — publish the resolved pointer tip for the render gate: the drawn
   // baton tip when the baton carries the sight line (point mode), the beam
   // origin when the laser does, and the PALM itself in present/cup mode (no
@@ -498,6 +620,11 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     const probeLen = (opts.mode ?? 'point') === 'point' ? (laserOn ? 16 : tipLenLocal) : 0;
     POINTER_PROBE.tip = rodTipScreen(pose, px, groundY, rigScale, vel.rAL, 'point', probeLen);
     POINTER_PROBE.datum = { ...focal };
+    POINTER_PROBE.laserOn = laserOn;
+    // U2 Law 3 — the gate exempts the whole HAND-TRANSIT window (260ms look
+    // lead + ~630ms arc chase): during transit the tip is BETWEEN datums by
+    // design; the gate's job is catching settled wrong aim.
+    POINTER_PROBE.lead = sentenceT != null && sentenceT < LOOK_LEAD_MS + 640 && !!prevFocal;
   }
 
   // P-1 fix (visual audit) — ONE POINTER: the laser decision is computed
@@ -509,13 +636,25 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   // slightly overlap a scene's label column: overlap creates depth. The draw
   // is tagged OWNED so the QA text gate reads figure/label proximity as the
   // designed layering it is (the same law class as the landing ring).
+  // F-45c — decide the beam BEFORE the body paints: when the sight line is a
+  // laser whose beam would be SUPPRESSED because tip and datum share a rect
+  // (benchmarkBar/hierarchy: the datum is the row's own fill tip), the rod
+  // STAYS as the pointer (parked at the row's left region) instead of hiding —
+  // a visible pointer beats a pointerless frame; the scene's focusPing marks
+  // the exact datum.
+  const tip16Pre = laserOn && armFocal ? rodTipScreen(pose, px, groundY, rigScale, vel.rAL, 'point', 16) : null;
+  const beamPre = (laserOn && armFocal && tip16Pre)
+    ? beamDatum(tip16Pre, armFocal, opts.beamObstacles)
+    : null;
+  const rodKept = !!(beamPre && beamPre.suppressed && beamPre.tipInsideRect);
   tagGraphic('figure', () => drawStickman(ctx, px, groundY, rigScale, t, {
     pose: walking ? walking.pose : pose,
     faceScale: 1.25, // UP-1a (report): the data-scene head drops to ≤ ~18% of the rendered figure (was 1.7 → chibi read). Face legibility is carried by the calm-pass aperture + glasses rims, and the rim light, not by head mass. (Benchmark: premium figure 6.5-7.5 heads.)
     reflection: true,
     rimBoost: 0.12, // S5/U5 (audit) — the figure separates from the navy room at phone brightness (was 0.05, sub-perceptual)
     vel,
-    hideRod: laserOn, // P-1 — the laser replaces the baton beyond reach
+    hideRod: laserOn && !rodKept, // P-1 — the laser replaces the baton beyond reach (kept when the beam is suppressed inside the datum's own rect)
+    rodGold: true, // U-14 — data scenes carry the gold chart-layer instrument; the ivory baton stays the chapter-card prop
     impactT: holding && holdAge >= 0 && holdAge < 900
       ? t - (sentenceT ?? 0) + 250
       : (opts.impactNear ? opts.impactNear(px) : opts.impactT),
@@ -540,7 +679,11 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     const enter = clamp01((holdAge + 650) / 650);
     const fall = Math.pow(easeOutCubic(enter), 2.0);
     const settle = holdAge > 0 ? Math.sin(holdAge / 90) * 4 * Math.exp(-holdAge / 260) : 0;
-    const hy = palm.y - opts.hold.size * 0.5 - 6 - (1 - fall) * 28 + settle;
+    // UPG-8 — the caught plate's top edge clears the chin by ≥70px at every
+    // rig (the rendered heartbeat $48B / bridge $5.1M plates covered the face).
+    const chinY = headBottomScreenY(groundY, rigScale, 1.25);
+    const hyRaw = palm.y - opts.hold.size * 0.5 - 6 - (1 - fall) * 28 + settle;
+    const hy = Math.max(hyRaw, chinY + 70 + opts.hold.size * 0.36 * 0.5);
     ctx.save();
     ctx.translate(palm.x, hy);
     // UP-9a (report) — the flip-to-camera: over the 300ms after the plate
@@ -587,17 +730,49 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
       // panel round 2 measured the 26-local origin a glove-width short of
       // the drawn index tip at 415s.
       const tip = rodTipScreen(pose, px, groundY, rigScale, vel.rAL, 'point', 16);
-      const a = clamp01((sentenceT ?? 0) / 160) * (speaking ? 0.95 : 0.5);
+      // U-11 (audit report Part 3 item 11) — the beam carries the sight line
+      // for its whole laser window with a short alpha ramp: the landing ring
+      // + dot sit ON the datum from the first laser frame (contact truth),
+      // and the rod never vanishes into a pointerless dead zone (the first
+      // gated build rendered 600ms with NO pointer at all — caught on the
+      // U-13 windup strip and reverted to ramp-only).
+      const a = clamp01((sentenceT ?? 0) / 200) * (speaking ? 0.95 : 0.5);
       if (a > 0.02) {
-        const beam = beamDatum(tip, armFocal, opts.beamObstacles);
+        const beam = beamPre!;
         const end = { x: beam.x, y: beam.y };
         const suppressed = beam.suppressed;
+        const dx0 = end.x - tip.x, dy0 = end.y - tip.y;
+        // F-45 — when the datum sits in the free gutter BEYOND a rect the
+        // tip is inside, the beam crosses that rect: the inside stub
+        // renders at ~0.2 alpha (an instrument passing over already-read
+        // content, never a full-ink strikethrough) and the visible beam
+        // starts at the rect's exit border. The one-pointer law holds.
+        const crossPt = beam.crossing
+          ? (() => {
+              const cand = (opts.beamObstacles ?? []).filter((o) => tip.x > o.x && tip.x < o.x + o.w && tip.y > o.y && tip.y < o.y + o.h);
+              if (!cand.length) return null;
+              const o = cand[0];
+              const exX = dx0 >= 0 ? o.x + o.w : o.x;
+              const exY = dy0 >= 0 ? o.y + o.h : o.y;
+              const tE = dx0 !== 0 ? (exX - tip.x) / dx0 : (dy0 !== 0 ? (exY - tip.y) / dy0 : 1);
+              return tE > 0 && tE < 1 ? { x: tip.x + dx0 * tE, y: tip.y + dy0 * tE } : null;
+            })()
+          : null;
         POINTER_PROBE.beamEnd = { ...end };
         POINTER_PROBE.beamObstacles = opts.beamObstacles ?? null;
         POINTER_PROBE.beamSuppressed = suppressed;
         if (!suppressed) {
         ctx.save();
         ctx.lineCap = 'round';
+        // F-45 (audit flaw: pitchDeck rendered ZERO pointers for tiles 1-2 —
+        // the rod parked at reach limit INSIDE tile 0, so the beam was born
+        // inside a declared rect and the suppress law killed it). Scoped
+        // exception: when the datum sits in the free gutter BEYOND the rect
+        // the tip is inside (not inside another declared rect), the beam
+        // crosses that rect with a 0.22-alpha inside segment and lands on
+        // the datum's own near border — the one-pointer law holds without
+        // striking the datum's text. The suppress law is unchanged when the
+        // datum itself is inside a declared rect (the benchmarkBar class).
         const dx = end.x - tip.x, dy = end.y - tip.y;
         const l = Math.hypot(dx, dy) || 1;
         const ex = end.x - (dx / l) * 14, ey = end.y - (dy / l) * 14;
@@ -606,17 +781,33 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
         // a black scratch across glowing charts (verified on signatureCurve
         // 411s + washSale 598s). Softer: 0.32α @ 4.5px, core 2.8px at 0.8 gain
         // — an instrument, not a scratch.
-        ctx.strokeStyle = `rgba(10,14,26,${0.32 * a})`;
-        ctx.lineWidth = 4.5;
+        // F-45/F-46 — crossing stub + origin swap + width bump
+        const org = crossPt ?? tip;
+        if (crossPt) {
+          ctx.strokeStyle = `rgba(10,14,26,${0.10 * a})`;
+          ctx.lineWidth = 5.2;
+          ctx.beginPath();
+          ctx.moveTo(tip.x, tip.y);
+          ctx.lineTo(crossPt.x, crossPt.y);
+          ctx.stroke();
+          ctx.strokeStyle = rgba(PALETTE.goldBright, a * 0.18);
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.moveTo(tip.x, tip.y);
+          ctx.lineTo(crossPt.x, crossPt.y);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = `rgba(10,14,26,${0.36 * a})`; // F-46 — 4.5px read as a hairline at phone size
+        ctx.lineWidth = 5.2;
         ctx.beginPath();
-        ctx.moveTo(tip.x, tip.y);
+        ctx.moveTo(org.x, org.y);
         ctx.lineTo(ex, ey);
         ctx.stroke();
         // 2) gold core at constant alpha along the beam
         ctx.strokeStyle = rgba(PALETTE.goldBright, a * 0.8);
-        ctx.lineWidth = 2.8;
+        ctx.lineWidth = 3.2; // F-46 — core width bump
         ctx.beginPath();
-        ctx.moveTo(tip.x, tip.y);
+        ctx.moveTo(org.x, org.y);
         ctx.lineTo(ex, ey);
         ctx.stroke();
         // 3) ON-datum landing — a pulsing ring + the contact dot. MARKER LAW

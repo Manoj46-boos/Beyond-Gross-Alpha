@@ -906,16 +906,16 @@ function drawFace(
     // aperture 0.096R, a lid floor of 0.16 at BOTH detail levels, a smaller
     // iris and a lower brow gain — the "listener" read of a composed gentleman.
     const lidEff = Math.max(lid, 0.16);
-    const openH = R * (lo ? 0.086 : 0.096) * (1 - lidEff * 0.92) * (1 + surprise * 0.5);
+    const openH = R * (lo ? 0.070 : 0.078) * (1 - lidEff * 0.92) * (1 + surprise * 0.5); // UPG-2: aperture 0.096→0.078 — the composed, half-lidded read at every scale
     ctx.beginPath();
     ctx.ellipse(ex, eyeY, R * 0.165, Math.max(0.6, openH), 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#EFE9DC'; // warm ivory — matches the skin family, kills the white-hole read
+    ctx.fillStyle = '#E2D3BC'; // UPG-2: sclera 2 steps toward skin shadow — no milk-white lens interiors at rig scale
     ctx.fill();
     if (lidEff < 0.85) {
     // R9 (BGA visual review) — at 'lo' detail the iris grows a touch more
     // (1.18 → 1.22) and the pupil keeps its glint: the data-scale face keeps
     // a readable gaze instead of collapsing into two dark dots under a helmet.
-    const irisR = R * 0.084 * (lo ? 1.18 : 1) * (1 + surprise * 0.25);
+    const irisR = R * 0.066 * (lo ? 1.14 : 1) * (1 + surprise * 0.25); // UPG-2: iris 0.084→0.066R — ends the startled-stare read
     ctx.beginPath();
     ctx.arc(ex + gaze, eyeY, irisR, 0, Math.PI * 2);
     ctx.fillStyle = '#2E3B55';
@@ -1212,6 +1212,10 @@ export interface RenderOpts {
    *  scenes-figure passes hideRod:true on exactly those frames; the hand
    *  keeps its pointing pose so the wrist geometry is unchanged. */
   hideRod?: boolean;
+  /** U-14 (audit report Part 3 upgrade b) — the pointer restyles as part of the
+   *  DATA layer on chart scenes: ink casing + gold core, so contact reads as
+   *  the chart's own marker. The ivory baton stays the chapter-card prop. */
+  rodGold?: boolean;
 }
 
 export function drawStickman(
@@ -1579,7 +1583,7 @@ export function drawStickman(
   // ~46 local units ABOVE the hem at every lean angle — a tailored tie.
   const BL = Math.min(TORSO * 0.52, TORSO + 28 - 18); // S5 hard law — the blade may never reach the hem: knot origin sits 8 above the shoulder, hem at hip+20, so the max honest length is TORSO+28 minus an 18-unit tailored margin. The clamp guarantees the "tip above the hem" law for every future pose change (probe-verified at characterMatrix 360s).
   const tieG = ctx.createLinearGradient(0, 0, 0, BL);
-  tieG.addColorStop(0, '#6E2430');
+  tieG.addColorStop(0, '#5C1B26'); // UPG-3: burgundy deepens one step — the rendered strap read as bright crimson
   tieG.addColorStop(1, '#3A121B');
   ctx.save();
   ctx.translate(0, shY - 8);
@@ -1593,7 +1597,7 @@ export function drawStickman(
   ctx.lineTo(0, 1.5);
   ctx.lineTo(-6.2, -2);
   ctx.closePath();
-  ctx.fillStyle = hexLerp('#6E2430', '#3A121B', 0.3);
+  ctx.fillStyle = hexLerp('#5C1B26', '#2E0F18', 0.3); // UPG-3: knot follows
   ctx.fill();
   ctx.beginPath();
   ctx.moveTo(-1.3, -8);
@@ -1793,7 +1797,11 @@ export function drawStickman(
     let wrist = pt(elbow.x, elbow.y, aU + aL, L_ARM);
     if (wrist.y < elbow.y - 4) wrist = pt(elbow.x, elbow.y, Math.max(aU + aL, aU + 6), L_ARM);
     const W = near ? 12.4 : 10.4;
-    bone(ctx, shX2, shY2, elbow.x, elbow.y, 2.2, { w0: W, w1: W * 0.8, lit: SUIT.lit, dark: SUIT.dark, rim: near ? rim * 0.75 : 0, far: !near, ink: inkW });
+    // UPG-3 — arm value lock: the upper arm's lit tone drops one value step
+    // into the torso family, so the arms read as the same navy suit as the
+    // jacket (the rendered cornflower-tube mismatch) instead of a garment change.
+    const ARM_LIT_UP = hexLerp(SUIT.lit, SUIT.mid, 0.78); // F-06 review round 2 — 0.58 still read cornflower at the raised arm
+    bone(ctx, shX2, shY2, elbow.x, elbow.y, 2.2, { w0: W, w1: W * 0.8, lit: ARM_LIT_UP, dark: SUIT.dark, rim: near ? rim * 0.75 : 0, far: !near, ink: inkW });
     // C-03 — deltoid sleeve cap over the arm root: overlaps the torso edge and
     // the bone root, so the shoulder reads as one tailored silhouette
     // UP-2 — the cap shrinks (1.18→0.96 of the arm width) and loses its ink
@@ -1804,7 +1812,7 @@ export function drawStickman(
     // C-08 — sleeved elbow: the forearm starts 2.5px inside the joint and a
     // soft cloth crease replaces the polished sphere
     const eSx = elbow.x - Math.sin(aU * D2R) * 2.5, eSy = elbow.y - Math.cos(aU * D2R) * 2.5;
-    bone(ctx, eSx, eSy, wrist.x, wrist.y, 1.6, { w0: W * 0.78, w1: W * 0.52, lit: SUIT.lit, dark: SUIT.dark, rim: near ? rim * 0.5 : 0, far: !near, ink: inkW });
+    bone(ctx, eSx, eSy, wrist.x, wrist.y, 1.6, { w0: W * 0.78, w1: W * 0.52, lit: hexLerp(SUIT.lit, SUIT.mid, 0.85), dark: SUIT.dark, rim: near ? rim * 0.5 : 0, far: !near, ink: inkW }); // UPG-3/F-06: forearm follows the strengthened lock
     // FIX C7 — rounded joint cap bridges the bone width step, then a smaller
     // crease reads as sleeve cloth INSIDE the covered joint
     // FLAW A2 (BGA visual review) — cap radius W*0.38 → W*0.30 (under-cloth)
@@ -1877,12 +1885,31 @@ export function drawStickman(
       // light shaft (visible against navy AND gold fills) with a dark core
       // hairline, 1.25× the old width. (Benchmark: contact-truth law — the
       // character-to-data pointer must read at phone size.)
-      ctx.strokeStyle = 'rgba(236,230,214,0.92)';
-      ctx.lineWidth = rodW * 1.25;
-      ctx.beginPath();
-      ctx.moveTo(buttP.x, buttP.y);
-      ctx.lineTo(tipP.x, tipP.y);
-      ctx.stroke();
+      if (r.rodGold) {
+        // U-14 — chart-layer instrument: ink casing + gold gradient core.
+        const rodGrad = ctx.createLinearGradient(buttP.x, buttP.y, tipP.x, tipP.y);
+        rodGrad.addColorStop(0, rgba(PALETTE.goldDeep, 0.95));
+        rodGrad.addColorStop(1, rgba(PALETTE.goldBright, 0.98));
+        ctx.strokeStyle = 'rgba(5,8,16,0.55)';
+        ctx.lineWidth = rodW * 1.5;
+        ctx.beginPath();
+        ctx.moveTo(buttP.x, buttP.y);
+        ctx.lineTo(tipP.x, tipP.y);
+        ctx.stroke();
+        ctx.strokeStyle = rodGrad;
+        ctx.lineWidth = rodW * 0.85;
+        ctx.beginPath();
+        ctx.moveTo(buttP.x, buttP.y);
+        ctx.lineTo(tipP.x, tipP.y);
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = 'rgba(236,230,214,0.92)';
+        ctx.lineWidth = rodW * 1.25;
+        ctx.beginPath();
+        ctx.moveTo(buttP.x, buttP.y);
+        ctx.lineTo(tipP.x, tipP.y);
+        ctx.stroke();
+      }
       // dark core hairline keeps the instrument's weight
       ctx.strokeStyle = 'rgba(10,14,26,0.55)';
       ctx.lineWidth = Math.max(1, rodW * 0.28);
@@ -2058,7 +2085,7 @@ function drawHand(
     ctx.stroke();
   };
   ctx.strokeStyle = fk;
-  if (mode === 'cup' || (small && mode !== 'point')) {
+  if (mode === 'cup') { // UPG-4 — the curled-finger cup runs at readable sizes only; below the 30px hand floor the clean two-shape glove branch renders instead (kills the rendered four-prong fork at rig 2.1)
     // S-04 — fingers curled UP under the object: the cradling palm. Tips pull
     // back toward the palm line so a resting prop reads as held, not hovered.
     // UP-2.9 — at small screen sizes the open hand ALSO takes this two-capsule
@@ -2186,9 +2213,14 @@ function drawHand(
  *  zero slide (D5). Returns pose + phase. */
 export function walkIn(
   t: number, fromX: number, toX: number, durMs: number,
-  rigScale = 1, seed = 0
+  rigScale = 1, seed = 0, opts: { delayIn?: number } = {}
 ): { x: number; pose: Pose; walking: boolean; phase: number } {
   const p = clamp01(t / durMs);
+  // UPG-5 — delay-in: the figure stays FULLY off-frame for the first
+  // `delayIn` fraction of the walk, so no frame ever catches the head
+  // straddling the frame edge (the rendered chapter-card entrance clip).
+  // The stride clock compresses by the same factor, so zero-slide holds.
+  const pd = opts?.delayIn ? clamp01((p - opts.delayIn) / (1 - opts.delayIn)) : p;
   // FLAW A4 (BGA visual review) — the old piecewise ease had slope
   // discontinuities at p=0.22/0.8 (velocity jumped 0 → ~358px/s → 0 inside one
   // frame: a visible jerk into a glide). One C¹-continuous cosine replaces it:
@@ -2196,12 +2228,12 @@ export function walkIn(
   // (Benchmark: classical walk mechanics — no skating, no velocity pops; the
   // stride is re-locked to the new ±20° swing and the call-site clocks
   // lengthen so the stride rate lands at ~1–1.3 strides/s, presenter pace.)
-  const ease = 0.5 - 0.5 * Math.cos(Math.PI * p);
+  const ease = 0.5 - 0.5 * Math.cos(Math.PI * pd); // UPG-5: ease of the delayed progress
   const dist = Math.abs(toX - fromX);
   const stride = 2 * Math.sin(20 * D2R) * (U_LEG + L_LEG) * rigScale;
-  const walking = p > 0.02 && p < 0.985 && dist > 4;
+  const walking = pd > 0.02 && pd < 0.985 && dist > 4;
   const speed = walking ? clamp01(dist / 320 + 0.55) : 0;
-  const phase = ((ease * dist) / stride) % 1;
+  const phase = ((pd * dist) / stride) % 1; // UPG-5: phase rides the delayed clock
   const pose = walking ? walkPose(phase, speed) : poseAt(`arrive-${seed}`, t, t, [], []);
   // S-15 — settle-and-plant: over the last ~4.5% of the walk the stride pose
   // blends into the standing base pose, so the frame where the `walking` flag
@@ -2526,7 +2558,13 @@ export function rodTipScreen(
   const shX = Math.sin(leanR + tiltR) * TORSO + SHOULDER_HW * 0.74;
   const shY = hipY - Math.cos(leanR + tiltR) * TORSO + 2;
   const elbow = pt(shX, shY, pose.rAU, U_ARM);
-  const wrist = pt(elbow.x, elbow.y, pose.rAU + pose.rAL, L_ARM);
+  const wrist0 = pt(elbow.x, elbow.y, pose.rAU + pose.rAL, L_ARM);
+  // UPG-1 — the wrist band clamp from armDraw (the drawn wrist may never
+  // rise above the elbow) now lives in the SHARED probe too, so the numeric
+  // rod-aim corrector converges on the geometry that actually renders.
+  const wrist = wrist0.y < elbow.y - 4
+    ? pt(elbow.x, elbow.y, Math.max(pose.rAU + pose.rAL, pose.rAU + 6), L_ARM)
+    : wrist0;
   if (mode !== 'point' || rodLenLocal <= 0) {
     const palm = pt(wrist.x, wrist.y, pose.rAU + pose.rAL, 5);
     return { x: cx + palm.x * scale, y: groundY + palm.y * scale };
@@ -2534,6 +2572,15 @@ export function rodTipScreen(
   const a = rodAxisDeg(pose, velRAL, mode);
   const tip = pt(wrist.x, wrist.y, a, rodLenLocal);
   return { x: cx + tip.x * scale, y: groundY + tip.y * scale };
+}
+
+// UPG-6 — the head-bottom line in SCREEN px (faceScale-aware): the floor any
+// caught plate must clear so a hero number can never render over the face.
+export function headBottomScreenY(groundY: number, rigScale: number, faceScale = 1): number {
+  const hipLocal = -(U_LEG + L_LEG);
+  const neckLocal = hipLocal - TORSO;
+  const headBottomLocal = neckLocal - NECK - HEAD_R * 0.92 + HEAD_R * Math.min(1.3, faceScale) * 0.92;
+  return groundY + headBottomLocal * rigScale;
 }
 
 // ── AUDIT C-01 — reach-contract helpers ─────────────────────────────────────

@@ -66,14 +66,18 @@ export const SCRIPT: ChapterSpec[] = [
         vo: 'Two investors. Same two million dollars. Same portfolio. Same eight percent return for twenty-five years. One ends with thirteen point seven million. The other ends with eight point six million.',
         pauseAfter: 500,
         voStyle: 'reveal',
-        scene: { type: 'coldOpen', sceneKey: 'c0-numbers', mode: 'split' },
+        // UPG-11 — HOOK RESTRUCTURE: the film's first 15.8s open on the two
+        // numerals (the strongest, most screenshot-able hook composition —
+        // the render measured the split-statement opener as a dim two-card
+        // layout with the paradox numerals absent until the second beat).
+        scene: { type: 'coldOpen', sceneKey: 'c0-numbers', mode: 'numbers' },
       },
       {
         vo: 'No crash. No bad pick. No scandal. Five point one million dollars of difference — and it never left through the front door. It left through the tax line. A line almost nobody reports.',
         pauseAfter: 450,
         voStyle: 'reveal',
         dropOut: true,
-        scene: { type: 'coldOpen', sceneKey: 'c0-numbers', mode: 'numbers' },
+        scene: { type: 'coldOpen', sceneKey: 'c0-numbers', mode: 'split' },
       },
       {
         vo: "BlackRock's 2026 advisor survey found that ninety-two percent of advisors to wealthy clients are constantly asked for tax guidance. Only seventeen percent let after-tax returns actually drive portfolio decisions. That gap is the most expensive silence in wealth management.",

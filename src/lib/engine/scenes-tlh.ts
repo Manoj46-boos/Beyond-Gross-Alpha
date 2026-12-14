@@ -223,8 +223,10 @@ export function trapTileScene(g: SceneCtx): void {
     mode: 'point',
     beamObstacles: [{ x, y, w, h }],
     focal: (si) => (si <= 1
-      ? { x: W * 0.12 + W * 0.76 * 0.5, y: 480 }
-      : { x: W * 0.12 + W * 0.76 * 0.5, y: 590 }),
+      // F-27 — y 480/590 sat ON the flow-row text and the correct-home chip;
+      // the tip now lands in the quiet bands between the card's text rows
+      ? { x: W * 0.12 + W * 0.76 * 0.5, y: 422 } // review round 2 — 430 still grazed the row cap; 422 clears by 14px
+      : { x: W * 0.12 + W * 0.76 * 0.5, y: 622 }),
   });
 }
 
@@ -874,7 +876,7 @@ export function eraBarsScene(g: SceneCtx): void {
     { label: '1972–95\nVolatility', value: 1.08, tone: 'gold' },
     { label: '1995–2018\nBull market', value: 0.81, tone: 'platinum' },
   ];
-  const maxH = 390, baseY = 650;
+  const maxH = 350, baseY = 650; // F-33 — at 390 the 2.13% value label sat 15px under the title rule; 350 clears it by 57px
   const colW = 150, gap = 90;
   // S-05 — column group shifts right of the figure margin
   const x0 = W * 0.63 - (colW * 4 + gap * 3) / 2;

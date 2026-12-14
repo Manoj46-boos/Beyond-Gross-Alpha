@@ -236,6 +236,22 @@ function auditTextFrame(tMs, sceneType) {
       console.log(`  ⚠ ROD TIP t=${(tMs / 1000).toFixed(1)}s [${sceneType}] tip lands at (${tp.x.toFixed(0)}, ${tp.y.toFixed(0)}) — below the floor line or off-frame`);
     }
   }
+  // U-10 (BGA audit report Part 3 item 10) — POINTER-CONTACT gate: when a
+  // datum is live, the pointer is the ROD (not the laser) and the figure is
+  // not mid-windup, the rendered tip must sit within 90px of the datum. The
+  // floor-aiming class (rod pointing below/away from its datum) measured 18%
+  // of pointer-active seconds in the audit — it is gated now, not hoped away.
+  if (POINTER_PROBE.tip && POINTER_PROBE.datum && !POINTER_PROBE.laserOn && POINTER_PROBE.pointMode && !POINTER_PROBE.lead) {
+    const tp = POINTER_PROBE.tip, dm = POINTER_PROBE.datum;
+    const sameRect = (POINTER_PROBE.beamObstacles || []).some((o) =>
+      tp.x > o.x && tp.x < o.x + o.w && tp.y > o.y && tp.y < o.y + o.h &&
+      dm.x > o.x && dm.x < o.x + o.w && dm.y > o.y && dm.y < o.y + o.h);
+    const miss = Math.hypot(tp.x - dm.x, tp.y - dm.y);
+    if (miss > 90 && !sameRect) {
+      gateViolations++;
+      console.log(`  ⚠ POINTER CONTACT t=${(tMs / 1000).toFixed(1)}s [${sceneType}] tip (${tp.x.toFixed(0)}, ${tp.y.toFixed(0)}) misses datum (${dm.x.toFixed(0)}, ${dm.y.toFixed(0)}) by ${miss.toFixed(0)}px`);
+    }
+  }
   // UP-8 (report) — FIGURE-CLIP gate: the presenter's drawn silhouette
   // (half-span 210·rig/1.8 local) may never cross the 40px frame margin.
   // The memoCard/plumbing half-cut class (verified t≈215s/835s) is gated,

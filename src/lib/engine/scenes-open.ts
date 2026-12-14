@@ -299,8 +299,12 @@ export function coldOpenScene(g: SceneCtx): void {
       // hairline between
       ctx.strokeStyle = rgba(PALETTE.inkSoft, 0.2);
       ctx.beginPath();
-      ctx.moveTo(W * 0.32, H * 0.475);
-      ctx.lineTo(W * 0.68, H * 0.475);
+      // F-15 — H·0.505: the band's top edge (511) now clears the gold
+      // card's bottom border (484) by 27px; the INVESTOR TWO label (575)
+      // still clears the band's bottom (545) by 30px. (The audit measured
+      // a 5px overlap at H·0.475 — the S16 note's arithmetic was wrong.)
+      ctx.moveTo(W * 0.32, H * 0.505);
+      ctx.lineTo(W * 0.68, H * 0.505);
       ctx.stroke();
     }
     // FIX F11 — the numbers beat's top/bottom whitespace: the setup facts and
@@ -705,7 +709,7 @@ export function quietBeatScene(g: SceneCtx): void {
   const w = Math.min(1180, W * 0.66);
   ctx.save();
   ctx.globalAlpha = a;
-  glassCard(ctx, (W - w) / 2, H * 0.40, w, 150, { r: 18, goldEdge: true, fill: 'rgba(16,24,44,0.72)' });
+  glassCard(ctx, (W - w) / 2, H * 0.40, w, 150, { r: 18, goldEdge: true, fill: 'rgba(20,29,52,0.88)' }); // F-38 — the fill was invisible against the room; one step up so the held-silence card reads
   setFont(ctx, 56, 600, FONT_DISPLAY);
   ctx.fillStyle = PALETTE.ink;
   ctx.textAlign = 'center';
@@ -805,11 +809,11 @@ export function circleBackScene(g: SceneCtx): void {
       ctx.save();
       ctx.globalAlpha = ent;
       ctx.translate(0, (1 - easeOutCubic(ent)) * 30 + floatY(t, i, 6, 4200));
-      const bw = 560, bh = 120;
+      const bw = 560, bh = 126; // F-55 — 120px clipped bubble 2's third text line; 126 fits two lines + padding
       // FLAW B11 (BGA visual review) — the bubbles read dim: default 5% glass
       // + inkSoft 26px. Stronger 9% fill, a visible border, 28px ink text —
       // the prompts hold the phone floor like every save asset.
-      glassCard(ctx, b.x - bw / 2, 380 + i * 150, bw, bh, {
+      glassCard(ctx, b.x - bw / 2, 380 + i * 136, bw, bh, { // F-55 — pitch 150→136 keeps bubble 3's bottom at 778, above the 786 caption guard
         r: 60, goldEdge: b.tone === 'gold',
         fill: 'rgba(255,255,255,0.09)',
         border: b.tone === 'gold' ? rgba(PALETTE.gold, 0.4) : rgba(PALETTE.inkSoft, 0.30),
@@ -817,15 +821,15 @@ export function circleBackScene(g: SceneCtx): void {
       setFont(ctx, 28, 600, FONT_UI);
       ctx.fillStyle = PALETTE.ink;
       if (b.typing) {
-        ctx.fillText(b.text, b.x - bw / 2 + 44, 380 + i * 150 + 52);
+        ctx.fillText(b.text, b.x - bw / 2 + 44, 380 + i * 136 + 50);
         // the typing cursor — a blinking bar (deterministic: 530ms period)
         if (Math.floor(t / 530) % 2 === 0) {
           ctx.fillStyle = PALETTE.goldBright;
-          ctx.fillRect(b.x - bw / 2 + 44 + 96, 380 + i * 150 + 30, 2.6, 28);
+          ctx.fillRect(b.x - bw / 2 + 44 + 96, 380 + i * 136 + 28, 2.6, 28);
         }
       } else {
-        wrapText(ctx, b.text, bw - 80, 28, 600, FONT_UI).forEach((ln, li) => {
-          ctx.fillText(ln, b.x - bw / 2 + 44, 380 + i * 150 + 52 + li * 36);
+        wrapText(ctx, b.text, bw - 72, 28, 600, FONT_UI).forEach((ln, li) => {
+          ctx.fillText(ln, b.x - bw / 2 + 44, 380 + i * 136 + 50 + li * 34);
         });
       }
       ctx.restore();

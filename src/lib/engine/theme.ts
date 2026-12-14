@@ -504,19 +504,37 @@ export function drawAlphaGlyph(ctx: CanvasRenderingContext2D, x: number, y: numb
   const cx = x + s * 0.32, cy = y - s * 0.34, r = s * 0.30;
   ctx.lineWidth = lineWidth;                                  // 1) the bowl
   ctx.beginPath();
+  // F-14 review round 2 — the 291° bowl closed the right side and read as a
+  // "D" behind the leg. The arc now ends at 55°, just past the leg's
+  // crossing: the loop OPENS toward lower-right like a true α.
   ctx.ellipse(cx, cy, r, r * 0.94, 0, -Math.PI * 0.75,
-              -Math.PI * 0.75 + Math.PI * 1.62 * Math.min(1, g / 0.6));
+              -Math.PI * 0.75 + (55 - (-135)) * Math.PI / 180 * Math.min(1, g / 0.6));
   ctx.stroke();
   if (g > 0.6) {                                              // 2) the leg —
-    const q = clamp01((g - 0.6) / 0.4);                       // starts on the
-    const sx = cx + r * 0.55, sy = cy - r * 0.85;             // crown, dives
-    const ex = cx + r * 0.30, ey = y;                         // through the
-    ctx.beginPath();                                          // bowl, exits
-    ctx.moveTo(sx, sy);                                       // bottom-centre
-    ctx.quadraticCurveTo(sx + (ex - sx) * q * 0.6,
-                         sy + (ey - sy) * q * 0.7,
-                         sx + (ex - sx) * q, sy + (ey - sy) * q);
-    ctx.stroke();                                             // 3) NO foot serif
+    // U-16 (audit report Part 3 upgrade d) — glyph v4: the leg anchors to
+    // PARAMETRIC ELLIPSE POINTS so it touches the bowl stroke exactly
+    // where it starts (v3's (0.55r, −0.85r) start sat ~6% outside the
+    // ellipse and the strokes separated at pause zoom). Stroke 3 adds the
+    // right limb from the same crown point — the α's second descent.
+    const q = clamp01((g - 0.6) / 0.4);
+    const onBowl = (angDeg: number) => ({
+      x: cx + r * Math.cos(angDeg * Math.PI / 180),
+      y: cy + r * 0.94 * Math.sin(angDeg * Math.PI / 180),
+    });
+    const s1 = onBowl(-60);                                   // crown contact
+    const ex = cx + r * 0.30, ey = y;                         // baseline exit
+    ctx.beginPath();
+    ctx.moveTo(s1.x, s1.y);
+    ctx.quadraticCurveTo(s1.x + (ex - s1.x) * q * 0.6,
+                         s1.y + (ey - s1.y) * q * 0.7,
+                         s1.x + (ex - s1.x) * q, s1.y + (ey - s1.y) * q);
+    ctx.stroke();
+    const s3 = onBowl(-25);                                   // right limb root
+    ctx.beginPath();
+    ctx.moveTo(s3.x, s3.y);
+    ctx.quadraticCurveTo(s3.x + r * 0.52 * q, s3.y - r * 0.08 * q,
+                         s3.x + r * 0.36 * q, s3.y + r * 1.02 * q);
+    ctx.stroke();                                             // 4) NO foot serif
   }
   ctx.restore();
 }

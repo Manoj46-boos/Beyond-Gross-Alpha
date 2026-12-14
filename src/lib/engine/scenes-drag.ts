@@ -68,7 +68,7 @@ export function brokerageStatementScene(g: SceneCtx): void {
     ctx.restore();
   });
   // the empty after-tax row gets a dashed highlight late
-  const emptA = clamp01((t - 4200) / 600);
+  const emptA = clamp01((t - 2400) / 600); // F-17 — the beat's PUNCHLINE row was blank for the first 20% of a 19s beat; the dash now lands with the narration
   if (emptA > 0) {
     ctx.save();
     ctx.globalAlpha = emptA;
@@ -93,14 +93,17 @@ export function brokerageStatementScene(g: SceneCtx): void {
   // wrapped 'The line nobody' (1 line) but drew 'computes.' at the LINE-3
   // baseline, leaving a visible empty line between them. Now the gold accent
   // word is simply the LAST wrapped line — no hole, contiguous baselines.
-  const hlLines = wrapText(ctx, 'The line nobody computes.', 520, 56, 700, FONT_DISPLAY);
+  // UPG-12 — the headline column moves right of the presenter's head span
+  // (the render caught his hair crown touching the gold word at every
+  // entrance bob) and keeps the same entrance choreography.
+  const hlLines = wrapText(ctx, 'The line nobody computes.', 460, 56, 700, FONT_DISPLAY);
   hlLines.forEach((ln, i) => {
     const y = 310 + i * 68;
     if (i === hlLines.length - 1) {
-      goldFillText(ctx, ln, 120, y, 56, 700, FONT_DISPLAY);
+      goldFillText(ctx, ln, 340, y, 56, 700, FONT_DISPLAY);
     } else {
       ctx.fillStyle = PALETTE.ink;
-      ctx.fillText(ln, 120, y);
+      ctx.fillText(ln, 340, y);
     }
   });
   ctx.restore();
@@ -989,9 +992,9 @@ export function benchmarkBarScene(g: SceneCtx): void {
   const compA = clamp01((t - 1100) / 600);
   if (compA > 0) {
     ctx.save();
-    ctx.globalAlpha = compA * (hotZone === 1 ? 1 : 0.85);
+    ctx.globalAlpha = compA; // F-12 — the payoff line was the dimmest text in its own scene (0.85 × inkMuted)
     setFont(ctx, 44, 600, FONT_DISPLAY);
-    ctx.fillStyle = hotZone === 1 ? PALETTE.goldBright : PALETTE.inkMuted;
+    ctx.fillStyle = hotZone === 1 ? PALETTE.goldBright : PALETTE.ink;
     ctx.fillText('Most pitches can’t.', x + 8, 610);
     ctx.restore();
     // R-02 — the verdict is the hot zone from sentence 3: fresh gold edge

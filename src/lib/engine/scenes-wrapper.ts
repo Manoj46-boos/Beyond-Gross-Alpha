@@ -42,7 +42,10 @@ export function plumbingScene(g: SceneCtx): void {
     setFont(ctx, 28, 800, FONT_UI);
     try { (ctx as any).letterSpacing = '3px'; } catch { /* noop */ }
     ctx.fillStyle = '#F08A8D';
-    ctx.fillText('MUTUAL FUND', x + 40, y + 56);
+    // F-40 — the header started at x+40, inside the presenter's head span:
+    // the head covered "MU" on every mutual-phase frame. x+200 clears the
+    // silhouette (figure span ends ~x395 at rig 2.1; the card runs to 1730).
+    ctx.fillText('MUTUAL FUND', x + 200, y + 56);
     try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
     // flow boxes
     const boxes = [
@@ -126,7 +129,7 @@ export function plumbingScene(g: SceneCtx): void {
     setFont(ctx, 28, 800, FONT_UI);
     try { (ctx as any).letterSpacing = '3px'; } catch { /* noop */ }
     ctx.fillStyle = PALETTE.goldBright;
-    ctx.fillText('ETF', x + 40, y + 56);
+    ctx.fillText('ETF', x + 200, y + 56); // F-40 — same head clearance
     try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
     const boxes = [
       { label: 'You redeem', x: x + 60 },
@@ -748,6 +751,10 @@ export function diMosaicScene(g: SceneCtx): void {
   // mosaic as it shatters (report §6.4), sentence-driven
   dataSceneFigure(g, 2.1, {
     seed: 42,
+    // review round 2 (U-01 residual) — the ONE ETF dissolve card is declared:
+    // the beam lands on its border instead of crossing "Dissolve into 500
+    // positions" on the way to the mosaic datum.
+    beamObstacles: [{ x: W * 0.245, y: 350, w: 240, h: 300 }],
     focal: (si) => (si === 0 ? { x: W * 0.245 + 120, y: 550 } : { x: W * 0.44 + 200, y: 520 }),
   });
 }
@@ -1056,7 +1063,14 @@ export function longShortScene(g: SceneCtx): void {
   // verdict full (charts recede to 0.45, the card scales 1.06). The 30s hold
   // now renders three DIFFERENT compositions instead of one layout with a
   // flick. (Benchmark: a felt change every 3-8s.)
-  const stLS = stage3(g.sentenceIdx, [1, 2]);
+  // U-15 (audit report Part 3 upgrade c) — the ls2 beat speaks ONE sentence
+  // over 20.4s: sentenceIdx is stuck at 0, so stage3([1,2]) never left
+  // stage 0 and the 20s hold rendered ONE composition (audit F-49b). When
+  // the group holds a single long sentence, the stage clock falls back to
+  // GROUP-TIME thirds — three different compositions over the hold.
+  const stLS = (g.sentenceCount === 1 && g.d > 15000)
+    ? (g.t < g.d / 3 ? 0 : g.t < (2 * g.d) / 3 ? 1 : 2)
+    : stage3(g.sentenceIdx, [1, 2]);
   const chartScale = stLS === 1 ? 1.06 : 1;
   // long basket rises, short basket falls — both harvestable
   const ptsL: [number, number][] = [], ptsS: [number, number][] = [];

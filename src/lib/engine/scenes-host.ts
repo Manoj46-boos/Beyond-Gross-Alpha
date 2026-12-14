@@ -16,7 +16,7 @@ import { SceneCtx } from './scene-context';
 import { PALETTE, rgba, setFont, wrapText, glassCard, roundRect, drawAlphaGlyph, chip, FONT_DISPLAY, FONT_UI, kicker, headline, goldRule, tagGraphic } from './theme';
 import { clamp, clamp01, easeOutCubic, easeInOutSine } from './easing';
 import { goldDust, godRays, bokehField, floatY, impactRing, lightBlade } from './fx';
-import { poseAt, drawStickman, walkIn, applyMood, companionArm, companionArmL, palmPosition, palmScreenSquashed, ROD_LEN_LOCAL, type Pose } from './stickman';
+import { poseAt, drawStickman, walkIn, applyMood, companionArm, companionArmL, palmPosition, palmScreenSquashed, headBottomScreenY, ROD_LEN_LOCAL, type Pose } from './stickman';
 import { statCard } from './charts';
 import { drawChapterCard } from './textfx';
 import { paintStage } from './stage';
@@ -104,7 +104,7 @@ export function hostScene(g: SceneCtx): void {
   // present target move to TRUE chest height. (Historical note retained:
   // plateY 478→430 predated the measured guard.)
   const plateX = px + 160;
-  const plateY = Math.min(Math.max(430, Math.max(headlineBottom, subBottom0) + 46), 786 - 200);
+  const plateY = Math.min(Math.max(430, Math.max(headlineBottom, subBottom0) + 46), 500); // UPG-9: palm targets never drop below chest (the rendered coin-at-the-crotch read on the intro beat)
   // S-06 — the palm aims just OUTSIDE the plate's left edge (was 14px INSIDE
   // the box): the hand presents the plate without ever entering it
   const palmR = { x: plateX - 42, y: plateY + 42 };  // right palm — chest present height
@@ -396,8 +396,12 @@ export function hostScene(g: SceneCtx): void {
       const lines: string[] = comp.lines ?? ['answered'];
       const cw = 380, chh = 104 + lines.length * 38;
       const colBottom = 400 + hLines.length * 96 + (sub ? 44 : 0);
-      const cx = Math.min(palmRS.x + 100, headX - cw / 2 - 48);
-      const cy = Math.max(palmRS.y - 118 - chh / 2, colBottom + 56) + floatY(t, 5, 5, 4200);
+      // F-54 review round 2 — +170px offset clears the raised fist from behind the translucent card
+      const cx = Math.min(palmRS.x + 170, headX - cw / 2 - 48);
+      // F-54 — the colBottom y-guard pushed the card to hip height (the x
+      // clamp already clears the headline column, which starts 48px right
+      // of the card's right edge). Chest band 430..600 with the same clamp.
+      const cy = Math.max(Math.min(palmRS.y - 150 - chh / 2, 600), 430) + floatY(t, 5, 5, 4200);
       glassCard(ctx, cx - cw / 2, cy, cw, chh, { r: 14, goldEdge: true });
       setFont(ctx, 30, 700, FONT_UI);
       try { (ctx as any).letterSpacing = '3px'; } catch { /* noop */ }
@@ -417,7 +421,9 @@ export function hostScene(g: SceneCtx): void {
       // thumbnail; at 210px it read as a badge on his chest (verified
       // t=1185-1210s). (Benchmark: the shareable beat — "he holds the number".)
       const bw = 420, bh = 84; // F29 (report): the hero catch at 420×84 — the number must read from the thumbnail
-      const restY = palmRS.y - 4 - bh / 2;
+      // UPG-11 (audit report Part 3 item 11) — the bar's top edge clears the
+      // chin by 60px at host rig, same law as the data-scene hold (UPG-8).
+      const restY = Math.max(palmRS.y - 4 - bh / 2, headBottomScreenY(groundY, rigScale, 1.3) + 60 + bh / 2);
       // S4/U4 (audit) — sentence-keyed re-drop: the fall clock runs off the
       // sentence clock modulo the 1.8s catch cycle, so the $5.1M catch
       // REPLAYS as a beat on the 19s hold instead of landing once and
@@ -634,7 +640,11 @@ export function drawChapterWalkOn(
   let pose: Pose;
   if (tMs < WALK_MS) {
     // walk-on from fully off-frame, facing travel
-    const w = walkIn(tMs, -260, homeX, WALK_MS, rigScale, index);
+    // UPG-10 — delay-in: he holds OFF-frame for the first 18% of the clock
+    // (the render caught his head straddling the left edge at ~0.8s on every
+    // card), then crosses in one stride. Zero-slide is preserved because the
+    // stride phase rides the same delayed progress (UPG-5).
+    const w = walkIn(tMs, -340, homeX, WALK_MS, rigScale, index, { delayIn: 0.18 });
     px = w.x;
     pose = w.pose;
   } else if (tMs < EXIT_AT) {

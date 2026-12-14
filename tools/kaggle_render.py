@@ -166,7 +166,7 @@ def main():
         sh(['ffmpeg', '-y', '-framerate', str(args.fps),
             '-start_number', str(lo),
             '-i', f'chunks/c{w}/f%06d.jpg',
-            '-c:v', 'libx264', '-crf', '18', '-preset', 'slow',
+            '-c:v', 'libx264', '-crf', '16', '-preset', 'slow',  # F-58 — CRF 16 kills the navy-gradient banding class (audit C-58)
             '-pix_fmt', 'yuv420p', mp4])
         chunk_mp4s.append(mp4)
     with open('chunklist.txt', 'w') as fh:

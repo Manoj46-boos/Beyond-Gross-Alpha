@@ -370,7 +370,7 @@ export function drawFrame(
     // family still stacked into the bottom brightness decile (quietBeat 790s,
     // rehook 805s still measured near-black on the rendered sweep). One
     // measured step lifts navy to navy at phone auto-brightness.
-    ctx.fillStyle = rgba(PALETTE.bg2, 0.32); // LUMA FLOOR (BGA frame review): the held-statement family measured mean luma 34/255 on render — a stalled-stream read on a phone; the wash lifts the navy without touching text contrast
+    ctx.fillStyle = rgba(PALETTE.bg2, 0.42); // F-11 — the audit still measured 23.6/27.4 lows at 0.32; one more step clears the bottom decile without touching text contrast
     ctx.fillRect(0, 0, W, H);
   }
 
@@ -587,7 +587,7 @@ export function drawFrame(
   // bg2 wash above, the residual corner crush no longer pulls the bottom
   // third to near-black on OLED auto-brightness.
   vignette(ctx, W, H, type === 'quietBeat' ? 0.26 : isStatement ? 0.34 : 0.75); // UP-4 (report): the vignette was taxing exactly the beats that already measured darkest
-  drawGrain(ctx, W, H, t, isStatement ? 0.06 : 0.10);
+  drawGrain(ctx, W, H, t, isStatement ? 0.15 : 0.11); // F-59 — statement beats read FLAT on pause: grain is their only texture and 0.06 was sub-perceptual
 
   // global fades: fade-in from dark (navy, not white) + fade-out
   // U-11 (frame-review P2.6) — the 700ms from-black ramp made frame 1 pure

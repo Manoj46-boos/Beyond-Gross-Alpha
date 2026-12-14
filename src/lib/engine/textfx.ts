@@ -32,7 +32,7 @@ export function drawCaptions(
   // active line = last with t in [start-120, end+260]
   let line: CaptionLine | null = null;
   for (const l of lines) {
-    if (tMs >= l.start - 120 && tMs <= l.end + 260) line = l;
+    if (tMs >= l.start - 120 && tMs <= l.end + 90) line = l; // F-39 — the +260ms linger left an EMPTY gold pill on the frame during sentence gaps (rehook read it as a stray band)
   }
   if (!line) return;
 
@@ -72,8 +72,8 @@ export function drawCaptions(
   const ent = springTo(0.86, 1, Math.min(300, Math.max(0, tMs - (line.start - 120))), 190, 16);
   const ageIn = tMs - (line.start - 120);
   const aIn = clamp01(ageIn / 140);
-  const ageOut = line.end + 260 - tMs;
-  const aOut = clamp01(ageOut / 240);
+  const ageOut = line.end + 90 - tMs;
+  const aOut = clamp01(ageOut / 140);
   const alpha = Math.min(aIn, aOut);
 
   ctx.save();
