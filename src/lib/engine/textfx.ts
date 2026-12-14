@@ -4,7 +4,7 @@
  * signature reading experience of this film.
  */
 
-import { PALETTE, rgba, setFont, roundRect, glassCard, wrapText, FONT_DISPLAY, FONT_UI, fitText, goldRule, diamond, hexLerp, drawAlphaGlyph, tagGraphic } from './theme';
+import { PALETTE, rgba, setFont, roundRect, glassCard, wrapText, FONT_DISPLAY, FONT_UI, fitText, goldRule, diamond, hexLerp, drawAlphaGlyph, tagGraphic, goldFillText } from './theme';
 import { clamp01, easeOutCubic, easeInOutSine, springTo, hash01, hashStr } from './easing';
 import { goldDust } from './fx';
 
@@ -194,10 +194,13 @@ export function drawWatermark(ctx: CanvasRenderingContext2D, W: number, channelN
   ctx.fillStyle = rgba(PALETTE.inkSoft, 0.9);
   const name = channelName.toUpperCase();
   const tw = ctx.measureText(name).width;
-  ctx.fillText(name, 64, 64);
+  ctx.fillText(name, 88, 78);
   try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
   // gold alpha glyph mark — the ONE shared brand vector (D16)
-  drawAlphaGlyph(ctx, 26, 72, 30, rgba(PALETTE.gold, 0.9), 3.4);
+  // U9 gate-fix — the font-rendered glyph registers as TEXT: at (26,72) its
+  // ink box sat inside the 40px frame margin (the drawn glyph was a graphic
+  // and invisible to the probe). Nudged inside the margin with the name.
+  drawAlphaGlyph(ctx, 52, 94, 30, rgba(PALETTE.gold, 0.9), 3.4);
   ctx.restore();
 }
 
@@ -348,7 +351,10 @@ export function drawChapterCard(
     }
   }
   // the shared brand α (U1.4) — one glyph across watermark, chapter cards, end screen
-  drawAlphaGlyph(ctx, cx - 210, cy + 250, 30, rgba(PALETTE.gold, 0.9), 3.4, clamp01((tMs - 500) / 700) * textAlpha);
+  // U9 gate-fix — the font-rendered glyph registers as TEXT: at cy+250 its ink
+  // bottom hit 792, 4px into the caption pill's risk band (the sweep flagged
+  // every card). Raised 22px so the mark clears the guard like the dots do.
+  drawAlphaGlyph(ctx, cx - 210, cy + 228, 30, rgba(PALETTE.gold, 0.9), 3.4, clamp01((tMs - 500) / 700) * textAlpha);
   ctx.textAlign = 'left';
   ctx.restore();
   ctx.restore();
@@ -503,7 +509,7 @@ export function statementAnchor(
 
 export function drawStatement(
   ctx: CanvasRenderingContext2D, W: number, H: number, tMs: number,
-  lines: string[], opts: { sub?: string; accentWords?: string[]; size?: number; ghost?: string; chapterIdx?: number; voidBoost?: boolean } = {}
+  lines: string[], opts: { sub?: string; accentWords?: string[]; size?: number; ghost?: string; chapterIdx?: number; voidBoost?: boolean; gauge?: { label: string; value: string; strikeMs?: number } } = {}
 ): void {
   const size = opts.size ?? 88;
   const accent = new Set((opts.accentWords || []).map((w) => w.toLowerCase()));
@@ -567,6 +573,40 @@ export function drawStatement(
     ctx.textAlign = 'center';
     ctx.fillText(opts.sub, W / 2, Math.min(H * 0.44 + total * size * 1.22 + 24, 753));
     ctx.textAlign = 'left';
+  }
+  // U8-1 (visual review Part 3) — the living datum under the statement lines:
+  // a labelled gold rule + a count-up numeral that re-strikes once per
+  // playing sentence (strikeMs rides the scene's sentenceT). A felt change
+  // every ~3s on the flattest holds in the film, without new layouts.
+  // Fixed stack above the caption guard (label 690 · rule 708 · numeral 762).
+  if (opts.gauge) {
+    const ga = clamp01((tMs - total * 320 - 260) / 420);
+    if (ga > 0) {
+      ctx.save();
+      ctx.globalAlpha = ga;
+      ctx.textAlign = 'center';
+      setFont(ctx, 26, 700, FONT_UI);
+      try { (ctx as any).letterSpacing = '3px'; } catch { /* noop */ }
+      ctx.fillStyle = PALETTE.inkMuted;
+      ctx.fillText(opts.gauge.label.toUpperCase(), W / 2, 690);
+      try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
+      const rw = 320;
+      const rg = ctx.createLinearGradient(W / 2 - rw / 2, 708, W / 2 + rw / 2, 708);
+      rg.addColorStop(0, rgba(PALETTE.gold, 0.04));
+      rg.addColorStop(0.5, rgba(PALETTE.goldBright, 0.75));
+      rg.addColorStop(1, rgba(PALETTE.gold, 0.04));
+      ctx.fillStyle = rg;
+      ctx.fillRect(W / 2 - rw / 2, 706, rw, 2.2);
+      const strike = opts.gauge.strikeMs ?? 0;
+      const pop = springTo(0.82, 1, Math.min(460, Math.max(0, strike)), 190, 15);
+      ctx.save();
+      ctx.translate(W / 2, 762);
+      ctx.scale(pop, pop);
+      goldFillText(ctx, opts.gauge.value, 0, 0, 58, 800, FONT_DISPLAY, 'center');
+      ctx.restore();
+      ctx.textAlign = 'left';
+      ctx.restore();
+    }
   }
   ctx.restore();
 }

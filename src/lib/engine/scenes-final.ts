@@ -15,7 +15,7 @@ import { dataSceneFigure } from './scenes-figure';
 // ── the quietest fact: stepped-up basis ──────────────────────────────────────
 export function stepUpScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
-  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 }, tone: 'gold' }); // U5 (audit) — gold key pool so the figure separates from the room
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 }, tone: 'gold' }); // U5 (audit) — gold key pool so the figure separates from the room
   godRays(ctx, W, H, t, { alpha: 0.5, x: W * 0.25 });
   goldDust(ctx, W, H, t, 51, 1.2);
   // S10 (visual audit) — the headline block shifts right of the figure span:
@@ -281,7 +281,7 @@ const QUESTIONS = [
 ];
 export function fiveQuestionsScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
-  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 } }); // U5 (audit) — gold key pool so the figure separates from the room
   kicker(ctx, 'The five questions · send these', W * 0.10, 170, clamp01(t / 400));
   ctx.save();
   ctx.globalAlpha = clamp01((t - 150) / 500);

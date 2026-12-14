@@ -17,7 +17,7 @@ import { splitSentences } from './easing';
 import { SCRIPT, FIGURE_SCENE_TYPES } from './script-data';
 
 import { coldOpenScene, gapBarsScene, titleCardScene, rehookScene, statementScene, turnCardScene, quietBeatScene, policyRiskScene, finalLinesScene, circleBackScene } from './scenes-open';
-import { hostScene, drawChapterWalkOn } from './scenes-host';
+import { hostScene, hostSceneFace, drawChapterWalkOn } from './scenes-host';
 import { brokerageStatementScene, feeChipsScene, memoCardScene, taxRatesScene, turnoverBarsScene, growthCurvesScene, characterMatrixScene, signatureCurveScene, benchmarkBarScene } from './scenes-drag';
 import { locationMapScene, trapTileScene, iraSplitScene, bpsCompareScene, tlhMechanicScene, washSaleScene, waterfallScene, eraBarsScene, vendorCompareScene, wealthfrontCaseScene, decayCurveScene, secCaseScene } from './scenes-tlh';
 import { plumbingScene, heartbeatScene, distribBarsScene, taxManagedScene, pitchDeckScene, diMosaicScene, diDecayScene, exchangeFundScene, longShortScene, elmVerdictScene } from './scenes-wrapper';
@@ -35,6 +35,7 @@ export const SCENES: Record<string, SceneDrawer> = {
   finalLines: finalLinesScene,
   circleBack: circleBackScene,
   host: hostScene,
+  hostFace: hostSceneFace, // U4 — the emotional close-up insert scene
   brokerageStatement: brokerageStatementScene,
   feeChips: feeChipsScene,
   memoCard: memoCardScene,
@@ -351,6 +352,14 @@ export function drawFrame(
   // ── the stage room ──
   const tone = toneOf(chapterIdx);
   const type = beat ? beat.beat.scene.type : 'host';
+  const sceneKey = beat ? String(beat.beat.scene.sceneKey ?? '') : '';
+  // U7-1 follow-up (independent review) — the SPLIT verdict beats (c7-ls2b,
+  // c7-elm-b, c7-elm2) are ~8-16s single-layout holds at 31-32 luma: their
+  // whole purpose is a readable verdict frame, so they join the veil set by
+  // sceneKey (the evidence stages of the same scene types stay unwashed).
+  const DARK_HOLD_KEYS = new Set(['c7-ls2b', 'c7-elm-b', 'c7-elm2']);
+  const DARK_HOLD = new Set(['secCase', 'rehook', 'heartbeat', 'turnCard', 'endScreen', 'finalLines', 'chapterCard', 'titleCard', 'host', 'hostFace']);
+  const darkHold = DARK_HOLD.has(type) || DARK_HOLD_KEYS.has(sceneKey);
   const isStatement = ['statement', 'finalLines', 'turnCard', 'policyRisk', 'quietBeat'].includes(type);
   const isFullCard = ['coldOpen', 'titleCard', 'chapterCard'].includes(type);
   paintStage(ctx, W, H, t, {
@@ -565,6 +574,14 @@ export function drawFrame(
     const isTextScene = ['statement', 'finalLines', 'turnCard', 'policyRisk', 'quietBeat', 'titleCard', 'coldOpen'].includes(type);
     if (isTextScene || (beat && ['host', 'coldOpen', 'endScreen', 'chapterCard'].includes(type))) {
       drawWatermark(ctx, W, opts.channelName);
+    } else if (capOn) {
+      // C16 (visual review Part 3) — while the karaoke pill is up, the brand
+      // lockup drops to 0.35 alpha: four owners of the bottom band diluted
+      // the primary reading surface; the caption wins that band.
+      ctx.save();
+      ctx.globalAlpha *= 0.35;
+      drawBrandLockup(ctx, W, H, opts.channelName);
+      ctx.restore();
     } else {
       drawBrandLockup(ctx, W, H, opts.channelName);
     }
@@ -572,6 +589,24 @@ export function drawFrame(
   if (opts.progressBar) {
     const chapterFracs = tl.chapters.map((c) => c.startMs / tl.durationMs);
     drawProgressBar(ctx, W, H, t / tl.durationMs, chapterFracs);
+  }
+
+  // U7-1 (visual review Part 3) — the luma floor enforcement, generalised.
+  // Seven held beats measured below the film's own 45/255 floor (secCase 26.9,
+  // chapter cards 25.0, endScreen 30.5, turnCard 29.9, heartbeat 33.2, rehook
+  // 33.6, finalLines 42.6). DESIGN NOTE: the report's sketch washed with bg2
+  // at 0.34 — a layer DARKER than these frames cannot raise their luma (the
+  // mix only moves toward the layer). The working fix is a light slate veil
+  // (luma ~203) at 0.14: arithmetic gives 26.9 → ~50, 25 → ~49, 42.6 → ~60,
+  // verified on the render sweep below. One veil, one law — no per-scene
+  // alpha tuning; contrast to the platinum ink stays > 5:1 everywhere.
+  // U7-1 — the per-frame gate then revealed the HOST beats also sit sub-floor
+  // (27-33 measured on the walk-in and c1-frame): the presenter stage joins
+  // the wash set — the light veil also improves the suit-vs-room separation
+  // (C3) on the very frames where the character carries the film.
+  if (darkHold) {
+    ctx.fillStyle = 'rgba(196,205,220,0.14)';
+    ctx.fillRect(0, 0, W, H);
   }
 
   // ── finishing passes ──
@@ -586,7 +621,9 @@ export function drawFrame(
   // S-09 — the statement-family vignette drops 0.6 → 0.5: with the stronger
   // bg2 wash above, the residual corner crush no longer pulls the bottom
   // third to near-black on OLED auto-brightness.
-  vignette(ctx, W, H, type === 'quietBeat' ? 0.26 : isStatement ? 0.34 : 0.75); // UP-4 (report): the vignette was taxing exactly the beats that already measured darkest
+  // U7-1 — DARK_HOLD beats vignette at 0.42: the veil lift and the corner
+  // crush were fighting each other on the same frames.
+  vignette(ctx, W, H, type === 'quietBeat' ? 0.26 : darkHold ? 0.42 : isStatement ? 0.34 : 0.75); // UP-4 (report): the vignette was taxing exactly the beats that already measured darkest
   drawGrain(ctx, W, H, t, isStatement ? 0.15 : 0.11); // F-59 — statement beats read FLAT on pause: grain is their only texture and 0.06 was sub-perceptual
 
   // global fades: fade-in from dark (navy, not white) + fade-out

@@ -620,20 +620,28 @@ export function rehookScene(g: SceneCtx): void {
   if (ta > 0) {
     ctx.save();
     ctx.globalAlpha = ta;
+    // U8-1 — the promise made countable: the five diamonds fill ONE PER
+    // PLAYING SENTENCE (un-lit = ghost ink, lit = gold with a scale punch on
+    // the sentence that lights it). The 13.6s single-layout hold gains a felt
+    // change every ~2.7s without new layouts.
+    const siR = g.sentenceIdx ?? -1;
     for (let i = 0; i < 5; i++) {
       const dx = W / 2 + (i - 2) * 74;
-      const ds = 12 + 2.2 * Math.sin(t / 2200 + i * 1.4);
+      const lit = i <= siR;
+      const justLit = i === siR && (g.sentenceT ?? 9999) < 460;
+      const punch = justLit ? 1 + 0.5 * Math.pow(1 - clamp01((g.sentenceT ?? 0) / 460), 2) : 1;
+      const ds = (12 + 2.2 * Math.sin(t / 2200 + i * 1.4)) * punch;
       ctx.save();
       ctx.translate(dx, H * 0.66);
       ctx.rotate(Math.PI / 4);
-      ctx.fillStyle = rgba(PALETTE.gold, 0.85);
+      ctx.fillStyle = lit ? rgba(PALETTE.gold, 0.85) : 'rgba(93,108,133,0.4)';
       ctx.fillRect(-ds / 2, -ds / 2, ds, ds);
-      ctx.strokeStyle = rgba(PALETTE.goldPale, 0.5);
+      ctx.strokeStyle = lit ? rgba(PALETTE.goldPale, 0.5) : 'rgba(93,108,133,0.3)';
       ctx.lineWidth = 1;
       ctx.strokeRect(-ds / 2, -ds / 2, ds, ds);
       ctx.restore();
       setFont(ctx, 26, 700, FONT_UI);
-      ctx.fillStyle = PALETTE.inkSoft;
+      ctx.fillStyle = lit ? PALETTE.goldBright : PALETTE.inkSoft;
       ctx.textAlign = 'center';
       ctx.fillText(String(i + 1), dx, H * 0.66 + 58);
       ctx.textAlign = 'left';
@@ -678,6 +686,35 @@ export function turnCardScene(g: SceneCtx): void {
   const up = clamp01((t - 900) / 700);
   goldRule(ctx, W / 2, H * 0.44 + lines.length * 120 - 60, 480, up);
   ctx.restore();
+  // U8-1 — the 92→17 gap counter: the turn card's one living datum ticks per
+  // playing sentence (the 92% advice / 17% practice numbers the act opens on).
+  const gct = g.sentenceT ?? 0;
+  const gcA = clamp01((t - 700) / 500);
+  if (gcA > 0) {
+    ctx.save();
+    ctx.globalAlpha = gcA;
+    ctx.textAlign = 'center';
+    setFont(ctx, 26, 700, FONT_UI);
+    try { (ctx as any).letterSpacing = '3px'; } catch { /* noop */ }
+    ctx.fillStyle = PALETTE.inkMuted;
+    ctx.fillText('ADVISORS WHO LET AFTER-TAX RETURNS DRIVE DECISIONS', W / 2, 690);
+    try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
+    const rw = 320;
+    const rg = ctx.createLinearGradient(W / 2 - rw / 2, 708, W / 2 + rw / 2, 708);
+    rg.addColorStop(0, rgba(PALETTE.gold, 0.04));
+    rg.addColorStop(0.5, rgba(PALETTE.goldBright, 0.75));
+    rg.addColorStop(1, rgba(PALETTE.gold, 0.04));
+    ctx.fillStyle = rg;
+    ctx.fillRect(W / 2 - rw / 2, 706, rw, 2.2);
+    const pop = springTo(0.82, 1, Math.min(460, Math.max(0, gct)), 190, 15);
+    ctx.save();
+    ctx.translate(W / 2, 762);
+    ctx.scale(pop, pop);
+    goldFillText(ctx, '17%', 0, 0, 58, 800, FONT_DISPLAY, 'center');
+    ctx.restore();
+    ctx.textAlign = 'left';
+    ctx.restore();
+  }
   void easeInOutCubic;
 }
 
@@ -721,7 +758,16 @@ export function quietBeatScene(g: SceneCtx): void {
 // ── policy risk statement (Build on it. Don't worship it.) ───────────────────
 export function policyRiskScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
-  drawStatement(ctx, W, H, t, s.lines ?? ['—'], { accentWords: s.accent ?? [], size: 104, sub: '$48B is a policy choice, not a law of physics.', chapterIdx: g.chapterIdx, voidBoost: true });
+  // U8-1 — the $48B numeral goes living: it re-strikes per playing sentence
+  // (the 20.3s hold gains a felt change every ~3s instead of one zoom).
+  // Gate-fix: the gauge numeral and the old sub line shared the 753-772 band
+  // (the sweep caught a 139px overlap) — the sub's words become the gauge
+  // LABEL, so the beat reads "$48B — is a policy choice…" with one datum.
+  drawStatement(ctx, W, H, t, s.lines ?? ['—'], {
+    accentWords: s.accent ?? [], size: 104,
+    chapterIdx: g.chapterIdx, voidBoost: true,
+    gauge: { label: 'is a policy choice, not a law of physics', value: '$48B', strikeMs: g.sentenceT ?? 0 },
+  });
 }
 
 // ── the final lines (earned vs kept) ─────────────────────────────────────────
@@ -744,6 +790,10 @@ export function finalLinesScene(g: SceneCtx): void {
   ctx.save();
   ctx.textAlign = 'center';
   rows.forEach((r, i) => {
+    // U4 split — the accent line ("Only what you kept.") belongs to the
+    // face-cam beat now: on this beat the sentence clock stops at 2, so the
+    // gold line stays hidden here (the earned/kept bar remains the payoff).
+    if (r.accent && g.sentenceIdx != null && g.sentenceIdx < 3) return;
     const local = t - 100 - i * 950;
     const a = clamp01(local / 600);
     if (a <= 0) return;

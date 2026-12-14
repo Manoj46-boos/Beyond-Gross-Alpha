@@ -17,6 +17,11 @@ export interface ChartSource { chip: string; }
  *  last line's baseline plus the gold underline). Any right-column verdict
  *  must start BELOW this value — never at a fixed y — so title and verdict
  *  can never share a pixel band again (the eraBars collision). */
+// U1-3 (visual review Part 3) — the measured title rect is published after
+// every draw: scenes that drive the presenter pointer declare LAST_TITLE_RECT
+// in beamObstacles so the rod/laser sight line can never strike the words
+// (the verified strikethrough on turnoverBars 317.5s and diDecay).
+export let LAST_TITLE_RECT: { x: number; y: number; w: number; h: number } | null = null;
 export function panelTitle(
   ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number, p: number,
   opts: { size?: number; kickerText?: string; alpha?: number } = {}
@@ -24,6 +29,13 @@ export function panelTitle(
   const { size = 52, kickerText, alpha = 1 } = opts;
   ctx.save();
   ctx.globalAlpha = alpha;
+  const lines = wrapText(ctx, text, maxW, size, 700, FONT_DISPLAY);
+  LAST_TITLE_RECT = {
+    x: x - 24,
+    y: kickerText ? y - size * 0.9 - 34 : y - 34,
+    w: maxW + 48,
+    h: (lines.length - 1) * size * 1.16 + size + 44,
+  };
   if (kickerText) {
     setFont(ctx, 28, 700, FONT_UI);
     try { (ctx as any).letterSpacing = '5px'; } catch { /* noop */ }
@@ -31,7 +43,11 @@ export function panelTitle(
     ctx.fillText(kickerText.toUpperCase(), x, y - size * 0.9);
     try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
   }
-  const lines = wrapText(ctx, text, maxW, size, 700, FONT_DISPLAY);
+  // U1-3 regression fix — the kicker's setFont(28) overwrites the measuring
+  // font wrapText installed: without re-asserting, the title glyphs render at
+  // 28px Manrope instead of `size` Playfair (caught on the C5 after-render:
+  // the turnoverBars title shrank to ~55% on every data scene).
+  setFont(ctx, size, 700, FONT_DISPLAY);
   ctx.fillStyle = PALETTE.ink;
   lines.forEach((ln, i) => {
     ctx.fillText(ln, x, y + i * size * 1.16);

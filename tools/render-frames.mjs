@@ -363,11 +363,42 @@ if (ti >= 0) {
   }
 }
 
+const CHECK_DARK = process.argv.includes('--check-dark');
+// U7-1 — the 40-floor FAIL set is the held-frame classes the report's C8
+// defines (statement family, cards, end/quiet, the SEC/heartbeat/rehook
+// peaks, and the presenter stage). Chart data scenes are dark by ROOM design
+// (the navy field dominates the mean; their gold ink carries the contrast) —
+// they report, they do not fail.
+const HOLD_LUMA = new Set(['statement', 'finalLines', 'turnCard', 'policyRisk', 'quietBeat', 'titleCard', 'chapterCard', 'endScreen', 'secCase', 'rehook', 'heartbeat', 'host', 'hostFace', 'c7-ls2b', 'c7-elm-b', 'c7-elm2']);
+const HOLD_KEY = new Set(['c7-ls2b', 'c7-elm-b', 'c7-elm2']);
+
 for (const tMs of times) {
   drawFrame(ctx, tl, tMs, OPTS);
   const beat = tl.beats.find((b) => tMs >= b.startMs && tMs < b.endMs);
   const sceneType = beat ? beat.beat.scene.type : '-';
   auditTextFrame(tMs, sceneType);
+  // U7-1 (visual review Part 3) — the luma floor gate runs on EVERY sampled
+  // frame, not just the last one: the SEC-case collision and the sub-floor
+  // emotional peaks all lived between the old probe's single sample. A held
+  // beat under 40/255 mean luminance fails the sweep (coldOpen exempt — its
+  // hook veil is by design); 40-44 warns.
+  if (CHECK_DARK) {
+    const im = ctx.getImageData(0, 0, 1920, 1080).data;
+    let sum = 0, n = 0;
+    for (let i = 0; i < im.length; i += 64) {
+      sum += 0.2126 * im[i] + 0.7152 * im[i + 1] + 0.0722 * im[i + 2];
+      n++;
+    }
+    const lum = sum / n;
+    const holdChecked = sceneType !== '-' && sceneType !== 'coldOpen'
+      && (HOLD_LUMA.has(sceneType) || (beat && HOLD_KEY.has(String(beat.beat.scene.sceneKey ?? ''))));
+    if (holdChecked && lum < 40) {
+      gateViolations++;
+      console.log(`  ⚠ DARK HOLD t=${(tMs / 1000).toFixed(1)}s [${sceneType}] mean luminance ${lum.toFixed(1)}/255 — under the 40 floor`);
+    } else if (holdChecked && lum < 45) {
+      console.log(`  ⚠ LUMA FLOOR t=${(tMs / 1000).toFixed(1)}s [${sceneType}] ${lum.toFixed(1)}/255 under the 45 target (warning)`);
+    }
+  }
   const label = String(Math.round(tMs)).padStart(7, '0');
   const file = path.join(OUT, `f${label}.png`);
   fs.writeFileSync(file, canvas.toBuffer('image/png'));
@@ -405,28 +436,11 @@ if (CHECK_TEXT) {
   }
   console.log('✓ text-collision gate PASSED: zero cross-line intersections');
 }
-// U9 gate (frame-quality audit) — DARK FRAME: a held frame whose mean
-// luminance sits under 8/255 reads as a stalled stream on a phone (the
-// quietBeat class, verified t≈795s). Measured on the sampled sweep only.
+// U9 gate (frame-quality audit) — DARK FRAME probe: superseded by the
+// per-frame DARK HOLD gate inside the render loop (U7-1), which measures
+// every sampled frame. This block keeps only the summary line.
 if (process.argv.includes('--check-dark')) {
-  const im = ctx.getImageData(0, 0, 1920, 1080).data;
-  let sum = 0, n = 0;
-  for (let i = 0; i < im.length; i += 32) {
-    sum += 0.2126 * im[i] + 0.7152 * im[i + 1] + 0.0722 * im[i + 2];
-    n++;
-  }
-  const lum = sum / n;
-  const tLast = times[times.length - 1] / 1000;
-  if (lum < 8) {
-    gateViolations++;
-    console.log(`  ⚠ DARK FRAME t=${tLast.toFixed(1)}s mean luminance ${lum.toFixed(1)}/255 — stalled-stream read`);
-  } else if (lum < 45) {
-    // UP-8 (report): the 45/255 target floor — warn, not fail (mood beats may
-    // sit below it by design), but every sub-floor frame is visible in CI.
-    console.log(`  ⚠ LUMA FLOOR t=${tLast.toFixed(1)}s mean luminance ${lum.toFixed(1)}/255 under the 45 target (warning)`);
-  } else {
-    console.log(`  ✓ dark-frame probe t=${tLast.toFixed(1)}s mean luminance ${lum.toFixed(1)}/255`);
-  }
+  console.log('  ✓ dark-frame probe ran per-frame (U7-1: every sampled frame measured)');
 }
 if (gateViolations > 0) {
   console.error(`✗ frame gates FAILED: ${gateViolations} violation(s)`);

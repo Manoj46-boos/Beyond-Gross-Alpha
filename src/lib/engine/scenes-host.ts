@@ -39,9 +39,20 @@ export function hostScene(g: SceneCtx): void {
   // FLAW A4 (BGA visual review) — the host walk clock stretches to 3400ms:
   // with the ±20° stride re-lock that is ~1 stride/s — presenter pace, zero
   // slide (the old 2600ms default + ±28° swing read as a scurry).
-  const walking = entrance === 'walk' && t < (s.walkMs ?? 3400);
+  // U1-1 (visual review Part 3) — the host walk gains the chapter-card delay-in:
+  // without it the render caught a disembodied arm entering from the frame edge
+  // ~0.9s before the body (verified 52.6-53.4s on c0-intro). He now holds
+  // OFF-frame for the first 18% of the clock, then crosses in one stride at
+  // presenter pace (walkMs 3400 → 4200 so the on-screen walk after the hold
+  // keeps the ~1 stride/s cadence and zero slide — UPG-5 phase-rides the delay).
+  const walking = entrance === 'walk' && t < (s.walkMs ?? 4200);
   if (walking) {
-    const w = walkIn(t, -140, px, s.walkMs ?? 3400, rigScale, 3);
+    // U1-1 (visual review Part 3) — start a full arm-reach further off-frame:
+    // from -140 the figure's neutral hanging hand still poked ~200px into the
+    // frame during the delay-in hold (the walk-in render caught a floating
+    // hand at 53.0s). From -480 the whole silhouette INCLUDING the swinging
+    // arm clears the left edge until the cross begins.
+    const w = walkIn(t, -480, px, s.walkMs ?? 4200, rigScale, 3, { delayIn: 0.18 });
     px = w.x;
     pose = w.pose;
   } else {
@@ -368,19 +379,23 @@ export function hostScene(g: SceneCtx): void {
       cg.addColorStop(0.55, PALETTE.gold);
       cg.addColorStop(1, PALETTE.goldDeep);
       ctx.beginPath();
-      ctx.arc(0, 0, 36, 0, Math.PI * 2);
+      // H2 owned-backdrop law — the coin disc IS the alpha mark's backdrop.
+      // The QA harness records ctx.arc at CALL time, so the tag must wrap the
+      // arcs themselves (the drawn glyph was a graphic and invisible to the
+      // probe; the font glyph registers as text).
+      tagGraphic('band', () => ctx.arc(0, 0, 36, 0, Math.PI * 2));
       ctx.fillStyle = cg;
-      ctx.fill();
+      tagGraphic('band', () => ctx.fill());
       // U-12 (frame-review §D5) — a minted-coin edge: deep-gold rim ring
       // inside the pale highlight so the disc reads as a coin, not an orb
       ctx.strokeStyle = rgba(PALETTE.goldDeep, 0.85);
       ctx.lineWidth = 3.4;
       ctx.beginPath();
-      ctx.arc(0, 0, 31.5, 0, Math.PI * 2);
-      ctx.stroke();
+      tagGraphic('band', () => ctx.arc(0, 0, 31.5, 0, Math.PI * 2));
+      tagGraphic('band', () => ctx.stroke());
       ctx.strokeStyle = rgba('#FFF3D6', 0.8);
       ctx.lineWidth = 2.2;
-      ctx.stroke();
+      tagGraphic('band', () => ctx.stroke());
       drawAlphaGlyph(ctx, -9, 14, 26, rgba('#5A4512', 0.95), 3.4, 1);
       ctx.restore();
     } else if (comp.kind === 'statement') {
@@ -478,27 +493,27 @@ export function hostScene(g: SceneCtx): void {
         ctx.save();
         // P0-6 (L1) — the drawn plate is clamped too: whatever the FK palm
         // did this frame, the plate's left edge can never cross the 54px
-        // frame margin (half-width 105 + 14px air + 40px margin − 105).
-        const pxc = Math.max(40 + 105 + 14, p.x);
+        // frame margin (half-width 128 + 14px air + 40px margin − 128).
+        const pxc = Math.max(40 + 128 + 14, p.x);
         // AUDIT C-07 / L13 — the plate sinks 6px deeper so the curled fingers
         // overlap the plate's lower edge: gripped, not stapled at the corners.
-        ctx.translate(pxc, p.y - 48 + floatY(t, seed, 2, 3000));
+        ctx.translate(pxc, p.y - 52 + floatY(t, seed, 2, 3000));
         ctx.rotate(rot);
         // contact shadow on the palm under the plate
         ctx.fillStyle = 'rgba(2,4,9,0.24)';
         ctx.beginPath();
-        ctx.ellipse(0, 56, 62, 6.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 60, 68, 6.5, 0, 0, Math.PI * 2);
         ctx.fill();
-        // S-13 — plate 210×104 → 236×118 and label 21px → 26px: held props are
-        // read as documents on pause, and the film's own phone floor for
-        // narration-critical text is 26px — the old 21px labels sat below it
-        // on the frame-rules beat (the "both sides" contract).
-        glassCard(ctx, -118, -59, 236, 118, { r: 12, goldEdge: true });
+        // U2-3 (visual review Part 3) — plate 236×118 → 256×128 and the glass
+        // fill rises to 13% white: at 5% the plates rendered as dark slabs
+        // half-merged with the suit (verified 89.1s). Held props read as
+        // documents — brighter than the suit, under the ink.
+        glassCard(ctx, -128, -64, 256, 128, { r: 12, goldEdge: true, fill: 'rgba(255,255,255,0.13)' });
         setFont(ctx, 28, 800, FONT_UI);
         try { (ctx as any).letterSpacing = '2px'; } catch { /* noop */ }
         ctx.fillStyle = PALETTE.ink;
         ctx.textAlign = 'center';
-        wrapText(ctx, label, 196, 26, 800, FONT_UI).forEach((ln, i) => {
+        wrapText(ctx, label, 216, 26, 800, FONT_UI).forEach((ln, i) => {
           ctx.fillText(ln, 0, -8 + i * 34);
         });
         try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
@@ -589,7 +604,11 @@ export function drawChapterWalkOn(
   const titleLines = wrapText(ctx, title, 1150, 74, 700, FONT_DISPLAY);
   setFont(ctx, 74, 700, FONT_DISPLAY);
   const titleFirstW = ctx.measureText(titleLines[0] || title).width;
-  const titleTarget = { x: W / 2 - titleFirstW / 2 - 16, y: H / 2 + 70 - 26 };
+  // U1-4 (visual review Part 3) — the -26 lift put the TARGET 26px above the
+  // cap line, so the tip-true solve landed the baton tip in the ghost-numeral
+  // band ~100-150px above the words (verified 79.4-79.9s on card 1). The target
+  // is the first glyph's mid-cap band (baseline minus 8px), not the ascent top.
+  const titleTarget = { x: W / 2 - titleFirstW / 2 - 16, y: H / 2 + 70 - 8 };
   // AUDIT K-06 — the exit used to walk the figure THROUGH the centred title
   // (his head overlapped "How to Read This Video" mid-exit) — a depth-grammar
   // break on the most-replayed moment of every chapter card. Phase 1.5: the
@@ -717,4 +736,48 @@ export function drawChapterWalkOn(
     rimBoost: 0.06,
     vel: velTurn,
   }, 2));
+}
+
+// ── U4 (visual review Part 3) — the face-cam insert ──────────────────────────
+// The film had zero full-frame character moments; every premium character-led
+// explainer cuts to the face at the emotional turns. hostSceneFace stages the
+// Principal at rig 4.4 — headline only (no kicker, no plates, no companion),
+// voStyle-driven face, breathing idle with the talk visemes at full read.
+// Wired in script-data on three peaks (SEC verdict, $5.1M reveal, final lines)
+// via beat splits at the named sentence boundaries.
+export function hostSceneFace(g: SceneCtx): void {
+  const { ctx, W, H, t, beat, speaking, wordTimes, wordTexts, sentenceId, prevSentenceId, sentenceT } = g;
+  paintStage(ctx, W, H, t, {
+    tone: beat.voStyle === 'urgent' ? 'down' : 'gold',
+    keyLight: { x: W * 0.5, y: H * 0.42, r: W * 0.46 },
+    sheen: 0.5,
+  });
+  godRays(ctx, W, H, t, { alpha: 0.32, x: W * 0.5 });
+  goldDust(ctx, W, H, t, 19, 1.1);
+  // U4 framing fix (after-render check) — at rig 4.4 the full figure is ~1320px,
+  // TALLER than the 1080 frame: with the ground inside the frame the head was
+  // cut off above the top edge (verified 791.5s). The face-cam is a WAIST-UP
+  // crop: the ground sits BELOW the frame so the head + torso fill it.
+  const groundY = H * 1.39;
+  const rigScale = 4.4;
+  const pose = poseAt(sentenceId ?? `face-${g.chapterIdx}`, sentenceT ?? t, t,
+    speaking ? wordTimes : [], speaking ? wordTexts : [], prevSentenceId,
+    // breathing idle carries the close-up; a scripted gesture still wins
+    g.gesture ?? 'rest');
+  applyMood(pose, beat.voStyle, t, g.chapterIdx);
+  // the camera reads the FACE: raise the visible head channel so the brow/mouth
+  // strikes register at 1080p (the viseme machinery already exists)
+  pose.brow = clamp(pose.brow + 0.15, -0.6, 0.9);
+  const vel = { lean: 0, rootY: 0, rAL: 0, rAU: 0 };
+  // vignette-free key pool keeps the face plane bright (U7 law holds here too)
+  tagGraphic('figure', () => drawStickman(ctx, W * 0.5, groundY, rigScale, t, {
+    pose,
+    faceScale: 1.15,
+    reflection: true,
+    rimBoost: 0.2,
+    vel,
+    wordTimes: speaking ? wordTimes : [],
+    wordTexts: speaking ? wordTexts : [],
+    beatT: g.beatT,
+  }, 7));
 }

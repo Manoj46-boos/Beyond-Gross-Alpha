@@ -8,7 +8,7 @@ import { SceneCtx } from './scene-context';
 import { PALETTE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, FONT_DISPLAY, FONT_UI, kicker, chip, hexLerp, dimRect, takeaway, tagGraphic, goldRule, FIGURE_SPAN_PX } from './theme';
 import { clamp01, easeOutCubic, springTo, hash01, fmtComma, fmtMoney, entClock, chartDrawP } from './easing';
 import { goldDust, impactRing, softBloom, glowLine, spinToken, floatY, focusPing, impactPuff, sentenceEdgeSweep } from './fx';
-import { panelTitle, lineChart, column, statCard, barRow, labelColWidth } from './charts';
+import { panelTitle, lineChart, column, statCard, barRow, labelColWidth, LAST_TITLE_RECT } from './charts';
 import { RECEDE } from './theme';
 import { paintStage } from './stage';
 import { dataSceneFigure, nearLanding } from './scenes-figure';
@@ -16,7 +16,7 @@ import { dataSceneFigure, nearLanding } from './scenes-figure';
 // ── the brokerage statement (push-in on "Total Return", empty after-tax row) ─
 export function brokerageStatementScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
-  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 } }); // U5 (audit) — gold key pool so the figure separates from the room
   const cardW = 780, cardH = 620;
   const cx = W * 0.62, cy = H * 0.5 - 40;
   const x = cx - cardW / 2, y = cy - cardH / 2;
@@ -121,7 +121,7 @@ export function brokerageStatementScene(g: SceneCtx): void {
 // ── fee compression chips (Cerulli) ──────────────────────────────────────────
 export function feeChipsScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
-  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'When the fee compresses, the tax work disappears', W * 0.10, 220, W * 0.8, t / 2400, {
     kickerText: 'Act I · Incentives',
   });
@@ -236,7 +236,7 @@ export function feeChipsScene(g: SceneCtx): void {
 // ── compliance memo (redactions + E&O stamp) ────────────────────────────────
 export function memoCardScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
-  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 } }); // U5 (audit) — gold key pool so the figure separates from the room
   const cardW = 860, cardH = 560;
   const x = W * 0.56 - cardW / 2, y = H * 0.47 - cardH / 2;
   const ent = springTo(0.92, 1, Math.min(800, t), 140, 15);
@@ -368,12 +368,18 @@ export function memoCardScene(g: SceneCtx): void {
 // ── Schwab rate plates ───────────────────────────────────────────────────────
 export function taxRatesScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
-  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'Top federal rates — the price of realizing', W * 0.10, 220, W * 0.8, t / 2400, { kickerText: 'Act II · The Schwab model' });
   // AUDIT §3.2 — D17 sentence-cadence wiring: the narration walks the three
   // rate plates (40.8% → 23.8% → +13.3% California) — the hot plate lifts,
   // the others recede.
-  const hotIdx = g.sentenceIdx != null && g.sentenceIdx >= 0 ? g.sentenceIdx % 3 : -1;
+  // U1-2 (visual review Part 3) — the c3-rates2 beat split gave California its
+  // own beat, but a one-sentence beat can only produce sentenceIdx 0: hotIdx
+  // resolved to plate 0 (40.8% short-term) while the VO spoke California, and
+  // the stacked 54.1% bracket bar (hotIdx === 2) never fired. The beat now
+  // declares its hot plate + the stack explicitly via scene props.
+  const forcedHot = (g.s.hotPlate ?? null) as number | null;
+  const hotIdx = forcedHot ?? (g.sentenceIdx != null && g.sentenceIdx >= 0 ? g.sentenceIdx % 3 : -1);
   const plates = [
     { big: '40.8%', label: 'short-term gains', sub: 'taxed like salary', tone: 'down' },
     { big: '23.8%', label: 'long-term gains', sub: '37% bracket + 3.8% NIIT', tone: 'gold' },
@@ -460,7 +466,8 @@ export function taxRatesScene(g: SceneCtx): void {
     mode: 'point',
     beamObstacles: [0, 1, 2].map((i) => ({ x: W * 0.27 + i * 464, y: 330, w: 430, h: 400 })),
     focal: (si) => {
-      const idx = ((si % 3) + 3) % 3;
+      // U1-2 — the forced beat maps to its declared plate (2 = California)
+      const idx = forcedHot ?? ((si % 3) + 3) % 3;
       // NEW-1 (panel round 2) — aim at the plate's LEFT EDGE, not its centre:
       // the centre focal landed the baton ON the "Long-term gains" row label
       // inside the plate (the S7 class). Border − 6 matches the sibling
@@ -473,7 +480,7 @@ export function taxRatesScene(g: SceneCtx): void {
 // ── turnover drag bars (71 vs 194 bps) ───────────────────────────────────────
 export function turnoverBarsScene(g: SceneCtx): void {
   const { ctx, W, t } = g;
-  paintStage(ctx, W, g.H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
+  paintStage(ctx, W, g.H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'Turnover — the drag almost triples', W * 0.10, 220, W * 0.8, t / 2400, { kickerText: 'Act II · Vary one thing' });
   // U6 (review fixes #22/#61) — the figure owns the left margin (the old
   // 0.62W-wide bars left the right third empty and no figure in the frame);
@@ -523,11 +530,16 @@ export function turnoverBarsScene(g: SceneCtx): void {
   }
   // U6 — the Principal presents the drag pair; the hand points at the bar
   // the playing sentence is about. U-03 — the body answers both landings.
+  // U1-3 (visual review Part 3) — the panel title band is a declared obstacle:
+  // the solved arm reached almost vertically and the rod sliced the title
+  // words (verified 317.5s). beamDatum now ends the sight line 14px short of
+  // the measured title rect on every raised-arm datum.
   dataSceneFigure(g, 2.1, {
     seed: 22,
     mood: 'neutral',
     mode: 'point',
     impactNear: (pxs: number) => nearLanding(pxs, [x + w * 0.355, x + w * 0.97], [1250, 2250], t),
+    beamObstacles: [LAST_TITLE_RECT].filter(Boolean) as Array<{ x: number; y: number; w: number; h: number }>,
     focal: (si) => (si === 1
       ? { x: x + w * 0.26, y: 405 }
       : { x: x + w * 0.52, y: 595 }),
@@ -537,7 +549,7 @@ export function turnoverBarsScene(g: SceneCtx): void {
 // ── G3b growth curves ($100k → 469,970 vs 330,190) ───────────────────────────
 export function growthCurvesScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
-  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 } }); // U5 (audit) — gold key pool so the figure separates from the room
   // AUDIT T-08 — the title wrapped at W*0.84 let its tail reach x≈1805,
   // fighting the $469,970 endpoint card for the same corner of the frame;
   // wrapped at W*0.72 the title stacks clear of the endpoint column.
@@ -639,7 +651,7 @@ export function growthCurvesScene(g: SceneCtx): void {
 // ── character of returns matrix ──────────────────────────────────────────────
 export function characterMatrixScene(g: SceneCtx): void {
   const { ctx, W, t } = g;
-  paintStage(ctx, W, g.H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
+  paintStage(ctx, W, g.H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'The character of a return matters as much as its size', W * 0.10, 220, W * 0.8, t / 2400, { kickerText: 'Act II · Mechanics' });
   const rows = [
     { label: 'Bond interest', tag: 'ORDINARY', tone: 'down', note: 'taxed like salary' },
@@ -765,7 +777,7 @@ export function characterMatrixScene(g: SceneCtx): void {
 // ── G4 — THE signature curve ($2M, 8% vs 6%, gold gap) ──────────────────────
 export function signatureCurveScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
-  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 }, tone: 'gold' }); // U5 (audit) — gold key pool so the figure separates from the room
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 }, tone: 'gold' }); // U5 (audit) — gold key pool so the figure separates from the room
   goldDust(ctx, W, H, t, 21, 1.2);
   panelTitle(ctx, 'Same portfolio. Same market. Twenty-five years.', W * 0.12, 190, W * 0.76, t / 2400, { kickerText: 'The arithmetic' });
 
@@ -932,8 +944,12 @@ export function signatureCurveScene(g: SceneCtx): void {
         c.fillText('THE TAX LINE', -sz / 2 + 26, h / 2 - 16);
       },
     },
-    holdWhen: (si) => si >= 4,
-    holdCatchSi: 4,
+    // U4 split — the "It's arithmetic." + lever sentences cut to the face-cam,
+    // so this beat speaks four sentences (0-3) and the $5.1M badge catch lands
+    // on sentence 3 ("The five point one million … isn't a scare number") —
+    // the catch now fires on the sentence that NAMES the number.
+    holdWhen: (si) => si >= 3,
+    holdCatchSi: 3,
     focal: (si) => si >= 3
       ? { x: chartX + chartW - 260 + 330 + 6, y: chartY + 115 }
       : { x: px(Math.max(0, nShown - 1)), y: py(2 * Math.pow(1.08, Math.max(0, nShown - 1))) },
@@ -943,7 +959,7 @@ export function signatureCurveScene(g: SceneCtx): void {
 // ── the benchmark to beat (0.3%/yr) ──────────────────────────────────────────
 export function benchmarkBarScene(g: SceneCtx): void {
   const { ctx, W, t } = g;
-  paintStage(ctx, W, g.H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
+  paintStage(ctx, W, g.H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'Before you buy complexity, beat this benchmark', W * 0.10, 220, W * 0.8, t / 2400, { kickerText: 'The floor' });
   // AUDIT R-02 — D17 sentence-cadence wiring: sentences 0-2 own the
   // benchmark bar ("beat that benchmark" is sentence 2), sentence 3+ the

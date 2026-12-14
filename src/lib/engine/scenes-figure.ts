@@ -54,6 +54,7 @@ function convergeRodTip(
 }
 import { PALETTE, rgba, tagGraphic, glassCard, goldFillText, setFont, FONT_DISPLAY, FONT_UI } from './theme';
 import { clamp01, clamp, easeOutCubic } from './easing';
+import { impactRing } from './fx'; // U6-1 — the point-and-mark landing ring
 
 /** U1c (frame-quality audit) — the pointer render-gate probe. dataSceneFigure
  *  publishes the resolved rod tip + focal datum every frame; the QA harness
@@ -592,13 +593,50 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     rAU: pose.rAU - (walking ? walking.pose.rAU : posePrev.rAU),
   };
 
+  // U6-1 (visual review Part 3) — two-stage pointer grammar: the laser reads
+  // as an instrument at 300-500px; stretched to 600-1000px it degrades into a
+  // chart scratch (verified 401.1s signatureCurve, 558.6s tlhMechanic,
+  // 604.1s washSale). Beyond rodScreen + 260px the beam is suppressed: the
+  // arm stays extended toward the datum (the solve already aims it), the
+  // drawn rod carries the sight line, and a landing ring + dot mark the
+  // datum — the market-standard point-and-mark grammar.
+  // (Computed BEFORE the convergence pass so far-datum arms also converge:
+  // without it the solve's wrist-band clamp parked the rod pointing at the
+  // floor on raised datums — caught on the C3c after-render at 276.8s.)
+  const rodScreen = ROD_LEN_LOCAL * rigScale;
+  let rodUnsafe = false; // U6-1 — the rod points off-frame even at base solve
+  const farDatum = !!(laserOn && armFocal && !walking && !holding
+    && Math.hypot(armFocal.x - px, armFocal.y - groundY) >= rodScreen + 260);
+  if (farDatum) laserOn = false;
+
   // UPG-7b — second convergence pass with the real velocity term (the
   // wrist follow-through rides the drawn axis); a miss >150px hands the
-  // sight line to the laser (the one-pointer law).
-  if (!laserOn && focal && !walking && !holding && !opts.avoid && (opts.mode ?? 'point') === 'point') {
-    convergeRodTip(pose, px, groundY, rigScale, armFocal, vel.rAL, tipLenLocal);
-    const tipNow = rodTipScreen(pose, px, groundY, rigScale, vel.rAL, 'point', tipLenLocal);
-    if (Math.hypot(tipNow.x - armFocal.x, tipNow.y - armFocal.y) > 92) laserOn = true;
+  // sight line to the laser (the one-pointer law). U6-1: far datums converge
+  // too — the arm aims at the datum even when the ring carries the mark.
+  if ((!laserOn || farDatum) && focal && !walking && !holding && !opts.avoid && (opts.mode ?? 'point') === 'point') {
+    // U6-1 gate-fix — converge at a FRAME-CLAMPED datum in mark mode: a high
+    // off-frame datum (growthCurves endpoint, taxManaged card) drove the full
+    // rod past the top edge (probe caught tips at y −19..−63). The arm aims
+    // at the clamped point; the landing ring still marks the TRUE datum.
+    const aimDatum = farDatum
+      ? { x: clamp(armFocal.x, 140, 1780), y: clamp(armFocal.y, 130, 760) }
+      : armFocal;
+    const pre = { rAU: pose.rAU, rAL: pose.rAL };
+    convergeRodTip(pose, px, groundY, rigScale, aimDatum, vel.rAL, tipLenLocal);
+    let tipNow = rodTipScreen(pose, px, groundY, rigScale, vel.rAL, 'point', tipLenLocal);
+    // U6-1 gate-fix — a far-datum convergence can still swing the full rod
+    // past the frame edge (taxManaged probe: tips at y −19..−63). Revert to
+    // the pre-convergence channels when the tip leaves the safe band: the
+    // landing ring marks the datum, the arm stays composed. If the BASE solve
+    // itself points the rod off-frame (diDecay's high cost-line datum), the
+    // rod is flagged unsafe and hidden — the ring alone carries the mark.
+    rodUnsafe = false;
+    if (farDatum && (tipNow.y < 90 || tipNow.y > groundY - 20 || tipNow.x < 90 || tipNow.x > 1830)) {
+      pose.rAU = pre.rAU;
+      pose.rAL = pre.rAL;
+      tipNow = rodTipScreen(pose, px, groundY, rigScale, vel.rAL, 'point', tipLenLocal);
+      rodUnsafe = tipNow.y < 90 || tipNow.y > groundY - 20 || tipNow.x < 90 || tipNow.x > 1830;
+    } else if (!farDatum && Math.hypot(tipNow.x - armFocal.x, tipNow.y - armFocal.y) > 92) laserOn = true;
   }
   // U-13 — the windup rides AFTER the convergence passes (so it cannot be
   // undone) and suppresses the laser for its 240ms: the reach-back is a
@@ -617,10 +655,18 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   // rod is drawn there — the gate checks the hand that actually renders).
   POINTER_PROBE.stance = { px, rig: rigScale };
   if (focal && !walking && !holding && !opts.avoid) {
-    const probeLen = (opts.mode ?? 'point') === 'point' ? (laserOn ? 16 : tipLenLocal) : 0;
+    // U6-1 — when the rod is hidden (laser replaces it, or the off-frame
+    // guard fired), the probe publishes the near-hand origin (16 local): the
+    // instrument that actually renders is at the hand, and the gate checks
+    // THAT, not a rod that is not on screen.
+    const probeLen = (opts.mode ?? 'point') === 'point' ? (laserOn || rodUnsafe ? 16 : tipLenLocal) : 0;
     POINTER_PROBE.tip = rodTipScreen(pose, px, groundY, rigScale, vel.rAL, 'point', probeLen);
     POINTER_PROBE.datum = { ...focal };
-    POINTER_PROBE.laserOn = laserOn;
+    // U6-1 — a far datum in point-and-mark mode still carries the sight line
+    // by INSTRUMENT (ring + rod): publish laser semantics so the QA gate
+    // checks the instrument path (beam/obstacles), not impossible rod-tip
+    // contact with a datum beyond reach.
+    POINTER_PROBE.laserOn = laserOn || farDatum;
     // U2 Law 3 — the gate exempts the whole HAND-TRANSIT window (260ms look
     // lead + ~630ms arc chase): during transit the tip is BETWEEN datums by
     // design; the gate's job is catching settled wrong aim.
@@ -647,18 +693,41 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     ? beamDatum(tip16Pre, armFocal, opts.beamObstacles)
     : null;
   const rodKept = !!(beamPre && beamPre.suppressed && beamPre.tipInsideRect);
+  // U1-3 + U6-1 — when the sight line toward a far datum crosses a DECLARED
+  // obstacle (the measured title rect, a card), the drawn ROD would strike
+  // through it exactly like the retired beam (the turnoverBars strikethrough
+  // class). In point-and-mark mode the rod hides and the landing ring marks
+  // the datum instead — the arm still aims, nothing crosses the words.
+  const rodCrossesObstacle = !!(farDatum && beamPre && !beamPre.suppressed
+    && armFocal && Math.hypot(beamPre.x - armFocal.x, beamPre.y - armFocal.y) > 40);
   tagGraphic('figure', () => drawStickman(ctx, px, groundY, rigScale, t, {
     pose: walking ? walking.pose : pose,
-    faceScale: 1.25, // UP-1a (report): the data-scene head drops to ≤ ~18% of the rendered figure (was 1.7 → chibi read). Face legibility is carried by the calm-pass aperture + glasses rims, and the rim light, not by head mass. (Benchmark: premium figure 6.5-7.5 heads.)
+    faceScale: 1.45, // U2-2 (visual review Part 3) — the data-rig face floor: at 1.25 the head rendered ~55px and the face was a smudge on phones; 1.45 keeps the glasses+hair signature legible while staying far from the chibi read
     reflection: true,
-    rimBoost: 0.12, // S5/U5 (audit) — the figure separates from the navy room at phone brightness (was 0.05, sub-perceptual)
+    rimBoost: 0.26, // U2-1 (visual review Part 3) — rim raise 0.12→0.26 completes the suit value lift: the figure becomes the brightest saturated object in data frames
     vel,
-    hideRod: laserOn && !rodKept, // P-1 — the laser replaces the baton beyond reach (kept when the beam is suppressed inside the datum's own rect)
+    hideRod: (laserOn && !rodKept) || rodCrossesObstacle || rodUnsafe, // P-1 one-pointer + U1-3 title protection + U6-1 off-frame guard
     rodGold: true, // U-14 — data scenes carry the gold chart-layer instrument; the ivory baton stays the chapter-card prop
     impactT: holding && holdAge >= 0 && holdAge < 900
       ? t - (sentenceT ?? 0) + 250
       : (opts.impactNear ? opts.impactNear(px) : opts.impactT),
   }, opts.seed ?? 11));
+
+  // U6-1 — the point-and-mark landing: ring + dot ON the datum, drawn after
+  // the figure so the mark rides over the chart exactly where the sight line
+  // ends (the beam class this replaces never rendered a mark at this range).
+  if (farDatum && armFocal) {
+    const aR = clamp01((sentenceT ?? 0) / 200) * (speaking ? 0.95 : 0.5);
+    if (aR > 0.02) {
+      impactRing(ctx, armFocal.x, armFocal.y, Math.max(0, (sentenceT ?? 0) % 900), 26, 54, aR * 0.85, PALETTE.gold);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(armFocal.x, armFocal.y, 3.4, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(PALETTE.goldBright, aR);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
 
   // U7 — the caught element: falls the last 28px into the cupped palm, takes
   // a damped settle bounce, and a contact shadow gathers under it. Paints

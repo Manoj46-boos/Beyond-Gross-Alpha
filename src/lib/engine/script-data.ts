@@ -90,7 +90,7 @@ export const SCRIPT: ChapterSpec[] = [
         vo: 'Today: the four levers that close the gap, the real numbers behind each one, and where the tax-alpha industry is selling you something — because some of it is.',
         pauseAfter: 320,
         voStyle: 'neutral',
-        scene: { type: 'host', sceneKey: 'c0-intro', headline: 'Four levers. Real numbers. Both sides.', kicker: 'Episode 3 · After-Tax Returns', gesture: 'present', entrance: 'walk', walkMs: 2800, companion: { kind: 'coin' } },
+        scene: { type: 'host', sceneKey: 'c0-intro', headline: 'Four levers. Real numbers. Both sides.', kicker: 'Episode 3 · After-Tax Returns', gesture: 'present', entrance: 'walk', walkMs: 4200, companion: { kind: 'coin' } },
       },
       {
         // UP-6 (report): mid-beat sceneKey split — the intro becomes TWO
@@ -197,7 +197,11 @@ export const SCRIPT: ChapterSpec[] = [
         pauseAfter: 400,
         voStyle: 'reveal',
         source: S3,
-        scene: { type: 'taxRates', sceneKey: 'c3-rates2', closeup: { x: 140, y: 290, w: 1640, h: 560 } },
+        // U1-2 (visual review Part 3) — a one-sentence beat can only produce
+        // sentenceIdx 0, so the generic si%3 mapping lit the 40.8% short-term
+        // plate while the VO spoke California and the stacked 54.1% bracket
+        // bar never fired. The beat declares its plate explicitly.
+        scene: { type: 'taxRates', sceneKey: 'c3-rates2', hotPlate: 2, closeup: { x: 140, y: 290, w: 1640, h: 560 } },
       },
       {
         vo: 'Now vary one thing: turnover. Sell and replace five percent of the portfolio a year — barely trading — and taxes shave about zero point seven percentage points off your annual return. Turn over the whole portfolio every year — normal for many active funds — and the drag nearly triples, to about one point nine.',
@@ -223,13 +227,25 @@ export const SCRIPT: ChapterSpec[] = [
         scene: { type: 'characterMatrix', sceneKey: 'c3-character' },
       },
       {
-        vo: 'Now scale it up. Two million, eight percent gross, twenty-five years: thirteen point seven million if the full return compounds. Let two points a year leak — roughly Schwab\'s high-turnover drag at top rates — and you compound at six: eight point six million. The five point one million from the opening isn\'t a scare number. It\'s arithmetic. And the first lever to stop it costs nothing to implement.',
+        // U4 (visual review Part 3) — the $5.1M reveal splits: the chart beat
+        // keeps sentences 0-3 (the badge catch now fires on the sentence that
+        // NAMES the number), and "It's arithmetic." cuts to the face-cam.
+        vo: 'Now scale it up. Two million, eight percent gross, twenty-five years: thirteen point seven million if the full return compounds. Let two points a year leak — roughly Schwab\'s high-turnover drag at top rates — and you compound at six: eight point six million. The five point one million from the opening isn\'t a scare number.',
         pauseAfter: 440,
         voStyle: 'reveal',
         dropOut: true,
         source: S3,
         gestures: { 1: 'present', 3: 'weigh' },
         scene: { type: 'signatureCurve', sceneKey: 'c3-signature', closeup: { x: 600, y: 240, w: 1300, h: 560 }, hold: 4200 },
+      },
+      {
+        // U4 — face-cam insert 2 of 3: the reveal said to camera at rig 4.4.
+        vo: 'It\'s arithmetic. And the first lever to stop it costs nothing to implement.',
+        pauseAfter: 440,
+        voStyle: 'reveal',
+        dropOut: true,
+        source: S3,
+        scene: { type: 'hostFace', sceneKey: 'c3-signature-arithmetic' },
       },
     ],
   },
@@ -329,13 +345,25 @@ export const SCRIPT: ChapterSpec[] = [
         scene: { type: 'decayCurve', sceneKey: 'c5-decay' },
       },
       {
-        vo: "One more warning, from the SEC's own files. In 2023, Betterment paid nine million dollars over its tax-loss harvesting service — coding errors and undisclosed changes that cost more than twenty-five thousand client accounts roughly four million dollars in tax benefits. The strategy was real. The execution wasn't. Tax alpha you can't verify is just a brochure.",
+        // U4 (visual review Part 3) — the SEC verdict splits: the case beat
+        // keeps sentences 0-3 (the $9M plate catch lands on "The execution
+        // wasn't."), and the verdict line cuts to the face-cam.
+        vo: "One more warning, from the SEC's own files. In 2023, Betterment paid nine million dollars over its tax-loss harvesting service — coding errors and undisclosed changes that cost more than twenty-five thousand client accounts roughly four million dollars in tax benefits. The strategy was real. The execution wasn't.",
         pauseAfter: 560,
         voStyle: 'reveal',
         musicOut: true,
         source: S11,
         gestures: { 1: 'count', 3: 'open' },
         scene: { type: 'secCase', sceneKey: 'c5-sec' },
+      },
+      {
+        // U4 — face-cam insert 1 of 3: the SEC verdict said to camera.
+        vo: 'Tax alpha you can\'t verify is just a brochure.',
+        pauseAfter: 560,
+        voStyle: 'urgent',
+        musicOut: true,
+        source: S11,
+        scene: { type: 'hostFace', sceneKey: 'c5-sec-verdict' },
       },
       {
         vo: '',
@@ -452,22 +480,42 @@ export const SCRIPT: ChapterSpec[] = [
         scene: { type: 'longShort', sceneKey: 'c7-ls', closeup: { x: 90, y: 300, w: 1760, h: 480 }, editMap: [1] },
       },
       {
-        // UP-6 (report): the evidence + verdict sentences cut to their own
-        // composition (chart recedes, verdict card owns the frame) instead of
-        // one 29.7s layout at 9.9s/state — the pacing gate's flag.
-        vo: 'The engineering is real: a peer-reviewed 2020 study in the Financial Analysts Journal found the structure more tax-efficient than comparable long-only active strategies — and later simulations found the tax benefit can be worth more than double the pre-tax return it sacrifices.',
+        // UP-6 (report) + U8-2 (visual review Part 3) — the 20.4s single-
+        // sentence hold splits into TWO beats: the evidence sentence (chart
+        // full ink, stage 0) and the verdict sentence (c7-ls2b — verdict-full
+        // composition from sentence 0 via phaseLS/stageLS). Same words; the
+        // em-dash becomes the beat boundary, so VO length is unchanged.
+        vo: 'The engineering is real: a peer-reviewed 2020 study in the Financial Analysts Journal found the structure more tax-efficient than comparable long-only active strategies.',
         pauseAfter: 380,
         voStyle: 'reveal',
         source: S21,
-        gestures: { 0: 'sweep', 1: 'weigh' },
-        scene: { type: 'longShort', sceneKey: 'c7-ls2', closeup: { x: 90, y: 300, w: 1760, h: 480 }, editMap: [1] }, // U5/P1 + UP-6 — verdict-full composition from the study sentence
+        gestures: { 0: 'sweep' },
+        scene: { type: 'longShort', sceneKey: 'c7-ls2', closeup: { x: 90, y: 300, w: 1760, h: 480 }, editMap: [1] },
       },
       {
-        vo: 'But in April 2026, Elm Wealth — the quant firm founded by Victor Haghani of Long-Term Capital Management fame — ran the numbers on the typical pitch. Base case: fees consumed more than half the tax benefit, and the investor ended with a lower after-tax expected return than if she had just sold the stock, paid the tax, and bought an index fund.',
+        vo: 'And later simulations found the tax benefit can be worth more than double the pre-tax return it sacrifices.',
+        pauseAfter: 380,
+        voStyle: 'reveal',
+        source: S21,
+        gestures: { 0: 'weigh' },
+        scene: { type: 'longShort', sceneKey: 'c7-ls2b', closeup: { x: 90, y: 300, w: 1760, h: 480 }, phaseLS: 2, stageLS: 2, editMap: [0] }, // U8-2 — verdict-full from sentence 0
+      },
+      {
+        // U8-2 (visual review Part 3) — the 13.9s/state hold splits: the setup
+        // sentence keeps the panel beat, and the base-case verdict sentence
+        // gets its own cut with the verdict stage (panel + coin) from si 0.
+        vo: 'But in April 2026, Elm Wealth — the quant firm founded by Victor Haghani of Long-Term Capital Management fame — ran the numbers on the typical pitch.',
         pauseAfter: 320,
         voStyle: 'reveal',
         source: S19,
         scene: { type: 'elmVerdict', sceneKey: 'c7-elm', editMap: [2] },
+      },
+      {
+        vo: 'Base case: fees consumed more than half the tax benefit, and the investor ended with a lower after-tax expected return than if she had just sold the stock, paid the tax, and bought an index fund.',
+        pauseAfter: 320,
+        voStyle: 'reveal',
+        source: S19,
+        scene: { type: 'elmVerdict', sceneKey: 'c7-elm-b', stageElm: 2, editMap: [0] }, // U8-2 — verdict panel + coin from sentence 0
       },
       {
         // UP-6 (report): the coin-flip payoff sentence is its own cut — the
@@ -544,12 +592,25 @@ export const SCRIPT: ChapterSpec[] = [
         scene: { type: 'circleBack', sceneKey: 'c8-circle', mode: 'comments' },
       },
       {
-        vo: 'Gross returns are what you brag about. After-tax returns are what you spend. The market doesn\'t keep score of what you earned. Only what you kept.',
+        // U4 (visual review Part 3) — the closing lines split: the composed
+        // type + earned/kept bar keep sentences 0-2, and the film's last line
+        // ("Only what you kept.") cuts to the face-cam — the emotional close
+        // the format was missing.
+        vo: 'Gross returns are what you brag about. After-tax returns are what you spend. The market doesn\'t keep score of what you earned.',
         pauseAfter: 800,
         voStyle: 'reveal',
         musicOut: true,
         dropOut: true,
         scene: { type: 'finalLines', sceneKey: 'c8-final', closeup: { x: 130, y: 160, w: 1790, h: 680 } },
+      },
+      {
+        // U4 — face-cam insert 3 of 3: the last line said to camera.
+        vo: 'Only what you kept.',
+        pauseAfter: 800,
+        voStyle: 'calm',
+        musicOut: true,
+        dropOut: true,
+        scene: { type: 'hostFace', sceneKey: 'c8-final-kept' },
       },
       {
         vo: '',

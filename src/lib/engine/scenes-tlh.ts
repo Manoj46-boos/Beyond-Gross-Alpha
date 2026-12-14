@@ -20,7 +20,7 @@ const LOC_COLUMNS = [
 ];
 export function locationMapScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
-  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'Asset location. Not allocation — location.', W * 0.10, 210, W * 0.8, t / 2400, { kickerText: 'Lever 1' });
   // A5/U-10 fix (frame-review §A5/P2.5) — at rig 2.1 the figure silhouette
   // reaches ≈430px at rest; the columns shift right and narrow so the
@@ -128,7 +128,7 @@ export function locationMapScene(g: SceneCtx): void {
 // ── trap tile (muni in IRA) ──────────────────────────────────────────────────
 export function trapTileScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
-  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'Two traps the pros still step in', W * 0.10, 210, W * 0.8, t / 2400, { kickerText: 'Lever 1 · Traps' });
   // inside spring transforms; a takeaway inside them would land off-canvas)
   // AUDIT §3.2 — D17 sentence-cadence wiring: sentences 0-1 walk the trap
@@ -233,7 +233,7 @@ export function trapTileScene(g: SceneCtx): void {
 // ── IRA reality donut ($700k yours / $300k theirs) ───────────────────────────
 export function iraSplitScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
-  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'A million in a traditional IRA is not a million', W * 0.10, 210, W * 0.8, t / 2400, { kickerText: 'Lever 1 · Trap two' });
   // AUDIT R-02 — D17 sentence-cadence wiring: sentence 0 owns the donut
   // split, sentence 1 the "$700,000 — yours" legend, sentence 2 the
@@ -311,7 +311,7 @@ export function iraSplitScene(g: SceneCtx): void {
 // ── location value (30 vs 45+ bps) ───────────────────────────────────────────
 export function bpsCompareScene(g: SceneCtx): void {
   const { ctx, W, t } = g;
-  paintStage(ctx, W, g.H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
+  paintStage(ctx, W, g.H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'Real money — but modest, and capped', W * 0.10, 220, W * 0.8, t / 2400, { kickerText: 'Lever 1 · What it’s worth' });
   // AUDIT §3.2 — D17 sentence-cadence wiring: sentence 1 walks the Vanguard
   // bar, 2 the Goldman bar, 3+ the capped-note — the listening element lifts,
@@ -390,7 +390,7 @@ export function bpsCompareScene(g: SceneCtx): void {
 // ── TLH mechanic (sell red → gold token → replacement) ───────────────────────
 export function tlhMechanicScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
-  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 }, tone: 'gold' }); // U5 (audit) — gold key pool so the figure separates from the room
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 }, tone: 'gold' }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'Sell the loss. Keep the exposure. Bank the tax asset.', W * 0.10, 210, W * 0.8, t / 2400, { kickerText: 'Lever 2 · The mechanic' });
 
   const stepW = W * 0.24;
@@ -539,7 +539,7 @@ export function tlhMechanicScene(g: SceneCtx): void {
 // ── wash sale (61-day calendar bracket + destroyed loss) ─────────────────────
 export function washSaleScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
-  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'The wash-sale rule: a 61-day window', W * 0.10, 210, W * 0.8, t / 2400, { kickerText: 'Lever 2 · The guardrail' });
   // U11 (review fix #60) — the 42.9s hold is now TWO scenes: the calendar
   // bracket phase and the destroyed-loss phase (script-data splits the beat
@@ -749,7 +749,7 @@ export function washSaleScene(g: SceneCtx): void {
 // ── G6 — FAJ waterfall ───────────────────────────────────────────────────────
 export function waterfallScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
-  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'The independent benchmark: 1.08% → what actually survives', W * 0.10, 210, W * 0.8, t / 2400, { kickerText: 'Lever 2 · FAJ 76(3), 2020' });
   // AUDIT R-02 — D17 sentence-cadence wiring: sentences 0-1 set up the study
   // (side note leads), sentences 2-4 walk the columns (chart leads). The
@@ -865,7 +865,7 @@ export function waterfallScene(g: SceneCtx): void {
 // ── era bars (volatility feeds it) ───────────────────────────────────────────
 export function eraBarsScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
-  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 } }); // U5 (audit) — gold key pool so the figure separates from the room
   // FIX F1 — capture the title block's MEASURED bottom: the verdict's y is
   // derived from it, never a fixed 190 (which shared the title band on every
   // play of the Act IV centerpiece).
@@ -950,7 +950,7 @@ export function eraBarsScene(g: SceneCtx): void {
 // ── vendor vs independent ────────────────────────────────────────────────────
 export function vendorCompareScene(g: SceneCtx): void {
   const { ctx, W, t } = g;
-  paintStage(ctx, W, g.H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
+  paintStage(ctx, W, g.H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'Both are real. Only one is disinterested.', W * 0.10, 220, W * 0.8, t / 2400, { kickerText: 'Lever 2 · Read the footnote' });
   const cards = [
     // Reviewer fix (occlusion pass) — the independent plate shifts right of
@@ -1007,7 +1007,7 @@ export function vendorCompareScene(g: SceneCtx): void {
 // ── Wealthfront production case ──────────────────────────────────────────────
 export function wealthfrontCaseScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
-  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 }, tone: 'gold' }); // U5 (audit) — gold key pool so the figure separates from the room
+  paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 }, tone: 'gold' }); // U5 (audit) — gold key pool so the figure separates from the room
   goldDust(ctx, W, H, t, 33, 0.9);
   panelTitle(ctx, 'In production: the frequency argument in one number', W * 0.10, 210, W * 0.8, t / 2400, { kickerText: 'Lever 2 · Wealthfront, 2025' });
   // two stat plates (chart lives INSIDE the second card, below its label)
@@ -1088,7 +1088,7 @@ export function wealthfrontCaseScene(g: SceneCtx): void {
 // ── decay curve (tax alpha decays) ───────────────────────────────────────────
 export function decayCurveScene(g: SceneCtx): void {
   const { ctx, W, t } = g;
-  paintStage(ctx, W, g.H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.38 } }); // U5 (audit) — gold key pool so the figure separates from the room
+  paintStage(ctx, W, g.H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'Tax alpha decays — deferral, not forgiveness', W * 0.10, 220, W * 0.8, t / 2400, { kickerText: 'Lever 2 · The catch' });
   // AUDIT R-02 — D17 sentence-cadence wiring, full walk: sentence 0 owns the
   // ~8% annotation, sentences 1-2 walk the decay curve itself (the ping
@@ -1305,7 +1305,7 @@ export function secCaseScene(g: SceneCtx): void {
     // RELEASES at the verdict sentence (si 4): he stands back up and catches
     // the case's verdict plate — "SEC · $9M" — into the cupped palm. The
     // stamp's impact beat keeps the duck while it lands.
-    avoid: t > 3200 && (g.sentenceIdx ?? 0) < 4,
+    avoid: t > 3200 && (g.sentenceIdx ?? 0) < 3, // U4 split — the release moves up one sentence with the verdict cut
     avoidSince: 3200, // FLAW B10 — keys the visible lean-away flinch
     impactT: 3200,
     // FLAW A5 / UPG R4a — the press card is a declared obstacle: the beam can
@@ -1322,7 +1322,15 @@ export function secCaseScene(g: SceneCtx): void {
     // U6 — the verdict plate caught at the final sentence (report U6: he
     // picks the verdict up; the case's payoff is IN his hand).
     hold: { size: 300, draw: (c, sz) => heroPlate(c, sz, 'SEC · $9M', 'BETTERMENT, 2023') },
-    holdWhen: (si) => si >= 4, holdCatchSi: 4,
-    holdRestDy: 180, // the caught plate sits at belly height, clear of the face (the U8 touch-up law)
+    // U1-6 (visual review Part 3) — the caught plate landed while the press
+    // card was still at full ink and its label row overlapped the card's
+    // "25,000+ client accounts affected" line (baselines 17px apart, 126px
+    // x-overlap, verified 790.3s — and invisible to the 5s QA grid). The catch
+    // now starts AFTER the card recedes, and the plate rests deeper at belly
+    // height so label and card text can never share a band. U4 split: the
+    // verdict sentence ("Tax alpha you can't verify…") cuts to the face-cam,
+    // so this beat speaks four sentences and the catch lands on the last.
+    holdWhen: (si) => si >= 3, holdCatchSi: 3,
+    holdRestDy: 220,
   });
 }

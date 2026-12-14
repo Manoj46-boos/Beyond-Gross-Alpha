@@ -68,7 +68,12 @@ export const ROD_LEN_LOCAL = 132; // UP-1a: rod follows the longer arm
 // FIX C6 (frame audit) — three clearly separated values per garment group.
 // The old #43598A lit tone collapsed torso and legs into one navy value; the
 // raised lit tone + wider lit band restore a lit/mid/shadow read on camera.
-const SUIT = { lit: '#5568AC', mid: '#2C3B63', dark: '#161F3A', ink: '#0E1426' }; // S5/U5 (audit) — lit band one value step up so the suit reads against bg2 at phone brightness
+// U2-1 (visual review Part 3) — the character value kit: the suit lifts two
+// full value steps against bg2 (#101A30) so the presenter stops losing the
+// contrast contest with the navy room at data rig (~70% of runtime). Same navy
+// family, no hue jump — the key pool widening (stage.ts) and rimBoost raise
+// complete the separation.
+const SUIT = { lit: '#6C80C8', mid: '#38497A', dark: '#1B2748', ink: '#0E1426' };
 /** Phase 1 — the ONE ink: every silhouette in the frame (figure, props,
  *  glowLine charts) shares this contour weight and colour. */
 const INK = 'rgba(14,20,38,0.92)';
@@ -394,13 +399,18 @@ const GESTURES: Gesture[] = [
   { name: 'rest',      rAU: 8, rAL: 10, lAU: -13, lAL: 11, lean: 0, torsoTilt: 0.5, shoulderTilt: 0, headTilt: 0, brow: 0, smile: 0.08 },
   { name: 'sweep',     rAU: 60, rAL: 34, lAU: -30, lAL: -34, lean: 2.5, torsoTilt: 1, shoulderTilt: 3, headTilt: 2, brow: 0.3, smile: 0.18 },
   // U3 — the four SIGNATURE gestures the audience learns (the body's brand):
-  { name: 'leanin',    rAU: 30, rAL: 40, lAU: -18, lAL: 20, lean: 5.5, torsoTilt: 4, shoulderTilt: 5, headTilt: 3, brow: 0.3, smile: 0.2 },
-  // the secret lean-in — a real 5.5° forward lean held for the secret's duration
-  { name: 'verdict',   rAU: 22, rAL: 16, lAU: -22, lAL: -14, lean: 1, torsoTilt: 0, shoulderTilt: 1, headTilt: 0, brow: 0.4, smile: 0.22 },
+  // U3-1 (visual review Part 3) — the old deltas (3-8°) sat below the
+  // learnability floor at rig 2.1: viewers could not tell which signature was
+  // playing. Each signature now OWNS one channel exclusively (lean = torso,
+  // verdict = both palms, behind = far-arm hidden, pointcount = tap cadence)
+  // with ≥10° of separation on every visible channel.
+  { name: 'leanin',    rAU: 38, rAL: 46, lAU: -18, lAL: 20, lean: 9.0, torsoTilt: 6.5, shoulderTilt: 7, headTilt: 5, brow: -0.25, smile: 0.05 },
+  // the secret lean-in — a real 9° forward lean held for the secret's duration
+  { name: 'verdict',   rAU: 40, rAL: 24, lAU: -40, lAL: -22, lean: 2, torsoTilt: 0, shoulderTilt: 1, headTilt: 0, brow: 0.7, smile: 0.3 },
   // both-palms-open verdict — nothing hidden, the frame's conclusion
-  { name: 'behind',    rAU: -14, rAL: -20, lAU: -10, lAL: 12, lean: -0.5, torsoTilt: 0, shoulderTilt: -1, headTilt: 1, brow: 0, smile: 0.06 },
+  { name: 'behind',    rAU: -22, rAL: -30, lAU: -10, lAL: 12, lean: -2.5, torsoTilt: 0, shoulderTilt: -1, headTilt: 3, brow: -0.1, smile: 0.02 },
   // hand-behind-back at the quiet beat — the held-silence stance
-  { name: 'pointcount', rAU: 55, rAL: 60, lAU: -8, lAL: 10, lean: 1.8, torsoTilt: 1.5, shoulderTilt: 3, headTilt: 2, brow: 0.15, smile: 0.1 },
+  { name: 'pointcount', rAU: 62, rAL: 72, lAU: -8, lAL: 10, lean: 1.8, torsoTilt: 1.5, shoulderTilt: 3, headTilt: 2, brow: 0.3, smile: 0.1 },
   // point-count on enumerated lists — the index taps once per item through the
   // accent-driven wrist channel (each word strike snaps the pointing hand)
 ];
@@ -518,7 +528,16 @@ export function poseAt(
 
   // gesture spring per channel (150ms behind sentence start handled by spring time)
   const st = Math.max(0, sentenceT);
-  const sp = (from: number, to: number, stiff = 150, damp = 13.5) => springTo(from, to, Math.min(st, 900), stiff, damp);
+  // U3-2 (visual review Part 3) — two-frame pose hold at gesture onset: when
+  // the sentence CHANGES the gesture, the channels snap to the new target for
+  // 66ms (two frames at 30fps) before the spring releases. The classic animator
+  // beat — it makes the change read as intent instead of drift, and it is what
+  // lets the amplified U3-1 signature vocabulary register as a language.
+  const gestureChanged = g.name !== gPrev.name;
+  const holdPose = gestureChanged && st < 66;
+  const sp = holdPose
+    ? (_from: number, to: number, _stiff = 150, _damp = 13.5): number => to
+    : (from: number, to: number, stiff = 150, damp = 13.5): number => springTo(from, to, Math.min(st, 900), stiff, damp);
   p.rAU = sp(gPrev.rAU, g.rAU);
   p.rAL = sp(gPrev.rAL, g.rAL);
   p.lAU = sp(gPrev.lAU, g.lAU);
@@ -636,12 +655,12 @@ export function walkPose(phase: number, speed: number): Pose {
   // arm carriage: swing with the stride, elbows easing as the arm passes the body
   // M-01 — arm counter-swing with a REAL elbow flex of 8–26° across the cycle
   // (speed-independent — the old 14..30·speed read as straight tubes)
-  // FLAW A4 (BGA visual review) — swing ±37.5° → ±26°: with ±28° thighs the old
-  // carriage swung wider than the legs (scissor lunges). Now matched to the leg
-  // swing so the carriage reads, not lurches.
-  p.rAU = 8 + s * 26 * speed;
+  // U5-1 (visual review Part 3) — arm swing ±26° → ±16°, matched to the ±20°
+  // stride: the old carriage + stacked lean/tilt read as a forward lurch with
+  // trailing arms (verified 54.2s filmstrip). Elbow flex unchanged.
+  p.rAU = 6 + s * 16 * speed;
   p.rAL = 26 - 18 * (0.5 + 0.5 * s);
-  p.lAU = -8 + s2 * 26 * speed;
+  p.lAU = -6 + s2 * 16 * speed;
   p.lAL = 26 - 18 * (0.5 + 0.5 * s2);
   // (legs are driven from walkPhase inside legDraw — same phase, same source of truth)
   // swing = fraction of the cycle this leg is OFF the ground (cos < 0); the
@@ -657,9 +676,12 @@ export function walkPose(phase: number, speed: number): Pose {
   // UP-5.2 (review report) — the bob doubles: the 8px drop was sub-perceptual
   // in the walk filmstrip; 12.8px at rig 2.6 registers the weight shift.
   p.rootY = (-12.8 * (0.5 + 0.5 * Math.cos(pp * 2)) + 12.8 * contact) * speed;
-  p.headNod = contact * 2.2 * speed; // the contact nod — weight you can see
-  p.lean = 1.5 * speed;
-  p.torsoTilt = 1.5 * speed;
+  // U5-1 — the contact nod stays (weight), trimmed to 1.4° with the calmer torso
+  p.headNod = contact * 1.4 * speed;
+  // U5-1 — the lurch came from stacked lean+tilt+bob: torsoTilt is ZERO in the
+  // walk (the forward pitch read as falling), lean holds a calm 0.8°.
+  p.lean = 0.8 * speed;
+  p.torsoTilt = 0;
   // AUDIT C-09 — shoulder counter-rotation 7° (was 4° — buried; 7° reads as a
   // real shoulder girdle rotation at rig scales 1.4–2.6)
   p.shoulderTilt = -s * 7;
@@ -1852,7 +1874,7 @@ export function drawStickman(
     // measured 22-27px and took the 4-finger fan, which on a hanging arm read
     // as a downward fork. All rest hands now take the relaxed half-curl
     // branch — a half-fist, never a fork. (Benchmark: 12-principles posing.)
-    drawHand(ctx, wrist.x, wrist.y, handAng, near ? 12.5 : 10.5, near, p.hand ?? 'open', W, inkW, (near ? 12.5 : 10.5) * scale < 30);
+    drawHand(ctx, wrist.x, wrist.y, handAng, near ? 12.5 : 10.5, near, p.hand ?? 'open', W, inkW, (near ? 12.5 : 10.5) * scale < 34); // U2-3 — 30→34px: below ~34 screen px the four-capsule fan turns into the rubber-glove read (verified 54.2s); the half-curl two-mass branch reads as a hand everywhere
     // FIX C11 — the presentation pointer is a REAL PROP: a presenter's baton
     // with an ink shaft 7-9px wide on screen at any rig scale, a gold pommel,
     // ferrule and tip with a rim-light catch, a 3° carriage droop, and a soft
@@ -2005,7 +2027,7 @@ export function drawStickman(
   // off and stroke widths floor higher, so the face stays a face instead of
   // collapsing into a smudge. Host/walk-on scale keeps full detail.
   const headScreenR = HEAD_R * scale * (r.faceScale ?? 1);
-  drawFace(ctx, headX, headY, p.headTilt * 0.6 + lagLean * 0.4, p, t, r.faceScale ?? 1, r.wordTexts ?? [], r.wordTimes ?? [], r.beatT ?? 0, p.look, lagLean, 2.2 / (scale * (r.faceScale ?? 1)), headScreenR < 66 ? 'lo' : 'hi'); // R3 — detail floor 55→66px: at data-scene head sizes the old 'lo' gate stripped the iris/grooming detail that carries the signature read (the S3 cap read)
+  drawFace(ctx, headX, headY, p.headTilt * 0.6 + lagLean * 0.4, p, t, r.faceScale ?? 1, r.wordTexts ?? [], r.wordTimes ?? [], r.beatT ?? 0, p.look, lagLean, 2.2 / (scale * (r.faceScale ?? 1)), headScreenR < 52 ? 'lo' : 'hi'); // U2-2 — the lo-gate drops 66→52px: with the U2-2 face floor (data-rig faceScale 1.45) the face keeps its iris/grooming detail at the size it now renders, so the glasses+hair signature still carries
 
   ctx.restore(); // upper-body strike squash
   ctx.restore();
