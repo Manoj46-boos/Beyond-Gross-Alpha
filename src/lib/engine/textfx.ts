@@ -545,12 +545,18 @@ export function drawStatement(
       // FIX G2 — accent words strike at 1.06x and settle to 1: the hit you feel
       if (isAccent) {
         const strike = 1 + 0.06 * Math.pow(1 - clamp01((local - 240) / 700), 2);
+        // UP-V2r3 (AF-03) — the accent word BREATHES after its strike: the
+        // statement family's gold word cycles ±14% alpha on a 2.2s period so
+        // the hold is never pixel-frozen (the in/mid/end identity flaw). The
+        // breathing rides the line's entrance alpha so late lines stay late.
+        ctx.globalAlpha = a * (0.86 + 0.14 * Math.sin(tMs / 2200 + i * 1.7));
         ctx.save();
         ctx.translate(x + ww / 2, y - size * 0.36);
         ctx.scale(strike, strike);
         ctx.translate(-(x + ww / 2), -(y - size * 0.36));
         ctx.fillText(w, x, y);
         ctx.restore();
+        ctx.globalAlpha = a;
       } else {
         ctx.fillText(w, x, y);
       }

@@ -15,7 +15,7 @@
 import { SceneCtx } from './scene-context';
 import { PALETTE, rgba, setFont, wrapText, glassCard, roundRect, drawAlphaGlyph, chip, FONT_DISPLAY, FONT_UI, kicker, headline, goldRule, tagGraphic } from './theme';
 import { clamp, clamp01, easeOutCubic, easeInOutSine } from './easing';
-import { goldDust, godRays, bokehField, floatY, impactRing, lightBlade } from './fx';
+import { goldDust, godRays, bokehField, floatY, impactRing, lightBlade, focusPing } from './fx';
 import { poseAt, drawStickman, walkIn, applyMood, companionArm, companionArmL, palmPosition, palmScreenSquashed, headBottomScreenY, ROD_LEN_LOCAL, type Pose } from './stickman';
 import { statCard } from './charts';
 import { drawChapterCard } from './textfx';
@@ -52,7 +52,7 @@ export function hostScene(g: SceneCtx): void {
     // frame during the delay-in hold (the walk-in render caught a floating
     // hand at 53.0s). From -480 the whole silhouette INCLUDING the swinging
     // arm clears the left edge until the cross begins.
-    const w = walkIn(t, -480, px, s.walkMs ?? 4200, rigScale, 3, { delayIn: 0.18 });
+    const w = walkIn(t, -700, px, s.walkMs ?? 4200, rigScale, 3, { delayIn: 0.22 }); // UP-V2 — the swing-apex hand cleared -480 but poked at 54.5s (rendered B0-54500); one full stride + a longer hold keeps every limb off-frame until the cross begins
     px = w.x;
     pose = w.pose;
   } else {
@@ -133,6 +133,14 @@ export function hostScene(g: SceneCtx): void {
   const MIN_PLATE_PALM_X = 40 + 105 + 14;
   const palmL = { x: Math.max(MIN_PLATE_PALM_X, px - 140), y: PALM_CHEST_Y };     // left palm (the weigh pair)
   const pointTip = { x: headX + 60, y: 382 };        // pointing fingertip
+  // UP-V2r3 (AF-25 / U2) — the longSolo thirds driver, host edition: beats
+  // that speak ONE sentence over 11s+ (c0-intro 12.8s, c0-intro2 11.8s) key
+  // their companion state to GROUP-TIME thirds instead of the frozen
+  // sentence clock — the elm/longShort fallback law applied to the host, so
+  // the film's two longest single-sentence holds render three felt states.
+  const longSolo = g.sentenceCount === 1 && g.d > 11000;
+  const soloPhase = longSolo ? (g.t < g.d / 3 ? 0 : g.t < (2 * g.d) / 3 ? 1 : 2) : -1;
+  const effSi = soloPhase >= 0 ? soloPhase : (g.sentenceIdx ?? 0);
   const companionOn = !walking && s.gesture !== 'leanIn' && s.gesture !== 'count';
   if (companionOn) {
     // A8 — the arc chase carries the scene-group timestamp (opts.now) so a
@@ -171,7 +179,7 @@ export function hostScene(g: SceneCtx): void {
         pose.lean += 4;
         pose.headNod = Math.max(pose.headNod ?? 0, 1.2);
       }
-    } else if (comp?.kind === 'coin' && (g.sentenceIdx ?? 0) >= 1) {
+    } else if (comp?.kind === 'coin' && effSi >= 1) { // UP-V2r3 — the chip column arrives at the thirds flip on long-solo beats
       // UPG R5b (BGA visual review) — the c0-intro companion SWAPS with the
       // narration: sentence 0 holds the coin, sentences 1+ present the
       // four-lever chip column (the headline highlight already advances per
@@ -186,6 +194,13 @@ export function hostScene(g: SceneCtx): void {
       pose.hand = 'open';
     } else if (comp?.kind === 'coin') {
       companionArm(pose, px, groundY, rigScale, palmR, 'present', { now: t });
+      // UP-V8a (AF-11b / U8) — CONTACT CARRY: a mirrored far-hand cradle was
+      // attempted first (targets -30 then -84 from the coin centre, both
+      // rendered) — the far arm draws BEHIND the torso at this rig, so the
+      // cradle hand is z-ordered out of existence and the slab read survives.
+      // The rendered fix is the finger-wrap overlay on the coin (below): the
+      // fingertips + thumb paint OVER the lower rim, so "resting on the palm"
+      // is contact-true and the disc stops reading as stuck on the chest.
       pose.hand = 'cup'; // S-04 — the fingers close under the token
     } else if (comp?.kind === 'statement') {
       companionArm(pose, px, groundY, rigScale, palmR, 'present', { now: t });
@@ -331,7 +346,7 @@ export function hostScene(g: SceneCtx): void {
   if (companionOn && comp && propEnt > 0 && !s.stat) {
     ctx.save();
     ctx.globalAlpha = propEnt;
-    if (comp.kind === 'coin' && (g.sentenceIdx ?? 0) >= 1) {
+    if (comp.kind === 'coin' && effSi >= 1) { // UP-V2r3 round 2 (AF-25) — the drawn companion follows the thirds clock like the pose branch, or the chip column never renders
       // UPG R5b — the four-lever chip column (the film's own levers), chips
       // staggering in on the sentence clock; the near palm presents the edge.
       // PANEL ROUND 1 — chip 2's label ran past its pill at 26px; short labels
@@ -341,8 +356,12 @@ export function hostScene(g: SceneCtx): void {
         '1 · Location', '2 · Tax-loss harvest',
         '3 · Wrapper', '4 · Advanced tier',
       ];
+      // UP-V2r3 (AF-25) — on long-solo beats the stagger runs from the thirds
+      // flip (t = d/3), not the frozen sentence clock, so the four chips
+      // stagger in as a real second composition
+      const chipClock = soloPhase >= 1 ? (g.t - g.d / 3) : (g.sentenceT ?? 0);
       chips.forEach((label, i) => {
-        const cEnt = clamp01(((g.sentenceT ?? 0) - 200 - i * 300) / 400);
+        const cEnt = clamp01((chipClock - 200 - i * 300) / 400);
         if (cEnt <= 0) return;
         const cyg = colY + i * 82;
         ctx.save();
@@ -413,6 +432,32 @@ export function hostScene(g: SceneCtx): void {
       ctx.lineWidth = 2.2;
       tagGraphic('band', () => ctx.stroke());
       drawAlphaGlyph(ctx, -11, 18, 33, rgba('#5A4512', 0.95), 4.2, 1);
+      // UP-V8a (AF-11b) — the holding hand: the disc painted OVER the cupped
+      // fingers, so contact read as "stuck on the chest" (the rendered t=60s
+      // crop). The wrap paints the fingertips + the opposing thumb OVER the
+      // lower rim — two-value capsules (warm shadow under lit), the same
+      // pair-value rule the rig's hands follow. Painted inside the spin
+      // transform so it tracks the coin's breathing bob exactly.
+      ctx.lineCap = 'round';
+      for (const [fa, fw2] of [[-0.55, 10], [0, 11], [0.55, 10]] as const) {
+        const ax = Math.sin(fa) * 45, ay = Math.cos(fa) * 41;
+        const bx2 = Math.sin(fa) * 21, by2 = Math.cos(fa) * 19;
+        ctx.strokeStyle = '#C6B296';
+        ctx.lineWidth = fw2 + 2.4;
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx2, by2); ctx.stroke();
+        ctx.strokeStyle = '#EFE3CF';
+        ctx.lineWidth = fw2;
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx2, by2); ctx.stroke();
+      }
+      {
+        const ax = 40, ay = 22, bx2 = 16, by2 = 6;
+        ctx.strokeStyle = '#C6B296';
+        ctx.lineWidth = 12.4;
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx2, by2); ctx.stroke();
+        ctx.strokeStyle = '#EFE3CF';
+        ctx.lineWidth = 10;
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx2, by2); ctx.stroke();
+      }
       ctx.restore();
     } else if (comp.kind === 'statement') {
       // mini statement card — the answers, held beside the palm
@@ -505,6 +550,10 @@ export function hostScene(g: SceneCtx): void {
       // centreline, centred over the FK palm position) and the seesaw tilt is
       // raised to a visible ±0.10 rad (≈21px of edge travel at 1080p)
       const tilt = Math.sin(t / 1400) * 0.10;
+      // UP-V2r3 (AF-25) — the long-solo weigh beat (c0-intro2, 11.8s) gets a
+      // real phase-2 event: both plates lift 10px on a 500ms ease with a gold
+      // edge pulse and a landing ping — a felt recomposition at 2/3 of the hold
+      const weighLift = soloPhase === 2 ? easeOutCubic(clamp01((g.t - (2 * g.d) / 3) / 500)) : 0;
       const plate = (p: { x: number; y: number }, label: string, rot: number, seed: number) => {
         ctx.save();
         // P0-6 (L1) — the drawn plate is clamped too: whatever the FK palm
@@ -513,7 +562,7 @@ export function hostScene(g: SceneCtx): void {
         const pxc = Math.max(40 + 128 + 14, p.x);
         // AUDIT C-07 / L13 — the plate sinks 6px deeper so the curled fingers
         // overlap the plate's lower edge: gripped, not stapled at the corners.
-        ctx.translate(pxc, p.y - 52 + floatY(t, seed, 2, 3000));
+        ctx.translate(pxc, p.y - 52 - weighLift * 10 + floatY(t, seed, 2, 3000));
         ctx.rotate(rot);
         // contact shadow on the palm under the plate
         ctx.fillStyle = 'rgba(2,4,9,0.24)';
@@ -525,6 +574,16 @@ export function hostScene(g: SceneCtx): void {
         // half-merged with the suit (verified 89.1s). Held props read as
         // documents — brighter than the suit, under the ink.
         glassCard(ctx, -128, -64, 256, 128, { r: 12, goldEdge: true, fill: 'rgba(255,255,255,0.13)' });
+        // UP-V2r3 (AF-25) — the phase-2 gold edge pulse rides the lift
+        if (weighLift > 0) {
+          ctx.save();
+          ctx.globalAlpha = weighLift * (0.35 + 0.3 * Math.sin(t / 700));
+          ctx.strokeStyle = PALETTE.goldBright;
+          ctx.lineWidth = 2;
+          roundRect(ctx, -128, -64, 256, 128, 12);
+          ctx.stroke();
+          ctx.restore();
+        }
         setFont(ctx, 28, 800, FONT_UI);
         try { (ctx as any).letterSpacing = '2px'; } catch { /* noop */ }
         ctx.fillStyle = PALETTE.ink;
@@ -538,6 +597,8 @@ export function hostScene(g: SceneCtx): void {
       };
       plate(palmRS, comp.right ?? 'EVIDENCE AGAINST', tilt, 7);
       plate(palmLS, comp.left ?? 'EVIDENCE FOR', -tilt, 2);
+      // UP-V2r3 (AF-25) — one landing ping on the flip marks the phase change
+      if (weighLift > 0 && g.t - (2 * g.d) / 3 < 420) focusPing(ctx, palmRS.x, palmRS.y - 130, g.t - (2 * g.d) / 3, 96);
     }
     ctx.restore();
   }
@@ -647,7 +708,7 @@ export function drawChapterWalkOn(
   // AUDIT I-03 — schedule the signature light on chapter-open beats: the
   // volumetric pass sits BEHIND the card on every walk-on (8 cards ≈ 34s of
   // runtime), so the cinematic look is no longer confined to host scenes.
-  godRays(ctx, W, H, tMs, { alpha: 0.20, x: W * 0.30 }); // FLAW A9 — 0.30 → 0.20 (slab read)
+  godRays(ctx, W, H, tMs, { alpha: 0.26, x: W * 0.30, soft: true }); // UP-V3 — soft sheaf (the slab read cut the title on all 8 cards)
   drawChapterCard(ctx, W, H, tMs, durMs, index, title, 0, totalChapters, exitFade);
   const groundY = H * 0.88;
   const rigScale = 2.3;
@@ -679,7 +740,7 @@ export function drawChapterWalkOn(
     // (the render caught his head straddling the left edge at ~0.8s on every
     // card), then crosses in one stride. Zero-slide is preserved because the
     // stride phase rides the same delayed progress (UPG-5).
-    const w = walkIn(tMs, -340, homeX, WALK_MS, rigScale, index, { delayIn: 0.18 });
+    const w = walkIn(tMs, -520, homeX, WALK_MS, rigScale, index, { delayIn: 0.2 }); // UP-V2 — same off-frame guarantee for the chapter-card walk-on (rig 2.3)
     px = w.x;
     pose = w.pose;
   } else if (tMs < EXIT_AT) {

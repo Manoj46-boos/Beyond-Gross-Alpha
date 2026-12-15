@@ -1014,15 +1014,26 @@ function drawFace(
   const smile = p.smile;
   ctx.save();
   if (talk > 0.14 && v !== 'X') {
-    const jaw = Math.max(0, talk - 0.18) * R * 0.15;
+    // UP-V8b (visual review U8 / AF-08) — the APERTURE CLAMP. drawFace's
+    // features are scaled by ctx.scale(faceScale) on top of the rig scale:
+    // at the face-cam rig (6.6 × 1.8 ≈ 11.9× screen) the viseme 'O' envelope
+    // rendered a ~120px-tall aperture — a gasp, not speech (verified on the
+    // three emotional close-ups). The on-screen aperture now caps at ≈48px
+    // (≈20% of the close-up head height — the premium-cartoon ceiling for a
+    // talking mouth envelope); data-rig and host-rig faces are untouched
+    // (their screen scale stays below the cap). inkW arrives as
+    // 2.2 / (scale·faceScale), so the screen scale is recovered from it.
+    const screenScale = inkW > 0 ? 2.2 / inkW : 1;
+    const talkE = talk * Math.min(1, 4.75 / Math.max(1, screenScale));
+    const jaw = Math.max(0, talkE - 0.18) * R * 0.15;
     const myJ = my + jaw;
-    let mw = R * 0.52, mh = R * 0.38 * talk, round = 1;
+    let mw = R * 0.52, mh = R * 0.38 * talkE, round = 1;
     if (v === 'M') { mw = R * 0.16; mh = R * 0.05; }
     else if (v === 'F') { mw = R * 0.30; mh = R * 0.10; round = 0.2; }
-    else if (v === 'E') { mw = R * 0.72; mh = R * 0.18 * talk + 1.5; }
-    else if (v === 'O') { mw = R * 0.34; mh = R * 0.52 * talk; }
-    else if (v === 'L') { mw = R * 0.42; mh = R * 0.30 * talk; }
-    else if (v === 'S') { mw = R * 0.56; mh = R * 0.20 * talk; }
+    else if (v === 'E') { mw = R * 0.72; mh = R * 0.18 * talkE + 1.5; }
+    else if (v === 'O') { mw = R * 0.34; mh = R * 0.52 * talkE; }
+    else if (v === 'L') { mw = R * 0.42; mh = R * 0.30 * talkE; }
+    else if (v === 'S') { mw = R * 0.56; mh = R * 0.20 * talkE; }
     ctx.beginPath();
     ctx.ellipse(mx, myJ, mw, Math.max(1.2, mh), 0, 0, Math.PI * 2);
     ctx.fillStyle = '#4A2E28';
@@ -2603,6 +2614,29 @@ export function rodTipScreen(
   const a = rodAxisDeg(pose, velRAL, mode);
   const tip = pt(wrist.x, wrist.y, a, rodLenLocal);
   return { x: cx + tip.x * scale, y: groundY + tip.y * scale };
+}
+
+// UP-V3r3 (visual review Part 5, the shaft law) — the ROD SHAFT probe: both
+// endpoints of the drawn instrument in SCREEN px, from the same FK path
+// rodTipScreen uses. The misaim law samples this segment against declared
+// text rects, so a rod whose BODY crosses a label (the taxManaged 944s and
+// benchmarkBar 1298s crossings) hides under the same one-pointer law that
+// already governs the tip.
+export function rodShaftScreen(
+  pose: Pose, cx: number, groundY: number, scale: number,
+  velRAL?: number, rodLenLocal: number = ROD_LEN_LOCAL
+): { wrist: { x: number; y: number }; tip: { x: number; y: number } } {
+  const tip = rodTipScreen(pose, cx, groundY, scale, velRAL, 'point', rodLenLocal);
+  const hipY = -(U_LEG + L_LEG) + pose.rootY;
+  const leanR = pose.lean * D2R, tiltR = pose.torsoTilt * D2R;
+  const shX = Math.sin(leanR + tiltR) * TORSO + SHOULDER_HW * 0.74;
+  const shY = hipY - Math.cos(leanR + tiltR) * TORSO + 2;
+  const elbow = pt(shX, shY, pose.rAU, U_ARM);
+  const wrist0 = pt(elbow.x, elbow.y, pose.rAU + pose.rAL, L_ARM);
+  const wrist = wrist0.y < elbow.y - 4
+    ? pt(elbow.x, elbow.y, Math.max(pose.rAU + pose.rAL, pose.rAU + 6), L_ARM)
+    : wrist0;
+  return { wrist: { x: cx + wrist.x * scale, y: groundY + wrist.y * scale }, tip };
 }
 
 // UPG-6 — the head-bottom line in SCREEN px (faceScale-aware): the floor any

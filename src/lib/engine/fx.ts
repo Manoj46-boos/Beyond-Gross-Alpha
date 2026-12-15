@@ -90,9 +90,9 @@ export function bokehField(ctx: CanvasRenderingContext2D, W: number, H: number, 
 // ── volumetric god rays ──────────────────────────────────────────────────────
 export function godRays(
   ctx: CanvasRenderingContext2D, W: number, H: number, t: number,
-  opts: { alpha?: number; x?: number; sway?: number } = {}
+  opts: { alpha?: number; x?: number; sway?: number; soft?: boolean } = {}
 ): void {
-  const { alpha = 0.5, x = W * 0.22, sway = 1 } = opts;
+  const { alpha = 0.5, x = W * 0.22, sway = 1, soft = false } = opts;
   ctx.save();
   ctx.globalCompositeOperation = 'screen';
   ctx.translate(x, -60);
@@ -103,16 +103,32 @@ export function godRays(
     // slab sweeping the chapter cards. Narrower (44+90h) + three nested passes
     // with lateral falloff — a pre-blurred-gradient equivalent of
     // ctx.filter='blur(18px)' (which node-canvas does not reliably support).
-    const w = 44 + h * 90;
+    // UP-V3 — soft mode: the hard-edged polygon shafts read as diagonal
+    // slabs cutting the chapter titles (verified on all 8 rendered cards).
+    // Soft narrows the core, drops the nested-pass amplitudes and re-shapes
+    // the gradient so the shaft peaks mid-height and dies before the floor —
+    // a light sheaf, not a wall.
+    const w = soft ? 22 + h * 42 : 44 + h * 90;
     const off = (h - 0.5) * 640;
-    const a = alpha * (0.16 + 0.10 * Math.sin(t / (3000 + i * 700) + i * 2.2));
+    const a = alpha * (soft ? 0.55 : 1) * (0.16 + 0.10 * Math.sin(t / (3000 + i * 700) + i * 2.2));
     if (a <= 0.01) continue;
     const g = ctx.createLinearGradient(0, 0, 0, H * 1.1);
-    g.addColorStop(0, rgba(PALETTE.goldPale, a * 0.9));
-    g.addColorStop(0.5, rgba(PALETTE.goldBright, a * 0.5));
-    g.addColorStop(1, rgba(PALETTE.gold, 0));
+    if (soft) {
+      g.addColorStop(0, rgba(PALETTE.goldPale, 0));
+      g.addColorStop(0.38, rgba(PALETTE.goldPale, a * 0.9));
+      g.addColorStop(0.62, rgba(PALETTE.goldBright, a * 0.5));
+      g.addColorStop(0.88, rgba(PALETTE.gold, 0));
+      g.addColorStop(1, rgba(PALETTE.gold, 0));
+    } else {
+      g.addColorStop(0, rgba(PALETTE.goldPale, a * 0.9));
+      g.addColorStop(0.5, rgba(PALETTE.goldBright, a * 0.5));
+      g.addColorStop(1, rgba(PALETTE.gold, 0));
+    }
     ctx.fillStyle = g;
-    for (const [wm, am] of [[1, 1], [1.7, 0.35], [2.6, 0.14]] as const) {
+    const passes: Array<[number, number]> = soft
+      ? [[1, 0.55], [1.7, 0.22], [2.6, 0.09]]
+      : [[1, 1], [1.7, 0.35], [2.6, 0.14]];
+    for (const [wm, am] of passes) {
       ctx.globalAlpha = am;
       ctx.beginPath();
       ctx.moveTo(off - (w * wm) / 2, 0);

@@ -19,7 +19,7 @@
  * by a presenter-laser read: dark casing + gold core + landing pulse + dot.
  */
 import { SceneCtx } from './scene-context';
-import { poseAt, drawStickman, applyMood, companionArm, companionArmL, palmPosition, palmScreenSquashed, rodTipScreen, shoulderScreen, armReachPx, walkIn, headBottomScreenY, ROD_LEN_LOCAL, type Pose } from './stickman';
+import { poseAt, drawStickman, applyMood, companionArm, companionArmL, palmPosition, palmScreenSquashed, rodTipScreen, rodShaftScreen, shoulderScreen, armReachPx, walkIn, headBottomScreenY, ROD_LEN_LOCAL, type Pose } from './stickman';
 
 /** UPG-7 — NUMERIC ROD-AIM CORRECTOR. The audit measured 18% of pointer-active
  *  seconds aiming the rod BELOW the datum (the taxRates/turnoverBars class: a
@@ -605,7 +605,7 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   // floor on raised datums — caught on the C3c after-render at 276.8s.)
   const rodScreen = ROD_LEN_LOCAL * rigScale;
   let rodUnsafe = false; // U6-1 — the rod points off-frame even at base solve
-  const farDatum = !!(laserOn && armFocal && !walking && !holding
+  let farDatum = !!(laserOn && armFocal && !walking && !holding
     && Math.hypot(armFocal.x - px, armFocal.y - groundY) >= rodScreen + 260);
   if (farDatum) laserOn = false;
 
@@ -649,6 +649,75 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     laserOn = false;
   }
 
+  // UP-V1 (visual review Part 5) — THE MISAIM LAW. The 92px radial hand-off
+  // to the laser is too loose vertically: a settled tip 44px BELOW its datum
+  // reads on screen as floor-pointing (characterMatrix 357.5-359.5s — tip
+  // hovered 100-180px under the rows for ~2s, between the 5s QA samples),
+  // and a tip inside a declared text rect reads as strikethrough (the rod
+  // has no beamDatum clip of its own — tlhMechanic 558-560.5s rode the panel
+  // title). One law for the drawn instrument: on either condition the rod
+  // hides and the landing ring + dot mark the datum (the one-pointer law).
+  // Runs AFTER the windup so the deliberate reach-back is never misjudged.
+  let pointerMisaimed = false;
+  if (wA <= 0.02 && !laserOn && focal && !walking && !holding && !opts.avoid && (opts.mode ?? 'point') === 'point') {
+    const tipMis = rodTipScreen(pose, px, groundY, rigScale, vel.rAL, 'point', tipLenLocal);
+    if (tipMis.y > armFocal.y + 44) pointerMisaimed = true; // below-datum = floor-pointing class
+    // round 2 — the ABOVE-datum class too: a settled tip >80px past its datum
+    // on the aim line (tlhMechanic 559.3s: the tip rode ~200px above the card
+    // edge into the title band) is a sight line pointing PAST what it
+    // narrates — hidden on the same one-pointer law.
+    if (!pointerMisaimed && tipMis.y < armFocal.y - 80) pointerMisaimed = true;
+    if (!pointerMisaimed && opts.beamObstacles?.length) {
+      for (const o of opts.beamObstacles) {
+        if (tipMis.x > o.x - 8 && tipMis.x < o.x + o.w + 8 && tipMis.y > o.y - 8 && tipMis.y < o.y + o.h + 8) {
+          pointerMisaimed = true; // rod tip inside a declared text/hero rect
+          break;
+        }
+      }
+    }
+    // round 3 — the SHAFT law: the tip can land honest while the rod's BODY
+    // crosses declared text (taxManaged 938-946s crossed the label column;
+    // benchmarkBar 1298s crossed the ghost-row label). The drawn segment
+    // wrist→tip is sampled against the declared rects at a 2px inset so a
+    // corner graze never triggers but a real crossing does. One pointer, one
+    // law: the instrument either lands clean or the ring carries the mark.
+    if (!pointerMisaimed && opts.beamObstacles?.length) {
+      const shaft = rodShaftScreen(pose, px, groundY, rigScale, vel.rAL, tipLenLocal);
+      for (let k = 1; k <= 8 && !pointerMisaimed; k++) {
+        const sx2 = shaft.wrist.x + (shaft.tip.x - shaft.wrist.x) * k / 8;
+        const sy2 = shaft.wrist.y + (shaft.tip.y - shaft.wrist.y) * k / 8;
+        for (const o of opts.beamObstacles) {
+          if (sx2 > o.x + 2 && sx2 < o.x + o.w - 2 && sy2 > o.y + 2 && sy2 < o.y + o.h - 2) {
+            pointerMisaimed = true; // the drawn rod crosses declared text
+            break;
+          }
+        }
+      }
+    }
+    // round 3b — the LASER path obeys the same law: when the beam's sight
+    // line (shoulder→datum) crosses a declared text rect (the gapBars row
+    // labels from the far stance — panel round 2), the beam suppresses and
+    // the steady misaim mark lands ON the true datum instead of a border.
+    if (!pointerMisaimed && laserOn && armFocal && opts.beamObstacles?.length) {
+      const shL = shoulderScreen(pose, px, groundY, rigScale);
+      for (let kL = 1; kL <= 8 && !pointerMisaimed; kL++) {
+        const sxL = shL.x + (armFocal.x - shL.x) * kL / 8;
+        const syL = shL.y + (armFocal.y - shL.y) * kL / 8;
+        for (const o of opts.beamObstacles) {
+          if (sxL > o.x + 2 && sxL < o.x + o.w - 2 && syL > o.y + 2 && syL < o.y + o.h - 2) {
+            pointerMisaimed = true;
+            break;
+          }
+        }
+      }
+      if (pointerMisaimed) { farDatum = true; laserOn = false; }
+    }
+    if (pointerMisaimed) {
+      farDatum = true; // the ring-and-dot mark path carries the sight line
+      laserOn = false;
+    }
+  }
+
   // U1c — publish the resolved pointer tip for the render gate: the drawn
   // baton tip when the baton carries the sight line (point mode), the beam
   // origin when the laser does, and the PALM itself in present/cup mode (no
@@ -666,7 +735,7 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     // by INSTRUMENT (ring + rod): publish laser semantics so the QA gate
     // checks the instrument path (beam/obstacles), not impossible rod-tip
     // contact with a datum beyond reach.
-    POINTER_PROBE.laserOn = laserOn || farDatum;
+    POINTER_PROBE.laserOn = laserOn || farDatum || pointerMisaimed; // UP-V1 — the gate checks the instrument path
     // U2 Law 3 — the gate exempts the whole HAND-TRANSIT window (260ms look
     // lead + ~630ms arc chase): during transit the tip is BETWEEN datums by
     // design; the gate's job is catching settled wrong aim.
@@ -706,7 +775,7 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     reflection: true,
     rimBoost: 0.26, // U2-1 (visual review Part 3) — rim raise 0.12→0.26 completes the suit value lift: the figure becomes the brightest saturated object in data frames
     vel,
-    hideRod: (laserOn && !rodKept) || rodCrossesObstacle || rodUnsafe, // P-1 one-pointer + U1-3 title protection + U6-1 off-frame guard
+    hideRod: (laserOn && !rodKept) || rodCrossesObstacle || rodUnsafe || pointerMisaimed, // P-1 one-pointer + U1-3 title protection + U6-1 off-frame guard + UP-V1 misaim law
     rodGold: true, // U-14 — data scenes carry the gold chart-layer instrument; the ivory baton stays the chapter-card prop
     impactT: holding && holdAge >= 0 && holdAge < 900
       ? t - (sentenceT ?? 0) + 250
@@ -716,6 +785,8 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   // U6-1 — the point-and-mark landing: ring + dot ON the datum, drawn after
   // the figure so the mark rides over the chart exactly where the sight line
   // ends (the beam class this replaces never rendered a mark at this range).
+  // UP-V1 — the misaim path lands here too: a rod that cannot land honest
+  // never draws; the ring always marks the datum the sentence is about.
   if (farDatum && armFocal) {
     const aR = clamp01((sentenceT ?? 0) / 200) * (speaking ? 0.95 : 0.5);
     if (aR > 0.02) {
@@ -727,6 +798,23 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
       ctx.fill();
       ctx.restore();
     }
+  }
+  // UP-V2r3 round 2 (U1/AF-20 panel note) — when the MISAIM law hides the rod
+  // mid-sentence, the transient 900ms ring pulse reads as "no mark at all"
+  // between pulses. The misaim path carries a STEADY mark instead: a 14px
+  // ring + 4px dot at the datum, visible for the whole sentence.
+  if (pointerMisaimed && armFocal && !laserOn) {
+    ctx.save();
+    ctx.strokeStyle = rgba(PALETTE.gold, 0.55);
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(armFocal.x, armFocal.y, 14, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(armFocal.x, armFocal.y, 4, 0, Math.PI * 2);
+    ctx.fillStyle = rgba(PALETTE.goldBright, 0.9);
+    ctx.fill();
+    ctx.restore();
   }
 
   // U7 — the caught element: falls the last 28px into the cupped palm, takes

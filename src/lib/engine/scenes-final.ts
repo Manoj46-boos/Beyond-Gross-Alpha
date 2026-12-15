@@ -427,7 +427,26 @@ export function endScreenScene(g: SceneCtx): void {
   roundRect(ctx, 3, 3, w - 6, h - 6, 20);
   ctx.stroke();
   kicker(ctx, 'Watch next', 60, 90, clamp01((t - 300) / 400));
-  if (t > 1400) focusPing(ctx, 190, 66, (t - 1400) % 2400, 72);
+  // UP-V4 — the ping no longer stamps a ring over the "WATCH NEXT" words
+  // (verified t≈1420s); it marks the card's quiet interior instead.
+  if (t > 1400) focusPing(ctx, x + w - 150, y + h * 0.52, (t - 1400) % 2400, 72);
+  // UP-V4 — the dead interior: the film's last 8s carry a payload (the four
+  // levers as chips) in the card's empty middle band instead of bare glass.
+  {
+    const recapA = clamp01((t - 1900) / 500);
+    if (recapA > 0) {
+      ctx.save();
+      ctx.globalAlpha = recapA;
+      setFont(ctx, 22, 800, FONT_UI);
+      try { (ctx as any).letterSpacing = '4px'; } catch { /* noop */ }
+      ctx.fillStyle = PALETTE.inkMuted;
+      ctx.fillText('THE FOUR LEVERS', 60, h * 0.52 - 26);
+      try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
+      const recapChips = ['1 · Location', '2 · Harvest', '3 · Wrapper', '4 · Advanced'];
+      recapChips.forEach((lb, i) => chip(ctx, lb, 60 + i * 168, h * 0.52, { size: 22, gold: false }));
+      ctx.restore();
+    }
+  }
   setFont(ctx, 54, 700, FONT_DISPLAY);
   ctx.fillStyle = PALETTE.ink;
   wrapText(ctx, nextVideoTitle, w - 120, 54, 700, FONT_DISPLAY).forEach((ln, i) => {

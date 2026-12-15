@@ -538,14 +538,32 @@ export function gapBarsScene(g: SceneCtx): void {
     mood: 'reveal',
     mode: 'point',
     impactNear: (pxs: number) => nearLanding(pxs, [tipA, tipB], [1250, 2250], t),
-    focal: (si) => (si <= 1
+    focal: (si) => (si <= 2
       // F17 (report): the datum sits 26px PAST the fill tip, so the landing
       // ring marks the number, never stamps the fill's edge
       // F17 + R1 (reviewer round 2): 26px past the fill tip AND 38px above
       // the row centre — the ring marks the tip from above the bar, clear of
       // both the fill edge and the "17%" label
-      ? { x: (si === 0 ? tipA : tipB) + 12, y: (si === 0 ? y : y + rh + 70) - 26 } // round-5: the ring floats ABOVE the bar's top edge at the tip — clear of the fill, the value label and the track, whatever the beam clip does
+      // UP-V2r3 (AF-02b): the condition widens si≤1 → si≤2 so sentence 2 also
+      // aims at a live bar tip instead of the annotation coordinates that
+      // never draw at three sentences (the aim-at-nothing root cause)
+      ? { x: (si === 0 ? tipA : tipB) + 12, y: (si === 0 ? y : y + rh + 70) + rh / 2 } // UP-V2r3 round 2 (AF-02): the datum sits 12px past the fill tip at ROW-CENTRE height — the shaft now travels UNDER row A's label column (the y−8 band still crossed the label text, panel-verified) and lands beside the fill tip, clear of both the value glyphs (inside the fill) and the chip pill.
+      // UP-V2r3 (AF-02b): the beat speaks 3 sentences, so the si≥4 annotation
+      // gate means sentence 2 aimed at coordinates where NOTHING ever draws
+      // (the tip wandered to the survey chip). Sentences 0-2 all aim at the
+      // live bar tips; the annotation datum only exists once it can draw.
       : { x: x + w * 0.545, y: y + rh + 55 }),
+    // UP-V2r3 (AF-02c) — the survey chip's pill joins the declared rects: the
+    // shaft law now keeps the rod body out of the chip's text band.
+    // UP-V2r3 round 3 (AF-02) — the two row-label columns join the declared
+    // rects: from the far stance the sight line to the 17% tip necessarily
+    // crosses the label band, and a sight line that can only cross text must
+    // not draw at all (the one-pointer law).
+    beamObstacles: [
+      { x: x - 12, y: y - 74, w: 320, h: 40 },
+      { x, y, w: gapLabelW + 8, h: rh },
+      { x, y: y + rh + 70, w: gapLabelW + 8, h: rh },
+    ],
   });
 }
 
@@ -556,7 +574,7 @@ export function titleCardScene(g: SceneCtx): void {
   // AUDIT I-03 — the film's own chapter-open carries the signature light:
   // the volumetric pass sits behind the title, on the same schedule as the
   // walk-on cards, instead of reserving godRays for host scenes alone.
-  godRays(ctx, W, H, t, { alpha: 0.35, x: W * 0.30 });
+  godRays(ctx, W, H, t, { alpha: 0.32, x: W * 0.30, soft: true }); // UP-V3 — title card joins the soft-sheaf law
   ctx.save();
   ctx.globalAlpha = a;
   ctx.textAlign = 'center';
@@ -600,7 +618,7 @@ export function rehookScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
   // the same signature light the chapter opens carry — the promise reads as
   // an authored beat, not a thrown-up card
-  godRays(ctx, W, H, t, { alpha: 0.32, x: W * 0.28 });
+  godRays(ctx, W, H, t, { alpha: 0.30, x: W * 0.28, soft: true }); // UP-V3 — rehook joins the soft-sheaf law
   statementAnchor(ctx, W, H, g.chapterIdx, t, '5');
   const a = clamp01(t / 600);
   kicker(ctx, 'HALFWAY · A PROMISE', W * 0.10, 300, a);
@@ -741,7 +759,7 @@ export function quietBeatScene(g: SceneCtx): void {
   // quietBeat-only vignette floor (0.36): navy reads as navy, and the frame
   // climbs out of the stalled-stream band. Verified by the dark-frame probe.
   ctx.save();
-  ctx.fillStyle = rgba('#1B2742', 0.72); // LUMA FLOOR (BGA frame review): quietBeat measured 34.5/255 mean luma — lifted so held silence reads as a room, not a stalled stream
+  ctx.fillStyle = rgba('#1B2742', 0.80); // UP-V2r3 (AF-12) — one more lift step: the veil was reading near-black at cell scale on the render sweep; 0.80 keeps navy as navy and clears the phone floor with margin
   ctx.fillRect(0, 0, W, H);
   ctx.restore();
   // P0-2 (BGA visual review L3) — keep the silence in the AUDIO, not the
@@ -754,7 +772,7 @@ export function quietBeatScene(g: SceneCtx): void {
   const w = Math.min(1180, W * 0.66);
   ctx.save();
   ctx.globalAlpha = a;
-  glassCard(ctx, (W - w) / 2, H * 0.40, w, 150, { r: 18, goldEdge: true, fill: 'rgba(20,29,52,0.88)' }); // F-38 — the fill was invisible against the room; one step up so the held-silence card reads
+  glassCard(ctx, (W - w) / 2, H * 0.40, w, 150, { r: 18, goldEdge: true, fill: 'rgba(30,42,72,0.92)' }); // UP-V2r3 (AF-12) — the held-silence payload card steps up again: at 0.88 on the lifted room the card still merged; 0.92 on a lighter navy gives the line its own plate
   setFont(ctx, 56, 600, FONT_DISPLAY);
   ctx.fillStyle = PALETTE.ink;
   ctx.textAlign = 'center';

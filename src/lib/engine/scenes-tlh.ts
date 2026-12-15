@@ -8,7 +8,7 @@ import { SceneCtx } from './scene-context';
 import { PALETTE, RECEDE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, FONT_DISPLAY, FONT_UI, kicker, chip, hexLerp, fitText, dimRect, tagGraphic, takeaway, gradientFill, FIGURE_SPAN_PX } from './theme';
 import { clamp01, easeOutCubic, easeInOutCubic, springTo, hash01, fmtComma, entClock, chartDrawP } from './easing';
 import { goldDust, impactRing, softBloom, glowLine, spinToken, floatY, microShake, focusPing, impactPuff, sentenceEdgeSweep } from './fx';
-import { panelTitle, waterfall, donut, column, dotGrid, barRow, statCard, lineChart, labelColWidth } from './charts';
+import { panelTitle, waterfall, donut, column, dotGrid, barRow, statCard, lineChart, labelColWidth, LAST_TITLE_RECT } from './charts';
 import { paintStage } from './stage';
 import { dataSceneFigure, nearLanding, heroPlate } from './scenes-figure';
 
@@ -528,7 +528,7 @@ export function tlhMechanicScene(g: SceneCtx): void {
     // A5 — the cards are declared text rects (the stand clamps clear of them)
     // and the focal is each card's NEAR EDGE, so the walk stops at the card
     // instead of crossing it.
-    beamObstacles: stages.map((st) => ({ x: st.x, y: 460, w: stepW, h: 290 })),
+    beamObstacles: [...stages.map((st) => ({ x: st.x, y: 460, w: stepW, h: 290 })), LAST_TITLE_RECT].filter(Boolean) as Array<{ x: number; y: number; w: number; h: number }>, // UP-V6 — the title rect joins the protect set
     focal: (si) => {
       const step = ((si % 3) + 3) % 3;
       return { x: stages[step].x + 24, y: 546 };
@@ -606,10 +606,10 @@ export function washSaleScene(g: SceneCtx): void {
       const wa = clamp01((t - 500) / 600);
       if (wa > 0) {
         ctx.save();
-        ctx.globalAlpha = wa * (hotZone === 1 ? RECEDE.graphic : 0.55);
-        ctx.fillStyle = rgba(PALETTE.down, 0.26);
-        ctx.fillRect(x, y + 62, saleIdx * cellW, 14);
-        ctx.fillRect(x + (saleIdx + 1) * cellW, y + 62, (days - saleIdx - 1) * cellW, 14);
+        ctx.globalAlpha = wa * (hotZone === 1 ? RECEDE.graphic : 0.7); // UP-V2r3 (AF-10)
+        ctx.fillStyle = rgba(PALETTE.down, 0.38); // AF-10 — band α 0.26 → 0.38
+        ctx.fillRect(x, y + 62, saleIdx * cellW, 16); // AF-10 — band 14 → 16px
+        ctx.fillRect(x + (saleIdx + 1) * cellW, y + 62, (days - saleIdx - 1) * cellW, 16);
         ctx.restore();
       }
     }
@@ -631,7 +631,7 @@ export function washSaleScene(g: SceneCtx): void {
         ctx.lineTo(x + (i + 0.5) * cellW, y - 6);
         ctx.stroke();
       } else {
-        ctx.fillStyle = rgba(PALETTE.steel, 0.44);
+        ctx.fillStyle = rgba(PALETTE.steel, 0.62); // UP-V2r3 (AF-10) — cell α 0.44 → 0.62: the act's most dramatic rule must survive phone brightness
         roundRect(ctx, x + i * cellW + 1, y, cellW - 2, 56, 3);
         ctx.fill();
       }
@@ -1244,7 +1244,9 @@ export function secCaseScene(g: SceneCtx): void {
     { text: '≈ $4M in tax benefits lost', hot: true },
   ];
   lines.forEach((ln, i) => {
-    const la = clamp01((t - 600 - i * 480) / 460);
+    // UP-V2r3 (AF-11) — the stagger tightens (600+480i → 260+240i): the
+    // sourced document no longer opens under-constructed at the music-out cut
+    const la = clamp01((t - 260 - i * 240) / 380);
     if (la <= 0) return;
     ctx.save();
     ctx.globalAlpha = la;

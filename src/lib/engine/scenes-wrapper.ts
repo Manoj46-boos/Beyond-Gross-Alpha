@@ -54,7 +54,10 @@ export function plumbingScene(g: SceneCtx): void {
       { label: 'Gains sprayed to ALL holders', x: x + w * 0.66 },
     ];
     boxes.forEach((b, i) => {
-      const ba = clamp01((t - 500 - i * 450) / 400);
+      // UP-V2r3 (AF-13) — the flow boxes land inside the first second
+      // (500+450i → 260+240i): the diagram card no longer opens
+      // under-constructed at the cut (verified 815.2s)
+      const ba = clamp01((t - 260 - i * 240) / 380);
       if (ba <= 0) return;
       ctx.save();
       ctx.globalAlpha = ba;
@@ -779,9 +782,12 @@ export function diDecayScene(g: SceneCtx): void {
   const ddScale = (g.editIdx ?? 0) >= 1 ? 1.05 : 1;
   ctx.save();
   if (ddScale !== 1) {
-    ctx.translate(x + w / 2, 345 + 365);
+    // UP-V2r3 (AF-16) — the payoff zoom anchors at the group's TOP: scaling
+    // about the bottom pushed the Years 1–5 cap up into the "your cost" band
+    // at 1.05 (the 8px-crowding flaw). Top-anchored, the cap never rises.
+    ctx.translate(x + w / 2, 345);
     ctx.scale(ddScale, ddScale);
-    ctx.translate(-(x + w / 2), -(345 + 365));
+    ctx.translate(-(x + w / 2), -345); // UP-V2r3 — inverse matches the top anchor
   }
   ctx.save();
   ctx.globalAlpha = hotZone === 1 || hotZone === 2 ? RECEDE.cardGlass : 1;
@@ -799,8 +805,10 @@ export function diDecayScene(g: SceneCtx): void {
   ctx.restore();
   ctx.restore(); // U5/P1 decay payoff scale
   // U-01 — veils over the labeled rows retired (rows recede via own alpha)
-  if (hotZone === 0) focusPing(ctx, tip1 + 10, 405, g.sentenceT, 100);
-  if (hotZone === 1) focusPing(ctx, tip2 + 10, 650, g.sentenceT, 100);
+  // UP-V2r3 (AF-06 class) — the pings anchor on the rows' top edges, clear
+  // of the value text they highlight (the same law turnoverBars runs)
+  if (hotZone === 0) focusPing(ctx, tip1 + 10, 337, g.sentenceT, 100);
+  if (hotZone === 1) focusPing(ctx, tip2 + 10, 582, g.sentenceT, 100);
   // cost line — AUDIT T-06: at y=400 the dashed "your cost" line cut straight
   // through the first bar (69 bps, y 345-465) and its value label — a
   // comparison device crossing the thing it compares. Re-routed ABOVE both
@@ -1086,7 +1094,9 @@ export function longShortScene(g: SceneCtx): void {
   // instead of a 20s hold with one composition or an alpha flick.
   const stLS = (g.s.stageLS === 2)
     ? 2
-    : (g.sentenceCount === 1 && g.d > 15000)
+    // UP-V2r3 (AF-25) — the threshold drops 15s → 11s so the 12.1s c7-ls2
+    // hold is covered by the group-time thirds (it previously slipped through)
+    : (g.sentenceCount === 1 && g.d > 11000)
       ? (g.t < g.d / 3 ? 0 : g.t < (2 * g.d) / 3 ? 1 : 2)
       : stage3(g.sentenceIdx, [1, 2]);
   const chartScale = stLS === 1 ? 1.06 : 1;
@@ -1110,7 +1120,7 @@ export function longShortScene(g: SceneCtx): void {
   // 0.45 recede measured as a caption-only 6.5% diff — the panel could not
   // SEE the recomposition) and the verdict card scales 1.10. Same mechanism
   // the report specified, film-visible amplitudes: the verdict owns the frame.
-  ctx.globalAlpha = stLS === 2 ? 0.18 : hotZone === 2 ? 0.7 : hotZone === 1 ? 0.65 : 1; // F27 (report): recede floors 0.55/0.45 → 0.7/0.65 — recessed evidence stays legible
+  ctx.globalAlpha = stLS === 2 ? 0.45 : hotZone === 2 ? 0.7 : hotZone === 1 ? 0.65 : 1; // UP-V2r3 (AF-17) — 0.18 erased the evidence half of the frame for the whole verdict stage; 0.45 keeps the charts present while the card owns the frame (the felt recomposition still reads via the 1.10 card scale + gold edge)
   lineChart(ctx, {
     x, y: 360, w, h: 316,
     series: [{ tone: 'up', points: ptsL, width: 4.6 }],
@@ -1123,7 +1133,7 @@ export function longShortScene(g: SceneCtx): void {
   });
   ctx.restore();
   ctx.save();
-  ctx.globalAlpha = stLS === 2 ? 0.18 : hotZone === 2 ? 0.7 : hotZone === 0 ? 0.65 : stLS === 1 ? 0.4 : 1; // F27 (report): see above — recessed evidence stays legible
+  ctx.globalAlpha = stLS === 2 ? 0.45 : hotZone === 2 ? 0.7 : hotZone === 0 ? 0.65 : stLS === 1 ? 0.4 : 1; // UP-V2r3 (AF-17) — see above
   lineChart(ctx, {
     x, y: 360, w, h: 316,
     series: [{ tone: 'down', points: ptsS, width: 4.6 }],
@@ -1229,18 +1239,42 @@ export function elmVerdictScene(g: SceneCtx): void {
   // layout holding static for 34.9s.
   // U8-2 — the split verdict beat (c7-elm-b) forces the verdict stage (panel
   // + flipping coin from sentence 0) via the stageElm prop.
-  const stage = (g.s.stageElm as number | undefined) ?? (g.sentenceIdx != null
-    ? (g.sentenceIdx >= 4 ? 2 : g.sentenceIdx >= 2 ? 1 : 0)
-    : (t < 8000 ? 0 : t < 16000 ? 1 : 2));
+  // UP-V7 — the single-sentence 12-15.8s holds (c7-elm / c7-elm-b) re-compose
+  // by group-time thirds: the verdict panel carries the first third, the coin
+  // zoom + payoff emphasis owns the rest — two real states, not one layout
+  // with an underline re-sweep (the same fallback law longShort already runs).
+  const longSolo = g.sentenceCount === 1 && g.d > 11000;
+  const stage = longSolo
+    ? (g.t < g.d * 0.36 ? 1 : 2)
+    : ((g.s.stageElm as number | undefined) ?? (g.sentenceIdx != null
+      ? (g.sentenceIdx >= 4 ? 2 : g.sentenceIdx >= 2 ? 1 : 0)
+      : (t < 8000 ? 0 : t < 16000 ? 1 : 2)));
   // U-01 — recede floor (0.42 dissolved the non-narrated paragraphs)
   const emA = (st: number) => 1 - (st === stage ? 0 : 1 - RECEDE.cardGlass);
+  // UP-V2r3 round 2 (AF-18 panel note) — the stage flip must be FILM-visible:
+  // a 0.82-vs-1.0 paragraph recede measured ~6% (the same delta the longShort
+  // panel round rejected), so the stage-2 payoff scales the whole verdict
+  // panel 1.05 about its centre and pulses a gold edge — a real recomposition
+  // at the thirds flip, the same amplitude language as stepUp's stage-2 zoom.
+  const elmZ = stage >= 2 ? 1.05 : 1;
   const ent = springTo(0.92, 1, Math.min(800, t), 150, 15);
   ctx.save();
   ctx.globalAlpha = clamp01(t / 300);
   ctx.translate(x + w / 2, y + h / 2);
-  ctx.scale(ent, ent);
+  ctx.scale(ent * elmZ, ent * elmZ);
   ctx.translate(-w / 2, -h / 2);
   glassCard(ctx, 0, 0, w, h, { r: 20, border: rgba(PALETTE.down, 0.4) });
+  if (elmZ > 1) {
+    ctx.save();
+    ctx.globalAlpha = 0.30 + 0.25 * Math.sin(t / 700);
+    ctx.strokeStyle = PALETTE.goldBright;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-w / 2 + 24, -h / 2 + 16);
+    ctx.lineTo(-w / 2 + 92, -h / 2 + 16);
+    ctx.stroke();
+    ctx.restore();
+  }
   setFont(ctx, 36, 700, FONT_DISPLAY);
   ctx.save();
   ctx.globalAlpha *= emA(0);

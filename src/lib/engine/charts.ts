@@ -7,7 +7,7 @@
 import {
   PALETTE, rgba, setFont, wrapText, glassCard, goldFillText, chip, roundRect, fitText, FONT_DISPLAY, FONT_UI,
 } from './theme';
-import { clamp01, easeOutCubic, easeOutBack, easeInOutCubic, fmtMoney, fmtComma, hash01 } from './easing';
+import { clamp01, easeOutCubic, easeOutQuart, easeOutBack, easeInOutCubic, fmtMoney, fmtComma, hash01 } from './easing';
 import { glowLine, impactRing, impactPuff } from './fx';
 
 export interface ChartSource { chip: string; }
@@ -667,7 +667,10 @@ export function statCard(ctx: CanvasRenderingContext2D, o: StatCardOpts): void {
   });
   const labDrop = (labLines.length - 1) * (labSize + 8);
   void labDrop;
-  const countP = clamp01((o.p - 0.18) / 0.5);
+  // UP-V2r3 round 2 (AF-28) — the count is a 0.25-of-p flourish that lands
+  // hard (easeOutQuart): past p=0.35 the card reads the sourced value exactly,
+  // so a paused frame can never show a confidently wrong figure
+  const countP = easeOutQuart(clamp01((o.p - 0.10) / 0.25));
   // P2a (BGA visual review L10) — the hero value AUTO-FITS the card interior:
   // "0.8–1.0%" at 84px filled the plate edge-to-edge with ~5% margins (the
   // t=705s crop). The size steps down so long values always keep margins.

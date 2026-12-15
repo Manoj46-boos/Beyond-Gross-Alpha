@@ -192,9 +192,16 @@ export function feeChipsScene(g: SceneCtx): void {
     });
     // F19 (report): the y axis prints indexed values — label the index so the
     // numerals read as a workload scale, not bare numbers
-    setFont(ctx, 22, 600, FONT_UI);
+    // UP-V2r3 (AF-04) — 22px sat below the film's own 26px phone floor on
+    // the one line the narration asks the viewer to read as a scale
+    setFont(ctx, 26, 600, FONT_UI);
     ctx.fillStyle = PALETTE.inkFaint;
-    ctx.fillText('tax-management workload · index (pre-compression = 100)', x2 + 96, y2 + 330);
+    // UP-V2r3 (AF-04, gate round 2) — the 26px caption wraps to two lines
+    // inside the squeeze card: the single 26px line measured to x≈1967
+    // (past the frame edge)
+    wrapText(ctx, 'tax-management workload · index (pre-compression = 100)', 540, 26, 600, FONT_UI).forEach((ln, li) => {
+      ctx.fillText(ln, x2 + 96, y2 + 306 + li * 32);
+    });
     setFont(ctx, 28, 600, FONT_UI);
     ctx.fillStyle = PALETTE.inkFaint;
     ctx.fillText('fee ↓   ·   tax-management hours ↓↓', x2 + 90, y2 + 58);
@@ -339,9 +346,13 @@ export function memoCardScene(g: SceneCtx): void {
   ctx.restore();
   // the human part caption
   const humanA = clamp01((t - 2600) / 600);
+  // UP-V2r3 (AF-05) — ownership hand-off: the human paragraph leads
+  // sentences 0-1, then yields to the memo card so the frame always holds
+  // ONE reading mass (the competing-text-masses flaw at phone size).
+  const paraHot = (g.sentenceIdx ?? 0) <= 1;
   if (humanA > 0) {
     ctx.save();
-    ctx.globalAlpha = humanA;
+    ctx.globalAlpha = humanA * (paraHot ? 1 : 0.55);
     // review fix #20b — the left paragraph is quieter (38px): the memo card
     // owns the frame while the human aside stays a caption.
     // Reviewer fix (occlusion pass) — the paragraph indents to x=300 with a
@@ -510,7 +521,7 @@ export function turnoverBarsScene(g: SceneCtx): void {
     barRow(ctx, { x, y: 345, w, h: 120, label: '5% turnover', value: 0.71, maxV: 2.0, p: clamp01((t - 100) / 900), t, landT: 1250, tone: 'up', valueText: '−0.71 pts/yr', sub: 'barely trading', labelColW, groundY: g.H * 0.86 });
     ctx.restore();
   }
-  if (hotBar === 0) focusPing(ctx, x + w * 0.26, 405, g.sentenceT, 104);
+  if (hotBar === 0) focusPing(ctx, x + w * 0.26, 338, g.sentenceT, 104); // UP-V5 — above the row: the ring encircled the −0.71 value text (rendered b015-mid)
   {
     const recedeBar2 = hotBar === 0;
     ctx.save();
@@ -518,7 +529,7 @@ export function turnoverBarsScene(g: SceneCtx): void {
     barRow(ctx, { x, y: 535, w, h: 120, label: '100% turnover', value: 1.94, maxV: 2.0, p: clamp01((t - 650) / 900), t, landT: 2250, tone: 'down', valueText: '−1.94 pts/yr', sub: 'normal for many active funds', labelColW, groundY: g.H * 0.86 });
     ctx.restore();
   }
-  if (hotBar === 1) focusPing(ctx, x + w * 0.52, 595, g.sentenceT, 104);
+  if (hotBar === 1) focusPing(ctx, x + w * 0.52, 528, g.sentenceT, 104); // UP-V5 — above the row
   // multiplier callout (below the second bar, clear of right-aligned values;
   // L-02 — raised to 746 so it clears the caption pill's 30px risk band)
   // AUDIT T-05 — dropped to y=712: at 690 the 44px gold verdict painted
@@ -584,8 +595,11 @@ export function growthCurvesScene(g: SceneCtx): void {
     xLabels: ['0', '10', '20', '30 yrs'],
     gridLines: 4, fill: true,
   });
-  // endpoint labels (T-1 fix — arrive inside the first 2s, not at 1.8s/2.6s)
-  const epA = clamp01((t - 1400) / 500), epB = clamp01((t - 1000) / 500);
+  // endpoint labels — UP-V2r3 (AF-07): the cards annotate the curve TIPS, so
+  // they wait for chartDrawP (1.4s draw-on) to finish before entering; the
+  // old 1000ms clock floated card B at 30% alpha over a curve that had not
+  // reached its own endpoint yet (verified 329-330s).
+  const epA = clamp01((t - 1650) / 450), epB = clamp01((t - 1450) / 450);
   if (epB > 0) {
     ctx.save();
     ctx.globalAlpha = epB;

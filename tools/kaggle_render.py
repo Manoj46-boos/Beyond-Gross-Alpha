@@ -72,6 +72,35 @@ def main():
     sh(['node', 'tools/render-frames.mjs', '--out', 'qa-gate', '--check-text',
         '--segments', f'0-{dur_s}s', '--step', '5'])
 
+    # UP-V7 (visual review Part 4 U7 / AF-26) — GATE COVERAGE: the 5s sweep
+    # stepped over both shipped pointer failures (the 357.5-359.5s floor-dip
+    # and the 558-560.5s title strike — both lived between samples). The
+    # figure-bearing scenes get a 1s-step sweep (~70 extra frames, <1 min on
+    # 4 vCPU) where the pointer-contact / rod-tip / figure-clip laws bite at
+    # the cadence the failures actually occur at.
+    fig_seg = subprocess.check_output([
+        'node', '-e',
+        "const {buildTimeline}=require('./.qa-build/timeline.js');"
+        f"const m='{manifest}';"
+        "let man={lines:{}};"
+        "if(m){man=JSON.parse(require('fs').readFileSync(m,'utf8'));}"
+        "else{const {SCRIPT}=require('./.qa-build/script-data.js');const {splitSentences}=require('./.qa-build/easing.js');"
+        "const est=(t)=>{const ws=t.split(/\\s+/);let x=0;return ws.map((w)=>{const d=Math.min(680,170+w.replace(/[^A-Za-z0-9$%.,-]/g,'').length*55);const it={t:x,d,w};x+=d+15;return it;});};"
+        "SCRIPT.forEach((c,ci)=>c.beats.forEach((b,bi)=>{if(!b.vo.trim())return;splitSentences(b.vo).forEach((s,si)=>{const ws=est(s);man.lines[`${ci}-${bi}-${si}`]={key:'qa',durationMs:ws.length?ws[ws.length-1].t+ws[ws.length-1].d:800,words:ws};});}));}"
+        "const {FIGURE_SCENE_TYPES}=require('./.qa-build/script-data.js');"
+        "const tl=buildTimeline(man," + str(args.fps) + ");"
+        "const segs=[];let cur=null;"
+        "for(const b of tl.beats){const isFig=FIGURE_SCENE_TYPES.has(b.beat.scene.type);"
+        "if(isFig){if(cur&&b.startMs-cur[1]<400){cur[1]=b.endMs;}else{if(cur)segs.push(cur);cur=[b.startMs,b.endMs];}}"
+        "else if(cur){segs.push(cur);cur=null;}}"
+        "if(cur)segs.push(cur);"
+        "console.log(segs.map(s=>(s[0]/1000).toFixed(0)+'-'+Math.ceil(s[1]/1000+1)+'s').join(','));"
+    ]).decode().strip()
+    if fig_seg:
+        print(f'figure-scene 1s gate sweep: {fig_seg[:120]}...')
+        sh(['node', 'tools/render-frames.mjs', '--out', 'qa-gate-figure', '--check-text',
+            '--segments', fig_seg, '--step', '1'])
+
     # UP-4 — the pacing gate is a CONTRACT, not advice: the QA sweep above
     # already builds the timeline; pacingGateV2's red list (any visual state
     # holding longer than 8s without a per-sentence restage) aborts the render
