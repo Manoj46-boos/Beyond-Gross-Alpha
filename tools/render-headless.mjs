@@ -103,12 +103,25 @@ const canvas = createCanvas(W, H);
 const ctx = canvas.getContext('2d');
 const lo = Math.max(0, fromF), hi = Math.min(totalFrames - 1, toF);
 const t0 = Date.now();
+// R2/F-03 — RESUME: a killed worker (OOM/session limit) no longer loses hours.
+// A frame file that already exists AND is not truncated (JPEGs from this
+// pipeline are ~60-400KB; a mid-write kill leaves <20KB) is skipped, so
+// re-running the same --from/--to chunk finishes only the missing tail.
+const MIN_JPEG_BYTES = 20000;
+let skipped = 0;
 for (let f = lo; f <= hi; f++) {
+  const outFile = path.join(outDir, `f${String(f).padStart(6, '0')}.jpg`);
+  const st = fs.existsSync(outFile) ? fs.statSync(outFile) : null;
+  if (st && st.size >= MIN_JPEG_BYTES) { skipped++; continue; }
   drawFrame(ctx, tl, f * (1000 / fps), OPTS);
-  fs.writeFileSync(path.join(outDir, `f${String(f).padStart(6, '0')}.jpg`), canvas.toBuffer('image/jpeg', { quality: 90 }));
-  if ((f - lo) % 500 === 0) {
-    const rate = (f - lo + 1) / ((Date.now() - t0) / 1000);
-    console.error(`[${fromF}-${toF}] frame ${f}/${hi} — ${rate.toFixed(2)} fps`);
+  const buf = canvas.toBuffer('image/jpeg', { quality: 90 });
+  // write to a temp name then rename: a kill mid-write can never leave a
+  // plausible-looking truncated frame behind for the resume pass to trust
+  fs.writeFileSync(outFile + '.part', buf);
+  fs.renameSync(outFile + '.part', outFile);
+  if ((f - lo - skipped) % 500 === 0) {
+    const rate = (f - lo + 1 - skipped) / ((Date.now() - t0) / 1000);
+    console.error(`[${fromF}-${toF}] frame ${f}/${hi} — ${rate.toFixed(2)} fps (${skipped} resumed)`);
   }
 }
-console.log(`chunk ${lo}-${hi} done: ${hi - lo + 1} frames in ${((Date.now() - t0) / 1000).toFixed(0)}s`);
+console.log(`chunk ${lo}-${hi} done: ${hi - lo + 1} frames (${skipped} resumed, ${hi - lo + 1 - skipped} drawn) in ${((Date.now() - t0) / 1000).toFixed(0)}s`);

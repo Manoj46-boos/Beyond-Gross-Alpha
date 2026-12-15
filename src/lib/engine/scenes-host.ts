@@ -71,13 +71,13 @@ export function hostScene(g: SceneCtx): void {
     if (s.gesture === 'leanIn') { pose.lean += 3; pose.torsoTilt += 2; pose.rAU += 14; pose.rAL += 10; }
     if (s.gesture === 'present') { pose.rAU = 44; pose.rAL = 24; }
     if (s.gesture === 'open') { pose.rAU = 24; pose.rAL = 16; pose.lAU = -24; pose.lAL = -14; }
-    if (s.gesture === 'count') { pose.rAU = 52; pose.rAL = 66; }
+    if (s.gesture === 'count') { pose.rAU = 40; pose.rAL = 34; }
     // UP-5.4 (review report) — the two SIGNATURE pool gestures the override
     // block used to ignore (the mapper emits them; the host bypassed them):
     // 'behind' = the hand-behind-back quiet stance, 'pointcount' = the
     // enumerated-list index tap.
     if (s.gesture === 'behind') { pose.rAU = -14; pose.rAL = -20; pose.lAU = -10; pose.lAL = 12; }
-    if (s.gesture === 'pointcount') { pose.rAU = 55; pose.rAL = 60; pose.lAU = -8; pose.lAL = 10; }
+    if (s.gesture === 'pointcount') { pose.rAU = 46; pose.rAL = 38; pose.lAU = -8; pose.lAL = 10; }
     // S-18 — the script's 'catch' gesture is no longer dead data: the receiving
     // stance — near palm cupped at chest height, brow lifted, a 2° lean-in —
     // reads as "ready to receive the number" on the beats that set it.
@@ -118,14 +118,20 @@ export function hostScene(g: SceneCtx): void {
   const plateY = Math.min(Math.max(430, Math.max(headlineBottom, subBottom0) + 46), 500); // UPG-9: palm targets never drop below chest (the rendered coin-at-the-crotch read on the intro beat)
   // S-06 — the palm aims just OUTSIDE the plate's left edge (was 14px INSIDE
   // the box): the hand presents the plate without ever entering it
-  const palmR = { x: plateX - 42, y: plateY + 42 };  // right palm — chest present height
+  // R2/U-04 — TRUE chest presentation band: at host rig 2.6 the figure spans
+  // y≈150..930, so the old plateY+42 target (472..542) put the presented
+  // coin/plate at BELLY height and the c0-intro coin read as clutched at the
+  // hip (verified 63.8s crop). The palm targets clamp to the pectoral band —
+  // UPG-9's law, one band higher, calibrated on the rendered rig.
+  const PALM_CHEST_Y = Math.min(plateY + 42, 430);
+  const palmR = { x: plateX - 42, y: PALM_CHEST_Y };  // right palm — chest present height
   // P0-6 (BGA visual review L1) — the left weigh palm is CLAMPED inside the
   // frame: plate half-width 105 + 40px frame margin + 14px air. The unclamped
   // px−140 let the EVIDENCE FOR plate render flush-cut at the left frame edge
   // on the 37.8s host beat (the repo's own gate: "EVIDENCE FOR bbox x(38..191)
   // inside the 40px frame margin").
   const MIN_PLATE_PALM_X = 40 + 105 + 14;
-  const palmL = { x: Math.max(MIN_PLATE_PALM_X, px - 140), y: plateY + 42 };     // left palm (the weigh pair)
+  const palmL = { x: Math.max(MIN_PLATE_PALM_X, px - 140), y: PALM_CHEST_Y };     // left palm (the weigh pair)
   const pointTip = { x: headX + 60, y: 382 };        // pointing fingertip
   const companionOn = !walking && s.gesture !== 'leanIn' && s.gesture !== 'count';
   if (companionOn) {
@@ -176,7 +182,7 @@ export function hostScene(g: SceneCtx): void {
       // PANEL ROUND 2 — palm 64px clear of the chip edge (46px still let the
       // fingertips reach the label column).
       const colX = px + 156, colY = 380;
-      companionArm(pose, px, groundY, rigScale, { x: colX - 64, y: colY + 132 }, 'present', { now: t });
+      companionArm(pose, px, groundY, rigScale, { x: colX - 64, y: PALM_CHEST_Y }, 'present', { now: t });
       pose.hand = 'open';
     } else if (comp?.kind === 'coin') {
       companionArm(pose, px, groundY, rigScale, palmR, 'present', { now: t });
@@ -217,7 +223,12 @@ export function hostScene(g: SceneCtx): void {
   goldDust(ctx, W, H, t, 11, 0.8);
 
   // ── headline column (right two-thirds) ──
-  const headEnt = clamp01((t - 220) / 420);
+  // R2/U-03 — the headline PRE-ROLLS: the old (t−220)/420 left the right
+  // two-thirds at ~7% alpha for ~0.7s on every host beat open (verified
+  // 58.0s: god rays + watermark only — a dead first impression at the exact
+  // instant the scene must hook). Kicker + headline are readable by ~0.4s,
+  // inside the 3-second scene-entry window the retention norms require.
+  const headEnt = clamp01((t - 60) / 300);
   kicker(ctx, s.kicker ?? 'After-Tax Returns', headX, 262, headEnt);
   ctx.save();
   ctx.globalAlpha = headEnt;
@@ -229,7 +240,7 @@ export function hostScene(g: SceneCtx): void {
   const hlIdx = g.sentenceIdx != null && g.sentenceIdx >= 0
     ? Math.min(g.sentenceIdx, hLines.length - 1) : -1;
   hLines.forEach((ln, i) => {
-    const a = clamp01((t - 260 - i * 120) / 420);
+    const a = clamp01((t - 100 - i * 90) / 320);
     ctx.save();
     ctx.globalAlpha = a;
     ctx.fillStyle = PALETTE.ink;
@@ -365,6 +376,10 @@ export function hostScene(g: SceneCtx): void {
       // +8 lateral the bottom edge sinks INTO the cup plane — resting, not
       // hovering. (Benchmark: contact truth — "resting on the palm" is
       // geometrically true.)
+      // R2/U-04 — the coin is a MINTED coin at phone size: radius 36→46 and
+      // the deep-gold rim at full alpha (the 36px disc at 0.85 read as a
+      // button blob at 320px width; the Sprouts rule for held props is that
+      // the prop's silhouette reads at a third of the frame).
       const spin = 0.82 + 0.18 * Math.sin(t / 1100);
       ctx.save();
       ctx.translate(ccx, ccy);
@@ -372,9 +387,9 @@ export function hostScene(g: SceneCtx): void {
       // contact shadow on the palm, peeking out under the coin edge
       ctx.fillStyle = 'rgba(2,4,9,0.30)';
       ctx.beginPath();
-      ctx.ellipse(0, palmRS.y - ccy + 3, 31, 5, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, palmRS.y - ccy + 3, 40, 6, 0, 0, Math.PI * 2);
       ctx.fill();
-      const cg = ctx.createRadialGradient(-10, -12, 6, 0, 0, 38);
+      const cg = ctx.createRadialGradient(-13, -15, 8, 0, 0, 49);
       cg.addColorStop(0, PALETTE.goldPale);
       cg.addColorStop(0.55, PALETTE.gold);
       cg.addColorStop(1, PALETTE.goldDeep);
@@ -383,20 +398,21 @@ export function hostScene(g: SceneCtx): void {
       // The QA harness records ctx.arc at CALL time, so the tag must wrap the
       // arcs themselves (the drawn glyph was a graphic and invisible to the
       // probe; the font glyph registers as text).
-      tagGraphic('band', () => ctx.arc(0, 0, 36, 0, Math.PI * 2));
+      tagGraphic('band', () => ctx.arc(0, 0, 46, 0, Math.PI * 2));
       ctx.fillStyle = cg;
       tagGraphic('band', () => ctx.fill());
       // U-12 (frame-review §D5) — a minted-coin edge: deep-gold rim ring
       // inside the pale highlight so the disc reads as a coin, not an orb
-      ctx.strokeStyle = rgba(PALETTE.goldDeep, 0.85);
-      ctx.lineWidth = 3.4;
+      // (R2/U-04: radius follows the disc, alpha to 1.0)
+      ctx.strokeStyle = rgba(PALETTE.goldDeep, 1.0);
+      ctx.lineWidth = 4.2;
       ctx.beginPath();
-      tagGraphic('band', () => ctx.arc(0, 0, 31.5, 0, Math.PI * 2));
+      tagGraphic('band', () => ctx.arc(0, 0, 40, 0, Math.PI * 2));
       tagGraphic('band', () => ctx.stroke());
       ctx.strokeStyle = rgba('#FFF3D6', 0.8);
       ctx.lineWidth = 2.2;
       tagGraphic('band', () => ctx.stroke());
-      drawAlphaGlyph(ctx, -9, 14, 26, rgba('#5A4512', 0.95), 3.4, 1);
+      drawAlphaGlyph(ctx, -11, 18, 33, rgba('#5A4512', 0.95), 4.2, 1);
       ctx.restore();
     } else if (comp.kind === 'statement') {
       // mini statement card — the answers, held beside the palm
@@ -749,17 +765,19 @@ export function hostSceneFace(g: SceneCtx): void {
   const { ctx, W, H, t, beat, speaking, wordTimes, wordTexts, sentenceId, prevSentenceId, sentenceT } = g;
   paintStage(ctx, W, H, t, {
     tone: beat.voStyle === 'urgent' ? 'down' : 'gold',
-    keyLight: { x: W * 0.5, y: H * 0.42, r: W * 0.46 },
+    keyLight: { x: W * 0.5, y: H * 0.30, r: W * 0.46 },
     sheen: 0.5,
   });
   godRays(ctx, W, H, t, { alpha: 0.32, x: W * 0.5 });
   goldDust(ctx, W, H, t, 19, 1.1);
-  // U4 framing fix (after-render check) — at rig 4.4 the full figure is ~1320px,
-  // TALLER than the 1080 frame: with the ground inside the frame the head was
-  // cut off above the top edge (verified 791.5s). The face-cam is a WAIST-UP
-  // crop: the ground sits BELOW the frame so the head + torso fill it.
-  const groundY = H * 1.39;
-  const rigScale = 4.4;
+  // R2/U-05 — a TRUE close-up: at rig 4.4 the head band occupied only ~18% of
+  // frame height with ~60% torso (verified 437.5s) — the film's three emotional
+  // peaks read as medium shots. Rig 6.6 with the ground at 2.05H frames the
+  // head + shoulders: the head band fills ~28% of the frame (eyes on the
+  // upper third), the Kurzgesagt/After-Skool close-up convention for
+  // emotional beats. Head top ≈300px — clear of the 110px safe band.
+  const groundY = H * 2.05;
+  const rigScale = 6.6;
   const pose = poseAt(sentenceId ?? `face-${g.chapterIdx}`, sentenceT ?? t, t,
     speaking ? wordTimes : [], speaking ? wordTexts : [], prevSentenceId,
     // breathing idle carries the close-up; a scripted gesture still wins
@@ -772,8 +790,8 @@ export function hostSceneFace(g: SceneCtx): void {
   // vignette-free key pool keeps the face plane bright (U7 law holds here too)
   tagGraphic('figure', () => drawStickman(ctx, W * 0.5, groundY, rigScale, t, {
     pose,
-    faceScale: 1.15,
-    reflection: true,
+    faceScale: 1.3,
+    reflection: false,
     rimBoost: 0.2,
     vel,
     wordTimes: speaking ? wordTimes : [],

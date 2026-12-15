@@ -393,6 +393,13 @@ const GESTURES: Gesture[] = [
   { name: 'present',   rAU: 42, rAL: 22, lAU: -14, lAL: 14, lean: 1.5, torsoTilt: 1, shoulderTilt: 2, headTilt: 1.5, brow: 0.2, smile: 0.16 },
   { name: 'explain',   rAU: 30, rAL: 44, lAU: -10, lAL: 26, lean: 1, torsoTilt: 2.5, shoulderTilt: 3, headTilt: 2, brow: 0.1, smile: 0.12 },
   { name: 'open',      rAU: 26, rAL: 18, lAU: -26, lAL: -16, lean: 0.5, torsoTilt: 0.5, shoulderTilt: 0, headTilt: 0, brow: 0.35, smile: 0.2 },
+  // R2/F-08 — the POOL gestures stay at their audited values: the raised-fist
+  // read the review flagged lives on the HOST override (scenes-host 40/34),
+  // which is what the flagged beat (c0-intro2) actually plays. Data scenes
+  // reach these pool poses through the gestureFor hash and the pointer solver
+  // chases from them — retuning them here moved the taxManaged pointer wrist
+  // INTO the "Tax-managed small-cap" label (panel round 2), so the pool is
+  // restored verbatim; the host override carries the fix.
   { name: 'count',     rAU: 52, rAL: 66, lAU: -8, lAL: 10, lean: 2, torsoTilt: 2, shoulderTilt: 4, headTilt: 2.5, brow: 0.15, smile: 0.12 },
   { name: 'weigh',     rAU: 34, rAL: 30, lAU: -34, lAL: 28, lean: 0.5, torsoTilt: 1.5, shoulderTilt: 1, headTilt: -1.5, brow: 0.05, smile: 0.15 },
   { name: 'chin',      rAU: 64, rAL: 118, lAU: -6, lAL: 8, lean: -1, torsoTilt: 3, shoulderTilt: 2, headTilt: 4, brow: -0.15, smile: 0.1 },
@@ -410,6 +417,8 @@ const GESTURES: Gesture[] = [
   // both-palms-open verdict — nothing hidden, the frame's conclusion
   { name: 'behind',    rAU: -22, rAL: -30, lAU: -10, lAL: 12, lean: -2.5, torsoTilt: 0, shoulderTilt: -1, headTilt: 3, brow: -0.1, smile: 0.02 },
   // hand-behind-back at the quiet beat — the held-silence stance
+  // point-count on enumerated lists — the index taps once per item through the
+  // accent-driven wrist channel (each word strike snaps the pointing hand)
   { name: 'pointcount', rAU: 62, rAL: 72, lAU: -8, lAL: 10, lean: 1.8, torsoTilt: 1.5, shoulderTilt: 3, headTilt: 2, brow: 0.3, smile: 0.1 },
   // point-count on enumerated lists — the index taps once per item through the
   // accent-driven wrist channel (each word strike snaps the pointing hand)

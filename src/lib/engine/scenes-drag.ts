@@ -43,7 +43,12 @@ export function brokerageStatementScene(g: SceneCtx): void {
   rows.forEach((r, i) => {
     const ry = y + 150 + i * 106;
     // T-1 fix — the statement rows ride the entrance contract
-    const rowA = clamp01((t - 160 - i * 240) / 420);
+    // R2/F-09 — the stagger tightens (240→130ms offset, 420→360ms ramp): the
+    // old clock left the card half-empty for ~1.2s at beat open while the
+    // narration already named the first row (verified 125.1s). All four rows
+    // are up inside ~0.6s; the empty after-tax row still lands at t−2400 as
+    // the beat's punchline.
+    const rowA = clamp01((t - 80 - i * 130) / 360);
     if (rowA <= 0) return;
     ctx.save();
     ctx.globalAlpha = rowA;
@@ -141,7 +146,11 @@ export function feeChipsScene(g: SceneCtx): void {
     big: '83%', label: 'advisors charging <1% on $5M+ clients by 2026', sub: 'average fees → two-thirds of a point (Cerulli)', p: clamp01((t - 40) / 420), tone: 'gold', bigSize: 130,
     alpha: hotIdx >= 0 && hotIdx !== 0 ? RECEDE.cardGlass : 1,
   });
-  if (hotIdx === 0) focusPing(ctx, W * 0.165 + 280, 540, g.sentenceT, 96);
+  // R2/F-10 — the hot-plate ping anchors on the plate's top-left corner band,
+  // NOT the card centre: the old (W·0.165+280, 540) centre drew its expanding
+  // ring straight across the 83% numeral glyphs (verified 153.0s — read as a
+  // glass crack over the number). Same anchor convention as restageHotZone.
+  if (hotIdx === 0) focusPing(ctx, W * 0.165 + 130, 372, g.sentenceT, 96);
   // the squeeze visual: fee arrow down, tax work fading
   const x2 = W * 0.58, y2 = 380;
   // L6 (panel round 2) — the squeeze card rides the SAME early gate as the

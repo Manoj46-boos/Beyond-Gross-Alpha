@@ -190,11 +190,21 @@ export function drawFrame(
   const W = 1920, H = 1080;
   const t = clamp01(tMs / tl.durationMs) * tl.durationMs;
 
+  // R2/U-06 — CANVAS-SIZE TRUTH: drawFrame always drew the 1920×1080 design
+  // space and scaled by the CONSTANTS (a no-op), never by the canvas's real
+  // size — any backing store below 1920×1080 silently rendered the design's
+  // TOP-LEFT CROP (the repo's own `--scale 720` Kaggle fallback shipped
+  // cropped frames; verified gold pixels to the last column at 720p). The
+  // base transform now reads the canvas; the 1920×1080 browser/encode path
+  // is bit-identical (scale 1.0).
+  const cw = (ctx.canvas && ctx.canvas.width) || W;
+  const chh = (ctx.canvas && ctx.canvas.height) || H;
+
   ctx.save();
-  ctx.clearRect(0, 0, W, H);
+  ctx.clearRect(0, 0, cw, chh);
   ctx.fillStyle = PALETTE.bg1;
-  ctx.fillRect(0, 0, W, H);
-  ctx.scale(W / 1920, H / 1080);
+  ctx.fillRect(0, 0, cw, chh);
+  ctx.scale(cw / W, chh / H);
 
   const beat = beatAt(tl, t);
   const chapterIdx = beat ? beat.chapter : chapterAt(tl, t);

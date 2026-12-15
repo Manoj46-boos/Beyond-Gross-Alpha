@@ -446,7 +446,15 @@ export function gapBarsScene(g: SceneCtx): void {
   // UP-7 — one label column for the scene: both tracks share a baseline
   const gapLabelW = labelColWidth(ctx, ['Asked for tax guidance', 'After-tax drives decisions']);
   const tipA = barRow(ctx, { x, y, w, h: rh, label: 'Asked for tax guidance', value: 92, maxV: 100, p: clamp01((t - 100) / 900), t, landT: 1250, tone: 'gold', valueText: '92%', labelColW: gapLabelW, groundY: g.H * 0.86 });
-  const tipB = barRow(ctx, { x, y: y + rh + 70, w, h: rh, label: 'After-tax drives decisions', value: 17, maxV: 100, p: clamp01((t - 650) / 900), t, landT: 2250, tone: 'down', valueText: '17%', labelColW: gapLabelW, groundY: g.H * 0.86 });
+  // R2/U-02 — row B's fill is keyed to sentence 1 when the sentence clock is
+  // live: sentence 0 lands row A, sentence 1 lands row B (+ the survey chip),
+  // sentence 2+ lights the hot edge, sentence 4 confirms the gap annotation —
+  // a layout change per sentence on the 8.1s/state beat instead of both bars
+  // landing inside the first 1.5s. QA-estimate mode keeps the beat clock.
+  const pB = g.sentenceIdx != null
+    ? (g.sentenceIdx >= 2 ? 1 : g.sentenceIdx === 1 ? clamp01((g.sentenceT ?? 0) / 900) : 0)
+    : clamp01((t - 650) / 900);
+  const tipB = barRow(ctx, { x, y: y + rh + 70, w, h: rh, label: 'After-tax drives decisions', value: 17, maxV: 100, p: pB, t, landT: 2250, tone: 'down', valueText: '17%', labelColW: gapLabelW, groundY: g.H * 0.86 });
   // U4.1 — the survey chip arrives with sentence 2, not with the layout
   if (idx >= 1) {
     const chipA = g.sentenceIdx != null ? clamp01((g.sentenceT ?? 0) / 500) : clamp01((t - 1500) / 500);

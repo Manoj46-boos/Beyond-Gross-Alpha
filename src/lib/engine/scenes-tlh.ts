@@ -711,6 +711,18 @@ export function washSaleScene(g: SceneCtx): void {
     ctx.save();
     ctx.globalAlpha = da * (hotZone === 0 ? RECEDE.cardGlass : 1);
     ctx.translate(0, (1 - easeOutCubic(da)) * 56);
+    // R2/U-02 — the third state (sentence 3+): the destroyed-loss card lifts
+    // 1.05 about its centre as the verdict, and the 61-day price chip enters
+    // below — the 8.8s/state hold ends as a two-composition payoff, not a
+    // freeze. Pure function of (sentenceIdx, sentenceT).
+    const stW = (g.sentenceIdx ?? 0) >= 3 ? clamp01((g.sentenceT ?? 0) / 500) : 0;
+    if (stW > 0) {
+      const cxW = W * 0.30 + (W * 0.56) / 2, cyW = 470 + 105;
+      ctx.translate(cxW, cyW);
+      const scW = 1 + 0.05 * easeOutCubic(stW);
+      ctx.scale(scW, scW);
+      ctx.translate(-cxW, -cyW);
+    }
     glassCard(ctx, W * 0.30, 470, W * 0.56, 210, { r: 16, alpha: hotZone === 0 ? RECEDE.cardGlass : 1, border: rgba(PALETTE.down, 0.5) });
     setFont(ctx, 30, 700, FONT_UI);
     ctx.fillStyle = '#F08A8D';
@@ -720,6 +732,11 @@ export function washSaleScene(g: SceneCtx): void {
     setFont(ctx, 28, 500, FONT_UI);
     ctx.fillStyle = PALETTE.inkSoft;
     ctx.fillText('IRS Rev. Rul. 2008-5 · no basis adjustment on the other side', W * 0.30 + 40, 650);
+    if (stW > 0) {
+      // anchored INSIDE the card's right zone (card 576..1651) with a maxW
+      // fit guard — the first cut ran to x=1911, outside the 40px margin.
+      chip(ctx, 'THE PRICE: 61 DAYS OUT', W * 0.86 - 392, 656, { size: 26, gold: true, maxW: 350 });
+    }
     ctx.restore();
     softBloom(ctx, W, H, t - (showCal ? 2900 : 600), 300, 0.08);
   }

@@ -38,7 +38,7 @@ def main():
     total = int(subprocess.check_output([
         'node', '-e',
         f"const {{buildTimeline}}=require('./.qa-build/timeline.js');"
-        f"const m={JSON.stringify(manifest)};"
+        f"const m='{manifest}';"
         "let man={lines:{}};"
         "if(m){man=JSON.parse(require('fs').readFileSync(m,'utf8'));}"
         "else{const {SCRIPT}=require('./.qa-build/script-data.js');const {splitSentences}=require('./.qa-build/easing.js');"
@@ -61,7 +61,7 @@ def main():
     dur_s = int(subprocess.check_output([
         'node', '-e',
         "const {buildTimeline}=require('./.qa-build/timeline.js');"
-        f"const m={JSON.stringify(manifest)};"
+        f"const m='{manifest}';"
         "let man={lines:{}};"
         "if(m){man=JSON.parse(require('fs').readFileSync(m,'utf8'));}"
         "else{const {SCRIPT}=require('./.qa-build/script-data.js');const {splitSentences}=require('./.qa-build/easing.js');"
@@ -81,7 +81,7 @@ def main():
     gate = subprocess.check_output([
         'node', '-e',
         "const {buildTimeline,pacingGateV2}=require('./.qa-build/timeline.js');"
-        f"const m={JSON.stringify(manifest)};"
+        f"const m='{manifest}';"
         "let man={lines:{}};"
         "if(m){man=JSON.parse(require('fs').readFileSync(m,'utf8'));}"
         "else{const {SCRIPT}=require('./.qa-build/script-data.js');const {splitSentences}=require('./.qa-build/easing.js');"

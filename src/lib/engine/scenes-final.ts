@@ -170,8 +170,16 @@ export function hierarchyScene(g: SceneCtx): void {
       ctx.globalAlpha = ent * (hot || siH < 0 ? 1 : RECEDE.cardGlass);
       const x = W * 0.10, y = 292 + i * 156, w = W * 0.80, h = 138;
       const e = springTo(0.94, 1, Math.max(0, t - 500 - i * 900), 160, 15);
+      // R2/U-07 — the hot tier LIFTS: a 7% spring on the card the narration
+      // is walking (fresh at every sentence boundary), the same recomposition
+      // grammar heartbeat uses at its editIdx boundary — the 55s save-asset
+      // hold now changes composition per sentence instead of only dimming
+      // neighbours and sweeping an edge. (5% measured at ±4px — below the
+      // panel's visibility floor; 7% lands at ~10px, a felt emphasis move.)
+      const hotLift = hot && siH >= 0 ? easeOutCubic(clamp01((g.sentenceT ?? 0) / 450)) : 0;
+      const eH = e * (1 + 0.07 * hotLift);
       ctx.translate(x + w / 2, y + h / 2);
-      ctx.scale(e, e);
+      ctx.scale(eH, eH);
       // L-01 — the card is drawn AT THE ORIGIN of the scaled sandwich (as
       // secCase/trapTile already do). The old un-translate by half the card SIZE
       // re-added (x, y): every tier card rendered at exactly (2x, 2y) — Tier 2

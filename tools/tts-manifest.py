@@ -99,19 +99,42 @@ def main():
             "console.log(JSON.stringify(out));"
         ], stdout=open(script_json, 'w'))
     sentences = json.load(open(script_json))
+    # F-04 — per-clip WordBoundary sidecars: the real word timings captured at
+    # synth time are persisted to tts/meta/<key>.json and reloaded for cached
+    # clips. The old path recomputed proportional est_words for every cached
+    # mp3, so the karaoke sweep and the viseme mouth drifted off the actual
+    # voice on every re-run of this tool.
+    meta_dir = os.path.join(args.out, 'meta')
+    os.makedirs(meta_dir, exist_ok=True)
     lines = {}
     for item in sentences:
         key, text = item['key'], item['text']
         mp3 = os.path.join(args.out, f'{key}.mp3')
+        meta = os.path.join(meta_dir, f'{key}.json')
         # U-09 — the beat's voStyle shifts the rate (base rate + delta)
         style = VO_STYLE_DELTAS.get(item.get('voStyle', 'neutral'), 0)
         rate = f'{int(args.rate.rstrip("%")) + style}%'
         real_words = None
         if not os.path.exists(mp3):
             real_words = asyncio.run(synth(text, mp3, args.voice, rate))
+            if real_words:
+                json.dump(real_words, open(meta, 'w'))
         dur = float(subprocess.check_output(['ffprobe', '-v', 'quiet', '-show_entries', 'format=duration', '-of', 'csv=p=0', mp3]).decode().strip()) * 1000.0
         # U8/C8 — real WordBoundary timings when the synth produced them
-        # (fresh renders); cached clips and legacy falls-backs keep est_words.
+        # (fresh renders AND cached clips via the sidecar); legacy falls-backs
+        # keep est_words.
+        if not real_words and os.path.exists(meta):
+            try:
+                loaded = json.load(open(meta))
+                # accept BOTH sidecar shapes: a bare word list (written here on
+                # fresh synth) or a full {key, durationMs, words} line object
+                # (written by parallel TTS drivers sharing the cache)
+                if isinstance(loaded, dict) and isinstance(loaded.get('words'), list):
+                    real_words = loaded['words']
+                elif isinstance(loaded, list):
+                    real_words = loaded
+            except Exception:
+                real_words = None
         if real_words and len(real_words) > 0:
             words = real_words
         else:

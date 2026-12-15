@@ -37,15 +37,28 @@ SCRIPT.forEach((c, ci) => c.beats.forEach((b, bi) => { if (!b.vo.trim()) return;
 const tl = buildTimeline(man, 30);
 const OPTS = { captions: 'karaoke', channelName: 'Beyond Gross Alpha', nextVideoTitle: 'Episode 4', watermark: false, progressBar: false };
 
-const ctx = createCanvas(480, 270).getContext('2d');
+// R2/F-05 — the gate accepts --step and --scale so it completes inside a
+// low-core runner's time budget (it previously rendered 7350 full frames even
+// when starved alongside production chunks, and was killed unfinished — the
+// flash class shipped UNVERIFIED). Defaults are unchanged: step 200ms keeps
+// the ~268ms flash sampled at least once; the rolling median window tracks
+// the step so the 2s comparison window and the detection law stay identical.
+const arg = (name, def) => {
+  const i = process.argv.indexOf('--' + name);
+  return i >= 0 ? Number(process.argv[i + 1]) || def : def;
+};
+const STEP = arg('step', 200);           // ms between samples (200 ≈ pre-change behaviour)
+const GW = arg('gw', 480), GH = arg('gh', 270); // probe canvas (design is scaled to fit)
+
+const ctx = createCanvas(GW, GH).getContext('2d');
 const lum = (d) => { let s = 0; for (let i = 0; i < d.length; i += 4) s += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; return s / (d.length / 4); };
 const hist = [];
 const bad = [];
-const STEP = 200;
+const MED_WIN = Math.max(4, Math.round(2000 / STEP)); // the rolling ~2s median window
 for (let t = 0; t < tl.durationMs; t += STEP) {
   drawFrame(ctx, tl, t, OPTS);
-  const L = lum(ctx.getImageData(0, 0, 480, 270).data);
-  const win = hist.slice(-10).slice().sort((a, b) => a - b);
+  const L = lum(ctx.getImageData(0, 0, GW, GH).data);
+  const win = hist.slice(-MED_WIN).slice().sort((a, b) => a - b);
   const med = win.length ? win[Math.floor(win.length / 2)] : L;
   if (L > med * 2.5 + 24) bad.push({ t: Math.round(t / 1000 * 10) / 10, L: Math.round(L), med: Math.round(med) });
   hist.push(L);

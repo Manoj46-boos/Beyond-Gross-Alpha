@@ -266,6 +266,14 @@ export function pacingGateV2(tl: Timeline): string[] {
     // lift + sweep, elmVerdict underline sweep, endScreen glyph draw-on +
     // subscribe chip, stepUp UP-4 hot-zone on the proof card
     'longShort', 'elmVerdict', 'endScreen', 'stepUp',
+    // R2 (review round) — verified per-sentence devices on the two beats the
+    // real-TIMING gate flagged: gapBars lands a new element per sentence
+    // (survey chip @1, row-B fill keyed to sentence 1, hot edge @2, gap
+    // annotation @4, per-row focal retarget); washSale flips calendar→
+    // destroyed @1, runs the swap-tile slide during sentences 1-2, and holds
+    // the destroyed card as a 1.05-lifted verdict state with the 61-day chip
+    // from sentence 3.
+    'gapBars', 'washSale',
   ]);
   for (const b of tl.beats) {
     const dur = b.endMs - b.startMs;
