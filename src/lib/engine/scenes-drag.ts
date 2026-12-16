@@ -200,7 +200,10 @@ export function feeChipsScene(g: SceneCtx): void {
     // inside the squeeze card: the single 26px line measured to x≈1967
     // (past the frame edge)
     wrapText(ctx, 'tax-management workload · index (pre-compression = 100)', 540, 26, 600, FONT_UI).forEach((ln, li) => {
-      ctx.fillText(ln, x2 + 96, y2 + 306 + li * 32);
+      // F-07 sweep fix — the foot line grazed the takeaway 10px below it
+      // (baseline Δ23px with a 25px x-overlap, gate-caught); the line lifts
+      // 10px into the card's clear band.
+      ctx.fillText(ln, x2 + 96, y2 + 296 + li * 32);
     });
     setFont(ctx, 28, 600, FONT_UI);
     ctx.fillStyle = PALETTE.inkFaint;

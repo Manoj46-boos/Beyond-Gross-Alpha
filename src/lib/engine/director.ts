@@ -8,7 +8,7 @@ import { Timeline, beatAt, chapterAt } from './timeline';
 import { BeatSpec } from './script-data';
 import { CaptionLine, drawCaptions, drawSourceChip, drawWatermark, drawBrandLockup, drawProgressBar, CaptionStyle } from './textfx';
 import { PALETTE, rgba, setFont } from './theme';
-import { clamp01, easeOutCubic, easeInOutSine, drift } from './easing';
+import { clamp01, easeOutCubic, easeInOutSine, drift, window4 } from './easing';
 import { paintStage, toneOf } from './stage';
 import { restageHotZone, RESTAGE_FALLBACK } from './pacing';
 import { setCamState, goldDust, bokehField, drawGrain, vignette, dofPass, lightBlade, scalePunch, softBloom, godRays } from './fx';
@@ -368,7 +368,11 @@ export function drawFrame(
   // whole purpose is a readable verdict frame, so they join the veil set by
   // sceneKey (the evidence stages of the same scene types stay unwashed).
   const DARK_HOLD_KEYS = new Set(['c7-ls2b', 'c7-elm-b', 'c7-elm2']);
-  const DARK_HOLD = new Set(['secCase', 'rehook', 'heartbeat', 'turnCard', 'endScreen', 'finalLines', 'chapterCard', 'titleCard', 'host', 'hostFace']);
+  // F-02/UP-B (visual review) — the HOOK joins the veil set: the cold-open
+  // numerals beat measured 24.5/255 mean luma, the darkest frames of the film
+  // sitting in the first 30s (the opening-cliff window). The light-slate veil
+  // is the same one-law lift every other held beat already carries.
+  const DARK_HOLD = new Set(['coldOpen', 'secCase', 'rehook', 'heartbeat', 'turnCard', 'endScreen', 'finalLines', 'chapterCard', 'titleCard', 'host', 'hostFace']);
   const darkHold = DARK_HOLD.has(type) || DARK_HOLD_KEYS.has(sceneKey);
   const isStatement = ['statement', 'finalLines', 'turnCard', 'policyRisk', 'quietBeat'].includes(type);
   const isFullCard = ['coldOpen', 'titleCard', 'chapterCard'].includes(type);
@@ -543,6 +547,56 @@ export function drawFrame(
   ctx.save();
   ctx.scale(W / 1920, H / 1080);
 
+  // F-04/UP-C (visual review) — the CLOSE-UP SPOTLIGHT. The 8s alternation's
+  // zoom measured sub-perceptual on wide-bbox scenes (union-clamp capped the
+  // fit at ~1.0-1.1×), so the "cut" never registered. During the close phase
+  // a gold corner-tick frame now hugs the camera-transformed payoff rect:
+  // the market-standard focus-card read (a framed "look here" state change,
+  // not a zoom). Zero occlusion — ticks and a hairline only. Same 8s clock,
+  // same declared-closeup gate as the alternation branch above.
+  if (group && beat && gdur > 12000 && beat.beat.scene.closeup) {
+    const sceneType2 = beat.beat.scene.type;
+    const live2 = ['host', 'coldOpen', 'titleCard', 'chapterCard', 'endScreen', 'quietBeat'].includes(sceneType2);
+    const k2 = Math.floor(gt / 8000);
+    if (!live2 && k2 % 2 === 1) {
+      const cu2 = beat.beat.scene.closeup as { x: number; y: number; w: number; h: number };
+      const S = camEff.scale * punch;
+      const map = (x: number, y: number): [number, number] =>
+        [W / 2 + camEff.dx + (x - W / 2) * S, H / 2 + camEff.dy + (y - H / 2) * S];
+      const [x0, y0] = map(cu2.x, cu2.y);
+      const [x1, y1] = map(cu2.x + cu2.w, cu2.y + cu2.h);
+      // trapezoid over the 8s phase: 500ms in, 500ms out — a felt event, not a strobe
+      const ph = gt - k2 * 8000;
+      const spA = window4(ph, 120, 620, 7380, 7880);
+      if (spA > 0.02) {
+        const ARM = 46, PAD2 = 12;
+        const rx0 = Math.max(10, x0 - PAD2), ry0 = Math.max(10, y0 - PAD2);
+        const rx1 = Math.min(W - 10, x1 + PAD2), ry1 = Math.min(H - 10, y1 + PAD2);
+        ctx.save();
+        ctx.globalAlpha = spA;
+        // the hairline first (frame read), then the ticks at phone-legible
+        // weight — the whole point is that the close phase READS as a state
+        // change at 720p, which the 3px/0.9 first pass did not.
+        ctx.strokeStyle = rgba(PALETTE.gold, 0.34);
+        ctx.lineWidth = 1.8;
+        ctx.strokeRect(rx0, ry0, rx1 - rx0, ry1 - ry0);
+        ctx.strokeStyle = rgba(PALETTE.goldBright, 0.95);
+        ctx.lineWidth = 4.5;
+        ctx.lineCap = 'round';
+        for (const [cx2, cy2, sx, sy] of [
+          [rx0, ry0, 1, 1], [rx1, ry0, -1, 1], [rx0, ry1, 1, -1], [rx1, ry1, -1, -1],
+        ] as const) {
+          ctx.beginPath();
+          ctx.moveTo(cx2 + sx * ARM, cy2);
+          ctx.lineTo(cx2, cy2);
+          ctx.lineTo(cx2, cy2 + sy * ARM);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+  }
+
   // part cards — U3.2: the walk-on wrapper (card + The Principal's entrance)
   // AUDIT I-03 — the signature light is no longer reserved to host/stepUp/
   // endScreen (<15% of runtime): every chapter-open beat now carries godRays,
@@ -614,8 +668,15 @@ export function drawFrame(
   // (27-33 measured on the walk-in and c1-frame): the presenter stage joins
   // the wash set — the light veil also improves the suit-vs-room separation
   // (C3) on the very frames where the character carries the film.
-  if (darkHold) {
-    ctx.fillStyle = 'rgba(196,205,220,0.14)';
+  if (darkHold || isStatement || type === 'brokerageStatement' || type === 'feeChips') {
+    // F-02/UP-B (visual review) — the hook is the film's most-screenshot frame:
+    // its veil runs 0.14 → 0.18 so the 24.5-luma cold open clears the 45 floor
+    // with margin (24.5 + 0.18·(203−24.5) ≈ 57); the statement family joins at
+    // the same step, and the two measured DATA offenders (brokerageStatement
+    // 27.6, feeChips 30.1) join as types so no held beat sits below 45. One
+    // veil, two measured alphas — beats in both sets wash once.
+    const veilA18 = type === 'coldOpen' || isStatement || type === 'brokerageStatement' || type === 'feeChips';
+    ctx.fillStyle = veilA18 ? 'rgba(196,205,220,0.18)' : 'rgba(196,205,220,0.14)';
     ctx.fillRect(0, 0, W, H);
   }
 

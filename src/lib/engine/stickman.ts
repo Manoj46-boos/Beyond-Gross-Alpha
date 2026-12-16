@@ -1625,8 +1625,15 @@ export function drawStickman(
   // ~46 local units ABOVE the hem at every lean angle — a tailored tie.
   const BL = Math.min(TORSO * 0.52, TORSO + 28 - 18); // S5 hard law — the blade may never reach the hem: knot origin sits 8 above the shoulder, hem at hip+20, so the max honest length is TORSO+28 minus an 18-unit tailored margin. The clamp guarantees the "tip above the hem" law for every future pose change (probe-verified at characterMatrix 360s).
   const tieG = ctx.createLinearGradient(0, 0, 0, BL);
-  tieG.addColorStop(0, '#5C1B26'); // UPG-3: burgundy deepens one step — the rendered strap read as bright crimson
-  tieG.addColorStop(1, '#3A121B');
+  // UP-D (visual review) — the SIGNATURE SILHOUETTE at data rig: the burgundy
+  // tie read as navy-on-navy at the 2.1 data rig (invisible at 320px), so the
+  // figure's one warm accent vanished for ~70% of runtime. At data rigs the
+  // lit stop lifts one value step (#7A2A38) so glasses + tie carry the
+  // silhouette at phone size; the host rig keeps the deep tailored tone.
+  const tieLit = scale <= 2.2 ? '#7A2A38' : '#5C1B26';
+  const tieDark = scale <= 2.2 ? '#4A1620' : '#3A121B';
+  tieG.addColorStop(0, tieLit); // UPG-3: burgundy deepens one step — the rendered strap read as bright crimson
+  tieG.addColorStop(1, tieDark);
   ctx.save();
   ctx.translate(0, shY - 8);
   ctx.rotate(tieSwayDeg * D2R);
@@ -1639,7 +1646,7 @@ export function drawStickman(
   ctx.lineTo(0, 1.5);
   ctx.lineTo(-6.2, -2);
   ctx.closePath();
-  ctx.fillStyle = hexLerp('#5C1B26', '#2E0F18', 0.3); // UPG-3: knot follows
+  ctx.fillStyle = hexLerp(tieLit, '#2E0F18', 0.3); // UPG-3: knot follows; UP-D lifts with the data-rig step
   ctx.fill();
   ctx.beginPath();
   ctx.moveTo(-1.3, -8);

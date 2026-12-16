@@ -433,7 +433,10 @@ export function gapBarsScene(g: SceneCtx): void {
   // A5/U-10 fix (frame-review §A5/P2.5) — the block shifts right of the
   // figure silhouette (rig 2.1: span right ≈530 at the walk clamp): the row
   // labels at 380 sat under the presenter's head ("ter-tax drives decisions").
-  const x = 560, w = 1240, y = 400, rh = 130;
+  // F-07 sweep fix — the 92% value label rendered to x=1885, 5px into the
+  // 40px frame margin (edge-crossing class, gate-caught); the row track
+  // shortens 24px so tip + value text clear the margin at any fill.
+  const x = 560, w = 1216, y = 400, rh = 130;
   // D17/U4.1 cadence: sentence 0-1 land the two bars, sentence 2 brings the
   // survey chip, sentence 3 draws the gap annotation, later sentences keep a
   // live gold edge on whichever bar is being talked about.

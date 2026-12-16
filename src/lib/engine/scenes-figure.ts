@@ -75,7 +75,11 @@ export const POINTER_PROBE: {
    *  deliberately still holds the PREVIOUS sentence's datum, so a tip-vs-datum
    *  gate comparison in this window is a false positive by design. */
   lead: boolean;
-} = { tip: null, datum: null, stance: null, beamEnd: null, beamObstacles: null, beamSuppressed: false, laserOn: false, pointMode: true, lead: false };
+  /** F-07 — the always-on contact mark's alpha this frame (0 when no datum):
+   *  the QA contact-mark gate checks the dot is actually rendered when the
+   *  engine itself says the mark should be visible. */
+  markA: number;
+} = { tip: null, datum: null, stance: null, beamEnd: null, beamObstacles: null, beamSuppressed: false, laserOn: false, pointMode: true, lead: false, markA: 0 };
 
 export interface FigureOpts {
   /** focal target per playing sentence (screen coords); null = idle stance */
@@ -306,6 +310,7 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   POINTER_PROBE.laserOn = false;
   POINTER_PROBE.pointMode = (opts.mode ?? 'point') === 'point';
   POINTER_PROBE.lead = false;
+  POINTER_PROBE.markA = 0; // F-07 — the contact-mark gate reads the engine's own mark alpha
   const basePx = W * 0.108;
   const sid = sentenceId ?? `data-${g.chapterIdx}`;
   // AUDIT R-04 — script-level gestures: beat.gestures[sentenceIdx] (script-data)
@@ -321,7 +326,13 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   // floor. The motion channels scale by 2.6/rig so an idle reads with the
   // same on-screen energy at every rig. (Benchmark: the figure must stay
   // alive through the 8-12s holds, not just during walks.)
-  const motionGain = 2.6 / rigScale;
+  // F-05 (visual review) — the idle-life gain rises 2.6 → 4.0: even after the
+  // rig-scaled gain the burst windows measured 0.2-2% changed pixels on film
+  // (breath, weight-shift and glance all under the phone perception floor).
+  // 4.0/rig puts the slow channels at ~1.9× at the data rig — the body reads
+  // as alive in every hold; host scenes are untouched (they do not run this
+  // path).
+  const motionGain = 4.0 / rigScale;
   pose.rootY *= motionGain;
   pose.lean *= motionGain;
   pose.headTilt *= motionGain;
@@ -434,6 +445,16 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   // sentence's target — the hand departs only after the eyes have landed.
   const LOOK_LEAD_MS = 260;
   const armFocal = (sentenceT != null && sentenceT < LOOK_LEAD_MS && prevFocal) ? prevFocal : focal;
+  // UP-A r2 — the CONTACT MARK rides the sentence's RAW datum, not the P-4
+  // border-shifted aim: the shift exists so the ROD never strikes through
+  // glyphs, but a mark parked 26px outside the card on empty room marks
+  // nothing (the SEC-case duck rendered the dot at x=358, left of the card).
+  // The raw datum is the scene-declared line-end (past the text), the same
+  // position the narration names. Frame-clamped for off-frame endpoints.
+  const markAimRaw = (sentenceT != null && sentenceT < LOOK_LEAD_MS && prevFocal) ? prevFocal : focalRaw;
+  const markAim = markAimRaw
+    ? { x: clamp(markAimRaw.x, 60, 1860), y: clamp(markAimRaw.y, 60, 1020) }
+    : null;
 
   // U1 — stance resolution + bounded walk. Pure function of (sentenceT, focal):
   // the figure stands at the previous sentence's spot, then (when the new datum
@@ -741,6 +762,11 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     // design; the gate's job is catching settled wrong aim.
     POINTER_PROBE.lead = sentenceT != null && sentenceT < LOOK_LEAD_MS + 640 && !!prevFocal;
   }
+  // UP-A r2 — the contact-mark gate must also see duck/hold-state datums: the
+  // mark draws there, so the gate needs the datum even without a live pointer.
+  if (!POINTER_PROBE.datum && markAim && !walking && (opts.mode ?? 'point') === 'point') {
+    POINTER_PROBE.datum = { ...markAim };
+  }
 
   // P-1 fix (visual audit) — ONE POINTER: the laser decision is computed
   // by companionArm above (the solve reports it); nothing to pre-check here.
@@ -771,7 +797,7 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     && armFocal && Math.hypot(beamPre.x - armFocal.x, beamPre.y - armFocal.y) > 40);
   tagGraphic('figure', () => drawStickman(ctx, px, groundY, rigScale, t, {
     pose: walking ? walking.pose : pose,
-    faceScale: 1.45, // U2-2 (visual review Part 3) — the data-rig face floor: at 1.25 the head rendered ~55px and the face was a smudge on phones; 1.45 keeps the glasses+hair signature legible while staying far from the chibi read
+    faceScale: 1.55, // U2-2 data-rig face floor 1.45 → UP-D (visual review) 1.55: glasses+hair must survive 320px thumbnails on the ~70% of runtime the figure spends at this rig; still far from the chibi read
     reflection: true,
     rimBoost: 0.26, // U2-1 (visual review Part 3) — rim raise 0.12→0.26 completes the suit value lift: the figure becomes the brightest saturated object in data frames
     vel,
@@ -799,22 +825,59 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
       ctx.restore();
     }
   }
+  // UP-A (visual review) — THE ALWAYS-ON CONTACT MARK. The instrument state
+  // machine (rod / laser / ring) left frames where NOTHING marked the datum
+  // the sentence names — the steady 14px misaim ring measured near-invisible
+  // at 720p phone size. One law: whenever the figure points at a datum, a
+  // 6px gold contact dot + 18px soft halo ride ON the datum for the whole
+  // sentence, independent of which instrument carries the sight line. The
+  // eye always has a marker at the narrated number (the point-and-mark
+  // grammar completed; benchmark: the datum stays legible at phone size).
+  // UP-A r2 (independent-review round) — the mark is independent of the
+  // FIGURE's posture too: the SEC-case duck (avoid) and the plate catch
+  // (hold) still name a datum the viewer must track, so the mark rides the
+  // datum through those states. Only the walk transit suppresses it.
+  if (markAim && !walking && (opts.mode ?? 'point') === 'point') {
+    const mkA = clamp01((sentenceT ?? 0) / 200) * (speaking ? 0.95 : 0.5);
+    POINTER_PROBE.markA = mkA; // F-07 — publish for the contact-mark gate
+    if (mkA > 0.03) {
+      // H2 law — the mark circles its own datum BY DESIGN: owned for the
+      // proximity rule (the same 'ring' class impactRing carries), so a datum
+      // that IS a bar's value label reads as the designed pairing, not a
+      // text-over-graphic violation.
+      tagGraphic('ring', () => {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(markAim.x, markAim.y, 18, 0, Math.PI * 2);
+        ctx.fillStyle = rgba(PALETTE.gold, 0.22 * mkA);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(markAim.x, markAim.y, 6, 0, Math.PI * 2);
+        ctx.fillStyle = rgba(PALETTE.goldBright, 0.92 * mkA);
+        ctx.fill();
+        ctx.restore();
+      });
+    }
+  }
   // UP-V2r3 round 2 (U1/AF-20 panel note) — when the MISAIM law hides the rod
   // mid-sentence, the transient 900ms ring pulse reads as "no mark at all"
-  // between pulses. The misaim path carries a STEADY mark instead: a 14px
-  // ring + 4px dot at the datum, visible for the whole sentence.
+  // between pulses. The misaim path carries a STEADY mark instead — UP-A
+  // raises it to phone-legible values: an 18px ring + 6px dot at the datum,
+  // visible for the whole sentence.
   if (pointerMisaimed && armFocal && !laserOn) {
-    ctx.save();
-    ctx.strokeStyle = rgba(PALETTE.gold, 0.55);
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(armFocal.x, armFocal.y, 14, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(armFocal.x, armFocal.y, 4, 0, Math.PI * 2);
-    ctx.fillStyle = rgba(PALETTE.goldBright, 0.9);
-    ctx.fill();
-    ctx.restore();
+    tagGraphic('ring', () => { // H2 law — owned, same class as the always-on mark
+      ctx.save();
+      ctx.strokeStyle = rgba(PALETTE.gold, 0.65);
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(armFocal.x, armFocal.y, 18, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(armFocal.x, armFocal.y, 6, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(PALETTE.goldBright, 0.95);
+      ctx.fill();
+      ctx.restore();
+    });
   }
 
   // U7 — the caught element: falls the last 28px into the cupped palm, takes

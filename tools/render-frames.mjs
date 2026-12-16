@@ -280,6 +280,28 @@ function auditTextFrame(tMs, sceneType) {
       }
     }
   }
+  // F-07 (visual review) — CONTACT-MARK gate: when the engine publishes a live
+  // mark alpha (the UP-A always-on contact dot), the rendered frame must show
+  // the gold dot at the datum. The no-mark frame class (the steady 14px ring
+  // measured near-invisible at 720p) is gated, not hoped away. Window scan is
+  // 44px around the datum; the 6px dot yields ~113 px of goldBright.
+  if (POINTER_PROBE.datum && POINTER_PROBE.pointMode && !POINTER_PROBE.lead && (POINTER_PROBE.markA ?? 0) > 0.5) {
+    const dm = POINTER_PROBE.datum;
+    const R = 44;
+    const gx = Math.max(0, Math.round(dm.x - R)), gy = Math.max(0, Math.round(dm.y - R));
+    const gw = Math.min(1920 - gx, R * 2), gh = Math.min(1080 - gy, R * 2);
+    const img = gw > 0 && gh > 0 ? ctx.getImageData(gx, gy, gw, gh).data : null;
+    let gold = 0;
+    if (img) {
+      for (let i = 0; i < img.length; i += 4) {
+        if (img[i] > 170 && img[i + 1] > 130 && img[i + 2] < 160 && img[i] > img[i + 2] + 60) gold++;
+      }
+    }
+    if (gold < 6) {
+      gateViolations++;
+      console.log(`  ⚠ CONTACT MARK t=${(tMs / 1000).toFixed(1)}s [${sceneType}] datum (${dm.x.toFixed(0)}, ${dm.y.toFixed(0)}) markA ${POINTER_PROBE.markA.toFixed(2)} — ${gold} gold px in the 88px window, dot not rendered`);
+    }
+  }
   if (!CHECK_TEXT) return;
   for (let i = 0; i < textBoxes.length; i++) {
     for (let j = i + 1; j < textBoxes.length; j++) {
@@ -369,7 +391,7 @@ const CHECK_DARK = process.argv.includes('--check-dark');
 // peaks, and the presenter stage). Chart data scenes are dark by ROOM design
 // (the navy field dominates the mean; their gold ink carries the contrast) —
 // they report, they do not fail.
-const HOLD_LUMA = new Set(['statement', 'finalLines', 'turnCard', 'policyRisk', 'quietBeat', 'titleCard', 'chapterCard', 'endScreen', 'secCase', 'rehook', 'heartbeat', 'host', 'hostFace', 'c7-ls2b', 'c7-elm-b', 'c7-elm2']);
+const HOLD_LUMA = new Set(['statement', 'finalLines', 'turnCard', 'policyRisk', 'quietBeat', 'titleCard', 'chapterCard', 'endScreen', 'secCase', 'rehook', 'heartbeat', 'host', 'hostFace', 'coldOpen', 'brokerageStatement', 'feeChips', 'c7-ls2b', 'c7-elm-b', 'c7-elm2']);
 const HOLD_KEY = new Set(['c7-ls2b', 'c7-elm-b', 'c7-elm2']);
 
 for (const tMs of times) {
@@ -390,7 +412,9 @@ for (const tMs of times) {
       n++;
     }
     const lum = sum / n;
-    const holdChecked = sceneType !== '-' && sceneType !== 'coldOpen'
+    // F-02/UP-B — coldOpen is no longer exempt: the hook veil lifts it above
+    // the floor, so the film's first 30s is gated like every other held beat.
+    const holdChecked = sceneType !== '-'
       && (HOLD_LUMA.has(sceneType) || (beat && HOLD_KEY.has(String(beat.beat.scene.sceneKey ?? ''))));
     if (holdChecked && lum < 40) {
       gateViolations++;
