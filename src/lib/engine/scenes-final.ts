@@ -4,7 +4,7 @@
  */
 
 import { SceneCtx } from './scene-context';
-import { PALETTE, RECEDE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, FONT_DISPLAY, FONT_UI, kicker, chip, diamond, goldRule, drawAlphaGlyph } from './theme';
+import { PALETTE, RECEDE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, FONT_DISPLAY, FONT_UI, kicker, chip, diamond, goldRule, drawAlphaGlyph, tagGraphic } from './theme';
 import { clamp01, easeOutCubic, springTo, hash01, entClock } from './easing';
 import { goldDust, impactRing, softBloom, godRays, bokehField, floatY, focusPing, sentenceEdgeSweep } from './fx';
 import { panelTitle } from './charts';
@@ -248,6 +248,57 @@ export function hierarchyScene(g: SceneCtx): void {
       ctx.restore();
     });
   }
+  // S3 (review fix) — THE CALLBACK SEAL: on the benchmark phase the film's
+  // signature gold gap curve returns as a miniature seal beside the footer —
+  // the closing act reprises the opening's central metaphor (the gap between
+  // gross and after-tax) instead of re-listing tiers as text only (report
+  // S3: 'the closing act could reprise the gap curve'; benchmark: callback
+  // structure consolidates the argument).
+  if (phaseH === 'benchmark') {
+    const cbA = clamp01((t - 700) / 600);
+    if (cbA > 0) {
+      ctx.save();
+      ctx.globalAlpha = cbA;
+      const cx0 = W * 0.775, cy0 = 132, cw0 = 250, ch0 = 148;
+      glassCard(ctx, cx0, cy0, cw0, ch0, { r: 14, goldEdge: true, fill: 'rgba(12,17,32,0.72)' });
+      tagGraphic('band', () => {
+        // the gap fill between the two curves (the film's hero image, small)
+        const xL = cx0 + 26, xR = cx0 + cw0 - 26, yB = cy0 + ch0 - 26, yT = cy0 + 26;
+        const gapG = ctx.createLinearGradient(xL, yB, xR, yT);
+        gapG.addColorStop(0, rgba(PALETTE.gold, 0.05));
+        gapG.addColorStop(1, rgba(PALETTE.gold, 0.38));
+        ctx.beginPath();
+        ctx.moveTo(xL, yB - 4);
+        ctx.quadraticCurveTo(cx0 + cw0 * 0.55, yB - 10, xR, yT + 34);
+        ctx.lineTo(xR, yT + 22);
+        ctx.quadraticCurveTo(cx0 + cw0 * 0.55, yB - 34, xL, yB - 16);
+        ctx.closePath();
+        ctx.fillStyle = gapG;
+        ctx.fill();
+        // gold curve + red dashed curve
+        ctx.strokeStyle = PALETTE.goldBright;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(xL, yB - 4);
+        ctx.quadraticCurveTo(cx0 + cw0 * 0.55, yB - 10, xR, yT + 34);
+        ctx.stroke();
+        ctx.strokeStyle = rgba(PALETTE.down, 0.9);
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([7, 6]);
+        ctx.beginPath();
+        ctx.moveTo(xL, yB - 16);
+        ctx.quadraticCurveTo(cx0 + cw0 * 0.55, yB - 34, xR, yT + 22);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      });
+      goldFillText(ctx, '$5.1M', cx0 + 22, cy0 + 34, 26, 800, FONT_DISPLAY);
+      setFont(ctx, 22, 600, FONT_UI);
+      ctx.fillStyle = PALETTE.inkMuted;
+      ctx.fillText('the gap, 25 yrs', cx0 + 86, cy0 + 30);
+      ctx.restore();
+    }
+  }
+
   // FIX F2 — the footer no longer shares the title band. The title's RIGHT
   // edge is measured at runtime; the footer becomes a corner block whose left
   // edge starts 48px past it, wrapped to fit [titleRight+48, W−120].
@@ -443,7 +494,10 @@ export function endScreenScene(g: SceneCtx): void {
       ctx.fillText('THE FOUR LEVERS', 60, h * 0.52 - 26);
       try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
       const recapChips = ['1 · Location', '2 · Harvest', '3 · Wrapper', '4 · Advanced'];
-      recapChips.forEach((lb, i) => chip(ctx, lb, 60 + i * 168, h * 0.52, { size: 22, gold: false }));
+      // G3 (review fix) — the recap chips rise to the 26px phone floor (were
+      // 22px, the smallest text in the film, on the frame viewers screenshot);
+      // pitch widens to fit the wider pills.
+      recapChips.forEach((lb, i) => chip(ctx, lb, 60 + i * 186, h * 0.52, { size: 26, gold: false }));
       ctx.restore();
     }
   }
@@ -481,7 +535,7 @@ export function endScreenScene(g: SceneCtx): void {
     ctx.save();
     ctx.globalAlpha = subA;
     chip(ctx, 'SUBSCRIBE', W * 0.78, H * 0.62, { size: 30, gold: true, center: true });
-    setFont(ctx, 24, 600, FONT_UI);
+    setFont(ctx, 26, 600, FONT_UI); // G3 — phone text floor 26px
     ctx.fillStyle = PALETTE.inkMuted;
     // S1-class gate fix (after-sweep) — the provenance line rises with the
     // chip (H·0.74 baseline = 799 design, past the 786 caption guard; with

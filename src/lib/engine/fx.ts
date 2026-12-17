@@ -553,4 +553,22 @@ export function floatY(t: number, seed = 0, amp = 8, speed = 3600): number {
   return Math.sin(t / speed + seed * 2.4) * amp;
 }
 
+// ── U3b (review fix) — the ONE ping law ──────────────────────────────────────
+// Focus pings were placed by per-scene corner arithmetic (x+60, y+350 …) and
+// rendered ON the label text they were meant to highlight (feeChips t≈150s
+// crossed 'ADVISORS CHARGING…', taxManaged t≈940s crossed '6.76%' — report
+// G1). One law now: a ping lands on the rect's DATUM POINT — the element's
+// focal position, i.e. where the pointer aims — so it marks the element
+// without crossing its glyphs. cornerOffset parks the ring in the element's
+// clear corner when the datum itself is a glyph block.
+export function pingAtFocal(
+  ctx: CanvasRenderingContext2D,
+  focal: { x: number; y: number } | null | undefined,
+  sentenceT: number | null | undefined,
+  r = 44,
+): void {
+  if (!focal || sentenceT == null || sentenceT < 0 || sentenceT > 340) return;
+  impactRing(ctx, focal.x, focal.y, sentenceT, 40, r, 0.85, PALETTE.goldBright);
+}
+
 export { easeInOutSine, hashRange };

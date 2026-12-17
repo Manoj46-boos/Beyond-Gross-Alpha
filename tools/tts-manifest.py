@@ -44,7 +44,12 @@ async def synth(text: str, mp3: str, voice: str, rate: str):
     caller falls back to est_words() if the stream yields no boundaries
     (offline/legacy edge-tts versions)."""
     import edge_tts
-    cm = edge_tts.Communicate(text, voice, rate=rate)
+    # U4b (review fix) — edge-tts >= 7 defaults to SentenceBoundary, which
+    # ships NO word boundaries: the karaoke sweep and viseme mouth fell back
+    # to length-proportional estimates (report D2). Requesting WordBoundary
+    # restores the real measured word timings (the "cheapest premium-feel
+    # upgrade in the repo", zero new dependencies).
+    cm = edge_tts.Communicate(text, voice, rate=rate, boundary='WordBoundary')
     words = []
     audio = bytearray()
     async for chunk in cm.stream():

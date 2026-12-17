@@ -219,5 +219,103 @@ export function reflectionAlpha(t: number): number {
   return 0.075 + 0.02 * easeInOutSine((t % 3000) / 3000);
 }
 
+
+// ── U6 (review fix) — the LEDGER DESK room (B1/B2/B4) ────────────────────────
+// The statement family (statement / turnCard / policyRisk / quietBeat /
+// finalLines / rehook) spent ~20% of the runtime in the same navy room as the
+// data acts — the flattest frames of the film. This second environment gives
+// those beats a physical world: a warm-lit desk plane, the ledger ruling (the
+// identity motif, close up), and a still life (paper stack, envelope,
+// fountain pen) so hero cards sit in a scene instead of on a slide.
+// (Benchmark: long-form premium films change rooms per act; the envelope and
+// pen are the narrated objects of the statement beats.)
+export function paintLedgerDesk(
+  ctx: CanvasRenderingContext2D, W: number, H: number, t: number,
+  opts: { lift?: boolean } = {},
+): void {
+  paintStageRoom(ctx, W, H, t, { tone: 'gold', grid: 0.4, floor: false, sheen: 0.6, lift: opts.lift });
+  const y = H * 0.68;
+  // the desk plane — a warm-lit surface low in frame
+  const g = ctx.createLinearGradient(0, y, 0, H);
+  g.addColorStop(0, 'rgba(38,30,14,0)');
+  g.addColorStop(0.25, 'rgba(58,46,20,0.55)');
+  g.addColorStop(1, 'rgba(20,16,8,0.92)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, y, W, H - y);
+  // pool of warm key light over the desk, centre-left (the reading spot)
+  glowBlob(ctx, W * 0.32, y + 20, W * 0.34, '#C8A94E', 0.12);
+  // ledger ruling on the desk — the film's identity motif, close up
+  ctx.save();
+  ctx.strokeStyle = rgba(PALETTE.gold, 0.14);
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 6; i++) {
+    const ly = y + 26 + i * 34;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.12, ly);
+    ctx.lineTo(W * 0.88, ly);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // still life — paper stack + envelope + fountain pen (left third, beside the
+  // figure, under the hero card zone). All owned backdrop (H2 law).
+  tagGraphic('stage', () => {
+    const sx = W * 0.085, sy = y + 58;
+    // paper stack: three offset sheets
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = rgba('#E8E2D4', 0.10 - i * 0.025);
+      roundRectLocal(ctx, sx + i * 7, sy + i * 9, 178, 108 - i * 6, 6);
+      ctx.fill();
+      ctx.strokeStyle = rgba(PALETTE.goldPale, 0.16);
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+    // envelope: the statement's delivery — the narrated object
+    ctx.save();
+    ctx.translate(sx + 250, sy + 66);
+    ctx.rotate(-0.05);
+    ctx.fillStyle = 'rgba(232,226,210,0.16)';
+    roundRectLocal(ctx, -66, -40, 132, 80, 6);
+    ctx.fill();
+    ctx.strokeStyle = rgba(PALETTE.gold, 0.30);
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-66, -40);
+    ctx.lineTo(0, 8);
+    ctx.lineTo(66, -40);
+    ctx.stroke();
+    ctx.restore();
+    // fountain pen on the desk edge
+    ctx.save();
+    ctx.translate(sx + 96, sy + 148);
+    ctx.rotate(0.12);
+    const pg = ctx.createLinearGradient(-70, 0, 70, 0);
+    pg.addColorStop(0, PALETTE.goldDeep);
+    pg.addColorStop(0.5, PALETTE.goldBright);
+    pg.addColorStop(1, PALETTE.goldDeep);
+    ctx.fillStyle = pg;
+    roundRectLocal(ctx, -70, -4, 140, 8, 4);
+    ctx.fill();
+    ctx.fillStyle = '#F6E7BD';
+    ctx.beginPath();
+    ctx.moveTo(70, -4);
+    ctx.lineTo(86, 0);
+    ctx.lineTo(70, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  });
+}
+
+function roundRectLocal(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
 export const stageTone = toneOf;
 export { clamp01, hash01 };

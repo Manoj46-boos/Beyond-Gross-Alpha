@@ -54,7 +54,7 @@ function convergeRodTip(
 }
 import { PALETTE, rgba, tagGraphic, glassCard, goldFillText, setFont, FONT_DISPLAY, FONT_UI } from './theme';
 import { clamp01, clamp, easeOutCubic } from './easing';
-import { impactRing } from './fx'; // U6-1 — the point-and-mark landing ring
+import { impactRing, camState } from './fx'; // U6-1 landing ring + U1-r2 screen-space mark publish
 
 /** U1c (frame-quality audit) — the pointer render-gate probe. dataSceneFigure
  *  publishes the resolved rod tip + focal datum every frame; the QA harness
@@ -79,7 +79,37 @@ export const POINTER_PROBE: {
    *  the QA contact-mark gate checks the dot is actually rendered when the
    *  engine itself says the mark should be visible. */
   markA: number;
-} = { tip: null, datum: null, stance: null, beamEnd: null, beamObstacles: null, beamSuppressed: false, laserOn: false, pointMode: true, lead: false, markA: 0 };
+  /** U1-r2 — the mark's draw position, published for the DIRECTOR's post-scene
+   *  mark layer (the scene could overpaint an in-figure mark; the director
+   *  draws it last so a narrated datum is never occluded). */
+  markPos: { x: number; y: number } | null;
+  /** U1-r4 — the BENT aim (the solve's obstacle-avoidance target): the
+   *  pointer-contact gate audits the tip against the aim the arm actually
+   *  solves for; the RAW datum is audited by the contact-mark gate instead. */
+  aim: { x: number; y: number } | null;
+} = { tip: null, datum: null, stance: null, beamEnd: null, beamObstacles: null, beamSuppressed: false, laserOn: false, pointMode: true, lead: false, markA: 0, markPos: null, aim: null };
+
+/** U1/Q2 (review fix) — per-frame probe reset, called by director.drawFrame
+ *  BEFORE the scene dispatch. Scenes that never run dataSceneFigure (host,
+ *  face-cam, chapter cards, statement beats) previously inherited the LAST
+ *  data scene's probe state, so the QA contact-mark gate audited a stale
+ *  datum on frames where nothing draws a mark — the shipped stale-probe
+ *  class (~40 violations). One reset at the frame boundary kills the class
+ *  without touching any scene. */
+export function resetPointerProbe(): void {
+  POINTER_PROBE.tip = null;
+  POINTER_PROBE.datum = null;
+  POINTER_PROBE.stance = null;
+  POINTER_PROBE.beamEnd = null;
+  POINTER_PROBE.beamObstacles = null;
+  POINTER_PROBE.beamSuppressed = false;
+  POINTER_PROBE.laserOn = false;
+  POINTER_PROBE.pointMode = true;
+  POINTER_PROBE.lead = false;
+  POINTER_PROBE.markA = 0;
+  POINTER_PROBE.markPos = null;
+  POINTER_PROBE.aim = null;
+}
 
 export interface FigureOpts {
   /** focal target per playing sentence (screen coords); null = idle stance */
@@ -94,6 +124,10 @@ export interface FigureOpts {
   avoidSince?: number;
   /** M-03 — impact time (group ms): the body compresses + recoils */
   impactT?: number;
+  /** M5 (review fix) — startle event (group ms): a 600ms brow-lift + eye-open
+   *  + head-pull impulse at a named beat event (the SEC stamp slam) — the
+   *  FACE reacts to the film's biggest impacts, not only the body. */
+  flinch?: number;
   mood?: string;
   seed?: number;
   /** AUDIT R-04 — hard gesture override (a pool name); defaults to the
@@ -317,7 +351,7 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   // overrides the sentenceHash pick inside poseAt, so the body tracks MEANING
   // on the key sentences instead of decorating them at random.
   const scripted = opts.gesture ?? g.beat.gestures?.[sentenceIdx ?? -1];
-  const pose = poseAt(sid, sentenceT ?? t, t, speaking ? wordTimes : [], speaking ? wordTexts : [], prevSentenceId, scripted);
+  const pose = poseAt(sid, sentenceT ?? t, t, speaking ? wordTimes : [], speaking ? wordTexts : [], prevSentenceId, scripted, rigScale); // M3 — idle cadence follows the rig
   applyMood(pose, opts.mood ?? 'calm', t, g.chapterIdx);
   // U7 (frame-quality audit) — rig-scaled idle motion. The idle-life
   // amplitudes in poseAt are constants tuned at host scale (rig 2.6); at the
@@ -366,6 +400,18 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
       pose.headNod = Math.max(pose.headNod, 1.5 * k);
       pose.lean += 3.2 * k;
       pose.lid += 0.12 * k;
+    }
+    // M5 (review fix) — the startle channel: brow lifts, eyes open, the head
+    // pulls back 120ms after the named impact event
+    if (opts.flinch != null) {
+      const flAge = t - opts.flinch;
+      if (flAge >= 120 && flAge < 780) {
+        const kf = Math.sin(Math.PI * clamp01((flAge - 120) / 600));
+        pose.brow += 1.0 * kf;
+        pose.lid -= 0.18 * kf;
+        pose.headNod -= 1.2 * kf;
+        pose.headTilt -= 1.6 * kf;
+      }
     }
     // UP-9a — the comparison pulse FACTOR is computed here but APPLIED after
     // the companion contract below: the contract's else-branch writes
@@ -605,8 +651,27 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     pose.brow -= 0.3 * recede;
   }
 
+  // M4 (review fix) — THE RIDE-LEAN: when the datum drifts beyond 260px of
+  // the stance (the signatureCurve/growthCurves rides, far verdicts), the
+  // body shifts its WEIGHT toward the data — lean, pelvis tilt and a small
+  // hip drop, capped at 4.5° — so the mass moves with the narrated figure
+  // instead of the arm stretching alone (report M4: "walking a datum … is
+  // implemented and unused"; benchmark: 12-principles weight — move the
+  // mass, then the limb). On fixed far datums the lean settles into the
+  // natural 'presenter leaning at the board' carriage.
+  if (focal && !walking && !holding && !opts.avoid && (opts.mode ?? 'point') === 'point') {
+    const drift = focal.x - px;
+    if (Math.abs(drift) > 260) {
+      const kRide = clamp01((Math.abs(drift) - 260) / 400);
+      pose.lean += Math.sign(drift) * 4.5 * kRide;
+      pose.pelvisTilt += Math.sign(drift) * 2.2 * kRide;
+      pose.rootY += 5 * kRide;
+      pose.torsoTilt += Math.sign(drift) * 1.6 * kRide;
+    }
+  }
+
   // D4 — finite-difference velocities drive head lag / tie / wrists
-  const posePrev: Pose = poseAt(sid, sentenceT ?? t, t - 90, speaking ? wordTimes : [], speaking ? wordTexts : [], prevSentenceId);
+  const posePrev: Pose = poseAt(sid, sentenceT ?? t, t - 90, speaking ? wordTimes : [], speaking ? wordTexts : [], prevSentenceId, undefined, rigScale); // M3
   const vel = {
     lean: pose.lean - posePrev.lean,
     rootY: pose.rootY - posePrev.rootY,
@@ -739,6 +804,20 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     }
   }
 
+  // U1-r3 (review fix) — THE FAR-DATUM CATCH: a converged tip that still
+  // misses its aim by >92px is a beyond-reach datum. The one-pointer law
+  // completes here: the rod hides, the landing ring + last-draw mark carry
+  // the sight line, and the probe publishes laser semantics so the QA gate
+  // audits the instrument path (the washSale t≈600s / decayCurve t≈765s
+  // parked-tip class shipped with the rod pointing at nothing).
+  if (focal && !walking && !holding && !opts.avoid && (opts.mode ?? 'point') === 'point' && !laserOn && !farDatum && armFocal) {
+    const tipMiss = rodTipScreen(pose, px, groundY, rigScale, vel.rAL, 'point', tipLenLocal);
+    if (Math.hypot(tipMiss.x - armFocal.x, tipMiss.y - armFocal.y) > 92) {
+      farDatum = true;
+      laserOn = false;
+    }
+  }
+
   // U1c — publish the resolved pointer tip for the render gate: the drawn
   // baton tip when the baton carries the sight line (point mode), the beam
   // origin when the laser does, and the PALM itself in present/cup mode (no
@@ -752,6 +831,9 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     const probeLen = (opts.mode ?? 'point') === 'point' ? (laserOn || rodUnsafe ? 16 : tipLenLocal) : 0;
     POINTER_PROBE.tip = rodTipScreen(pose, px, groundY, rigScale, vel.rAL, 'point', probeLen);
     POINTER_PROBE.datum = { ...focal };
+    // U1-r4 — the bent aim travels with the tip (the beam router bends around
+    // declared obstacles by design; the raw datum stays marked by the mark)
+    POINTER_PROBE.aim = armFocal ? { x: armFocal.x, y: armFocal.y } : null;
     // U6-1 — a far datum in point-and-mark mode still carries the sight line
     // by INSTRUMENT (ring + rod): publish laser semantics so the QA gate
     // checks the instrument path (beam/obstacles), not impossible rod-tip
@@ -795,13 +877,16 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   // the datum instead — the arm still aims, nothing crosses the words.
   const rodCrossesObstacle = !!(farDatum && beamPre && !beamPre.suppressed
     && armFocal && Math.hypot(beamPre.x - armFocal.x, beamPre.y - armFocal.y) > 40);
+  // U1 — one shared verdict for "no instrument renders": the draw call's
+  // hideRod flag and the mark block's guarantee read the SAME expression.
+  const hideRodNow = (laserOn && !rodKept) || rodCrossesObstacle || rodUnsafe || pointerMisaimed;
   tagGraphic('figure', () => drawStickman(ctx, px, groundY, rigScale, t, {
     pose: walking ? walking.pose : pose,
     faceScale: 1.55, // U2-2 data-rig face floor 1.45 → UP-D (visual review) 1.55: glasses+hair must survive 320px thumbnails on the ~70% of runtime the figure spends at this rig; still far from the chibi read
     reflection: true,
     rimBoost: 0.26, // U2-1 (visual review Part 3) — rim raise 0.12→0.26 completes the suit value lift: the figure becomes the brightest saturated object in data frames
     vel,
-    hideRod: (laserOn && !rodKept) || rodCrossesObstacle || rodUnsafe || pointerMisaimed, // P-1 one-pointer + U1-3 title protection + U6-1 off-frame guard + UP-V1 misaim law
+    hideRod: hideRodNow, // P-1 one-pointer + U1-3 title protection + U6-1 off-frame guard + UP-V1 misaim law
     rodGold: true, // U-14 — data scenes carry the gold chart-layer instrument; the ivory baton stays the chapter-card prop
     impactT: holding && holdAge >= 0 && holdAge < 900
       ? t - (sentenceT ?? 0) + 250
@@ -838,26 +923,28 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   // (hold) still name a datum the viewer must track, so the mark rides the
   // datum through those states. Only the walk transit suppresses it.
   if (markAim && !walking && (opts.mode ?? 'point') === 'point') {
+    // U1 (review fix) — THE CONTACT GUARANTEE LAW: when no instrument renders
+    // (rod hidden by the misaim/off-frame laws, no kept beam, no landing ring),
+    // the always-on mark MUST render at full strength with no 200ms fade — a
+    // narrated datum is never unmarked (report U1/M1/M2; benchmark: the datum
+    // stays legible at phone size through every instrument state).
+    // U1-r2 — the mark PUBLISHES (markPos + markA) and the DIRECTOR draws it
+    // in the post-scene layer: scene cards that paint after the figure
+    // overpainted the in-figure mark (decayCurve t≈765s: 0 gold px at the
+    // datum while markA published 0.95). Last draw = never occluded.
+    const instrumentVisible = farDatum || pointerMisaimed || !(hideRodNow || rodUnsafe);
     const mkA = clamp01((sentenceT ?? 0) / 200) * (speaking ? 0.95 : 0.5);
-    POINTER_PROBE.markA = mkA; // F-07 — publish for the contact-mark gate
-    if (mkA > 0.03) {
-      // H2 law — the mark circles its own datum BY DESIGN: owned for the
-      // proximity rule (the same 'ring' class impactRing carries), so a datum
-      // that IS a bar's value label reads as the designed pairing, not a
-      // text-over-graphic violation.
-      tagGraphic('ring', () => {
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(markAim.x, markAim.y, 18, 0, Math.PI * 2);
-        ctx.fillStyle = rgba(PALETTE.gold, 0.22 * mkA);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(markAim.x, markAim.y, 6, 0, Math.PI * 2);
-        ctx.fillStyle = rgba(PALETTE.goldBright, 0.92 * mkA);
-        ctx.fill();
-        ctx.restore();
-      });
-    }
+    const mkAG = instrumentVisible ? mkA : Math.max(0.95, mkA); // guarantee
+    POINTER_PROBE.markA = mkAG; // F-07 — publish for the contact-mark gate
+    // U1-r2 — markPos is the SCREEN-space datum (post-camera): the gate scans
+    // the raw canvas, and the close-phase camera maps the design point
+    // elsewhere on screen (the 0-gold class at decayCurve t≈765s)
+    const markS = camState.scale || 1;
+    POINTER_PROBE.markPos = {
+      x: 960 + camState.dx + (markAim.x - 960) * markS,
+      y: 540 + camState.dy + (markAim.y - 540) * markS,
+    };
+    POINTER_PROBE.datum = { x: markAim.x, y: markAim.y }; // aim semantics (design space, matches the tip probe)
   }
   // UP-V2r3 round 2 (U1/AF-20 panel note) — when the MISAIM law hides the rod
   // mid-sentence, the transient 900ms ring pulse reads as "no mark at all"

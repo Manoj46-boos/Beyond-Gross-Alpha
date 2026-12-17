@@ -229,6 +229,10 @@ export function coldOpenScene(g: SceneCtx): void {
   // 1.5s light blade; beat 2 cuts to the two big numbers. All entrance clocks
   // are beat-local (beatT) so each state animates fresh on its cut.
   if (mode === 'numbers') {
+    // S1/K3/A1 (review fix) — the hook lights its presenter: a gold key pool
+    // behind the figure so the opening frames carry the brand character, not
+    // two numerals on a void (the figure measured near-invisible at t=0-30s).
+    paintStage(ctx, W, H, t, { keyLight: { x: W * 0.14, y: H * 0.45, r: W * 0.40 } });
     // the two numbers — U3/S6 (frame-quality audit): the beat cut used to
     // open on ~0.7s of near-empty navy (a1 faded over 900ms from 200ms, a2
     // from 2100ms; verified t≈16s — the figure gesturing at nothing inside
@@ -252,7 +256,7 @@ export function coldOpenScene(g: SceneCtx): void {
     // lands ~5.6s on the beat clock and immediately on sentence 2 in QA.
     const restage = g.sentenceIdx != null && g.sentenceIdx >= 1
       ? clamp01((g.sentenceT ?? 0) / 600)
-      : clamp01((beatT - bd2 * 0.35) / 600);
+      : clamp01((beatT - bd2 * 0.25) / 600); // S1 — the payoff band arrives at 25% of the beat (was 35%)
     ctx.save();
     if (restage > 0) {
       // S14 (visual audit) — the restage dim drops 0.42 → 0.22: this beat is
@@ -892,7 +896,7 @@ export function circleBackScene(g: SceneCtx): void {
       // FLAW B11 (BGA visual review) — the bubbles read dim: default 5% glass
       // + inkSoft 26px. Stronger 9% fill, a visible border, 28px ink text —
       // the prompts hold the phone floor like every save asset.
-      glassCard(ctx, b.x - bw / 2, 380 + i * 136, bw, bh, { // F-55 — pitch 150→136 keeps bubble 3's bottom at 778, above the 786 caption guard
+      glassCard(ctx, b.x - bw / 2, 376 + i * 136, bw, bh, { // K2 — pitch origin lifts 4px: bubble 3's bottom lands at 774, 12px clear of the 786 guard
         r: 60, goldEdge: b.tone === 'gold',
         fill: 'rgba(255,255,255,0.09)',
         border: b.tone === 'gold' ? rgba(PALETTE.gold, 0.4) : rgba(PALETTE.inkSoft, 0.30),

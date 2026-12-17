@@ -170,7 +170,7 @@ export const SCRIPT: ChapterSpec[] = [
       },
       {
         vo: "So what does that line actually cost? Let's use research, not vibes.",
-        pauseAfter: 700,
+        pauseAfter: 1700,
         voStyle: 'reveal',
         dropOut: true,
         scene: { type: 'turnCard', sceneKey: 'c2-turn', lines: ['Research,', 'not vibes.'] },
@@ -241,7 +241,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         // U4 — face-cam insert 2 of 3: the reveal said to camera at rig 4.4.
         vo: 'It\'s arithmetic. And the first lever to stop it costs nothing to implement.',
-        pauseAfter: 440,
+        pauseAfter: 1740,
         voStyle: 'reveal',
         dropOut: true,
         source: S3,
@@ -276,7 +276,7 @@ export const SCRIPT: ChapterSpec[] = [
       },
       {
         vo: "How much is location worth? Vanguard's simulations: up to about thirty basis points a year. Goldman Sachs Asset Management models more than forty-five for high brackets when combined with strategic allocation. Real money — but modest, and capped by how much tax-advantaged space you have. For most of you, most of your wealth is taxable. Which is why the next lever matters more.",
-        pauseAfter: 300,
+        pauseAfter: 1600,
         voStyle: 'neutral',
         source: S6,
         scene: { type: 'bpsCompare', sceneKey: 'c4-bps', closeup: { x: 140, y: 300, w: 1640, h: 500 } },
@@ -529,7 +529,7 @@ export const SCRIPT: ChapterSpec[] = [
       },
       {
         vo: "Their exceptions are telling. It can make sense if a step-up at death is near — or you're about to move from a high-tax state to a low-tax one. Notice what those exceptions have in common: the strategy isn't creating returns. It's moving gains across time and tax rates. Which brings us to the quietest, most powerful fact in this entire video.",
-        pauseAfter: 700,
+        pauseAfter: 1700,
         voStyle: 'reveal',
         dropOut: true,
         gestures: { 2: 'explain', 4: 'open' },

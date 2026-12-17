@@ -54,7 +54,7 @@ import { clamp01, clamp, lerp, springTo, hashStr, hash01, easeOutCubic, easeInOu
 // Total height changes only +3%, so every scene anchor (groundY, plate Y,
 // camera framing) keeps working; the mass just redistributes off the head.
 const U_LEG = 74, L_LEG = 68, TORSO = 108, NECK = 11; // UP-1a (report): body +12% so the rendered head lands ~7.5 heads — anchors are ground-based so scenes keep working
-const U_ARM = 64, L_ARM = 60; // UP-1a: arms follow the body (+11%)
+const U_ARM = 58, L_ARM = 53; // U5/R1 (review fix): arms shorten 64/60 -> 58/53 so the hanging fingertip lands at mid-thigh (the tailored carriage); scenes anchor to the ground so no layout shifts
 const HEAD_R = 19.5;
 const SHOULDER_HW = 36, HIP_HW = 12;
 
@@ -74,6 +74,14 @@ export const ROD_LEN_LOCAL = 132; // UP-1a: rod follows the longer arm
 // family, no hue jump — the key pool widening (stage.ts) and rimBoost raise
 // complete the separation.
 const SUIT = { lit: '#6C80C8', mid: '#38497A', dark: '#1B2748', ink: '#0E1426' };
+
+// U5/C1 (review fix) — the face-cam value lock: at rig > 4 (host/face-cam
+// scale) the lit suit tone drops 38% toward SUIT.dark so the emotional
+// close-ups read 'midnight tailored navy', not cornflower (the t≈1415s
+// crop contradicting the palette story). Data rigs keep the tuned lit tone.
+function suitLitFor(scale: number): string {
+  return scale > 4 ? hexLerp(SUIT.lit, SUIT.dark, 0.38) : SUIT.lit;
+}
 /** Phase 1 — the ONE ink: every silhouette in the frame (figure, props,
  *  glowLine charts) shares this contour weight and colour. */
 const INK = 'rgba(14,20,38,0.92)';
@@ -230,7 +238,7 @@ function bone(
   // the void): the far arm now keeps a distinct value range beside the torso
   // instead of merging into it and stranding its hand. FIX M1 — the strength
   // is now per-limb (`shade`): legs pass 0.24 so the far leg stays legible.
-  const shd = o.shade ?? 0.34;
+  const shd = o.shade ?? 0.5; // R2 (review fix): default far shade 0.34 -> 0.5 — the far arm keeps a value range beside the torso on dark frames (legs pass their own 0.24)
   const lit = o.far ? hexLerp(o.lit, o.dark, shd) : o.lit;
   const dark = o.far ? hexLerp(o.dark, '#05080F', shd * 0.35) : o.dark;
   const g = ctx.createLinearGradient(
@@ -280,7 +288,7 @@ function sleeveCap(ctx: CanvasRenderingContext2D, sx: number, sy: number, angDeg
   ctx.save();
   ctx.translate(sx, sy);
   ctx.rotate((angDeg + 90) * D2R); // local +x along the arm axis
-  const litC = far ? hexLerp(SUIT.mid, SUIT.dark, 0.32) : SUIT.mid;
+  const litC = far ? hexLerp(SUIT.mid, SUIT.dark, 0.32) : hexLerp(SUIT.mid, suitLitFor(2), 0.35); // R4 — one value lighter, torso family
   const darkC = far ? hexLerp(SUIT.dark, '#05080F', 0.18) : SUIT.dark;
   const g = ctx.createLinearGradient(-w * 0.5, -w * 0.45, w * 0.6, w * 0.5);
   g.addColorStop(0, hexLerp(litC, '#F4E5BF', 0.10));
@@ -518,6 +526,7 @@ export function poseAt(
   wordTimes: number[], wordTexts: string[],
   prevSentenceId?: string,
   gestureOverride?: string,
+  rigScale = 2.6,
 ): Pose {
   const p = basePose();
   const h = sentenceHash(sentenceId);
@@ -596,7 +605,11 @@ export function poseAt(
   p.rootY = Math.sin(t / 2400 + 1.2) * 4.5 + Math.sin(t / 4600) * 6.5; // breathing rise
   p.lean += Math.sin(t / 6200) * 1.8;
   p.headTilt += Math.sin(t / 5100 + 1.7) * 2.6;
-  const cyc = 2900 + (h % 900);                    // 2.9–3.8s per event
+  // M3 (review fix) — rig-aware idle cadence: at the data rig (≤2.2) the
+  // micro-gesture cycle runs at ~55% period (~1.6-2.1s per event), so long
+  // data holds show a visible body event every ~2s (the repo's own 'body
+  // event every 2-4s' law; the shipped sweep measured near-static holds).
+  const cyc = (2900 + (h % 900)) * (rigScale <= 2.2 ? 0.55 : 1);
   const local = t % cyc;
   const evI = Math.floor(t / cyc);
   const ev = hash01(evI + h);                      // which micro-gesture
@@ -848,38 +861,60 @@ function drawFace(
   // the crown (front-right → back-left, parallel to the part seam). The old
   // vertical 1px strands read as pins stuck in the crown; these arcs read as
   // brushed silver and never detach from the sweep.
-  if (!lo) {
+  {
+    // FIX C1 — silver strand highlights: CLIPPED to the hair path, swept ALONG
+    // the crown (front-right → back-left, parallel to the part seam). The old
+    // vertical 1px strands read as pins stuck in the crown; these arcs read as
+    // brushed silver and never detach from the sweep.
+    // C3 (review fix) — the 'lo' detail gate (data-rig heads, ~70% of runtime)
+    // no longer drops ALL hair detail: one leading strand + the crown band
+    // survive at reduced alpha, so the crown reads groomed, not moulded.
     ctx.save();
     hairPath();
     ctx.clip();
-    // FLAW A1 (BGA visual review) — strands drop 0.40 → 0.28: with the smaller
-    // silhouette the silver reads as sheen on groomed hair, not as a pale cap.
-    // UP-10 — alpha 0.28 → 0.34 and width 1.3 → 1.6: the crown band survives
-    // the 'lo' detail gate at data-scene scale (S-16), where the previous
-    // strands blurred into the mass and the hair read as moulded on.
-    ctx.strokeStyle = rgba('#DDE4EF', 0.34);
-    ctx.lineWidth = sw(1.6);
     ctx.lineCap = 'round';
-    const strands: Array<[number, number, number, number, number, number]> = [
-      [0.16, -0.98, -0.30, -1.04, -0.66, -0.72],
-      [0.30, -0.84, -0.20, -0.94, -0.62, -0.52],
-      [0.44, -0.66, -0.08, -0.80, -0.52, -0.30],
-    ];
-    for (const [x0, y0, cx, cy, x1, y1] of strands) {
+    if (lo) {
+      ctx.strokeStyle = rgba('#DDE4EF', 0.30);
+      ctx.lineWidth = sw(2.2);
       ctx.beginPath();
-      ctx.moveTo(R * x0, R * y0);
-      ctx.quadraticCurveTo(R * cx, R * cy, R * x1, R * y1);
+      ctx.moveTo(R * 0.16, R * -0.98);
+      ctx.quadraticCurveTo(R * -0.30, R * -1.04, R * -0.66, R * -0.72);
+      ctx.stroke();
+      ctx.strokeStyle = rgba('#DDE4EF', 0.10);
+      ctx.lineWidth = sw(5.5);
+      ctx.beginPath();
+      ctx.moveTo(R * 0.42, R * -0.86);
+      ctx.quadraticCurveTo(R * 0.02, R * -1.04, R * -0.44, R * -0.78);
+      ctx.stroke();
+    } else {
+      // FLAW A1 (BGA visual review) — strands drop 0.40 → 0.28: with the smaller
+      // silhouette the silver reads as sheen on groomed hair, not as a pale cap.
+      // UP-10 — alpha 0.28 → 0.34 and width 1.3 → 1.6: the crown band survives
+      // the 'lo' detail gate at data-scene scale (S-16), where the previous
+      // strands blurred into the mass and the hair read as moulded on.
+      ctx.strokeStyle = rgba('#DDE4EF', 0.34);
+      ctx.lineWidth = sw(1.6);
+      const strands: Array<[number, number, number, number, number, number]> = [
+        [0.16, -0.98, -0.30, -1.04, -0.66, -0.72],
+        [0.30, -0.84, -0.20, -0.94, -0.62, -0.52],
+        [0.44, -0.66, -0.08, -0.80, -0.52, -0.30],
+      ];
+      for (const [x0, y0, cx, cy, x1, y1] of strands) {
+        ctx.beginPath();
+        ctx.moveTo(R * x0, R * y0);
+        ctx.quadraticCurveTo(R * cx, R * cy, R * x1, R * y1);
+        ctx.stroke();
+      }
+      // review fix #7 — a broad low-alpha crown band over the strand group: the
+      // interior gains a third value so the hair stops reading as a flat helmet
+      // shell at host scale ( Kurzgesagt-style two-light material read).
+      ctx.strokeStyle = rgba('#DDE4EF', 0.16);
+      ctx.lineWidth = sw(5.5);
+      ctx.beginPath();
+      ctx.moveTo(R * 0.42, R * -0.86);
+      ctx.quadraticCurveTo(R * 0.02, R * -1.04, R * -0.44, R * -0.78);
       ctx.stroke();
     }
-    // review fix #7 — a broad low-alpha crown band over the strand group: the
-    // interior gains a third value so the hair stops reading as a flat helmet
-    // shell at host scale ( Kurzgesagt-style two-light material read).
-    ctx.strokeStyle = rgba('#DDE4EF', 0.16);
-    ctx.lineWidth = sw(5.5);
-    ctx.beginPath();
-    ctx.moveTo(R * 0.42, R * -0.86);
-    ctx.quadraticCurveTo(R * 0.02, R * -1.04, R * -0.44, R * -0.78);
-    ctx.stroke();
     ctx.restore();
   }
   ctx.restore(); // hair transform
@@ -906,7 +941,10 @@ function drawFace(
   for (const s of [-1, 1]) {
     const liftS = browLift + (s === 1 ? (p.browAsym ?? 0) * 4.6 * k : 0);
     const bx = s * eyeX;
-    const by = eyeY - 7.4 * k - liftS + (p.brow < 0 ? p.brow * 2.2 * k : 0);
+    // U5/C2 (review fix) — at face-cam scale the brows sit 1.6k lower: the
+    // close-ups read composed, not startled (the floating-wedge crop, t≈1415s)
+    const browBase = faceScale > 1.25 ? -2.6 * k : 0; // C2-r2 — deepened: the close-up rest reads composed
+    const by = eyeY - 7.4 * k - liftS + browBase + (p.brow < 0 ? p.brow * 2.2 * k : 0);
     // tail pass — outer half, thin
     ctx.strokeStyle = rgba('#3E4A62', lo ? 1 : 0.92);
     ctx.lineWidth = Math.max(1.3, sw(1.6 * k));
@@ -1377,7 +1415,7 @@ export function drawStickman(
     // FIX M1 — the far leg keeps a 3-4px LIGHTER value than the near leg
     // (shade 0.24 vs the shared 0.34 darkening): at the pass position the two
     // legs read as two limbs, not one merged mass.
-    const TROUSER_LIT = hexLerp(SUIT.lit, SUIT.dark, 0.42); // TROUSER VALUE FIX (BGA frame review) — trousers one step darker than the jacket so the silhouette reads suit + trouser, not a pajama slab
+    const TROUSER_LIT = hexLerp(suitLitFor(scale), SUIT.dark, 0.42); // TROUSER VALUE FIX (BGA frame review) — trousers one step darker than the jacket so the silhouette reads suit + trouser, not a pajama slab
     const TROUSER_DARK = hexLerp(SUIT.dark, '#05080F', 0.22);
     bone(ctx, hipX, hipY, knee.x, knee.y, 2.5, { w0: W, w1: W * 0.82, lit: TROUSER_LIT, dark: TROUSER_DARK, rim: near ? rim * 0.7 : 0, far: !near, ink: inkW, shade: 0.24 });
     // C-08 — sleeved knee: the shin starts 2.5px inside the joint (cloth
@@ -1439,7 +1477,7 @@ export function drawStickman(
     // shoe, never 'socks'). v2 — taller and wider after the panel found the
     // v1 slab left the mid-swing gap open.
     const cg = ctx.createLinearGradient(0, -13, 0, -1);
-    cg.addColorStop(0, hexLerp(SUIT.mid, SUIT.lit, 0.25));
+    cg.addColorStop(0, hexLerp(SUIT.mid, suitLitFor(scale), 0.25));
     cg.addColorStop(1, SUIT.dark);
     ctx.beginPath();
     ctx.moveTo(-W * 0.46, -13.4);
@@ -1506,7 +1544,8 @@ export function drawStickman(
   const tg = ctx.createLinearGradient(-shW, shY - 10, shW * 0.8, hipY);
   // FIX C6 — the lit band widens 0.42→0.52: the key-facing half of the torso
   // now carries the lit tone before falling to mid, so three values read.
-  tg.addColorStop(0, SUIT.lit);
+  // U5/C1 — the lit stop follows the face-cam value lock.
+  tg.addColorStop(0, suitLitFor(scale));
   tg.addColorStop(0.52, SUIT.mid);
   tg.addColorStop(1, SUIT.dark);
   ctx.beginPath();
@@ -1844,12 +1883,16 @@ export function drawStickman(
     // the wrist to the elbow's own height band; the pose solver re-converges
     // next frame, so the floor only guards the rendered silhouette.
     let wrist = pt(elbow.x, elbow.y, aU + aL, L_ARM);
-    if (wrist.y < elbow.y - 4) wrist = pt(elbow.x, elbow.y, Math.max(aU + aL, aU + 6), L_ARM);
+    // R3 (review fix) — the clamp's rise limit relaxes to 14px when the upper
+    // arm itself is raised (aU < -30): aiming at upper datums keeps the hand
+    // extended instead of clamping it into a downward fist (heartbeat t≈855s)
+    const riseLimit = aU < -30 ? 14 : 4;
+    if (wrist.y < elbow.y - riseLimit) wrist = pt(elbow.x, elbow.y, Math.max(aU + aL, aU + 6), L_ARM);
     const W = near ? 12.4 : 10.4;
     // UPG-3 — arm value lock: the upper arm's lit tone drops one value step
     // into the torso family, so the arms read as the same navy suit as the
     // jacket (the rendered cornflower-tube mismatch) instead of a garment change.
-    const ARM_LIT_UP = hexLerp(SUIT.lit, SUIT.mid, 0.78); // F-06 review round 2 — 0.58 still read cornflower at the raised arm
+    const ARM_LIT_UP = hexLerp(suitLitFor(scale), SUIT.mid, 0.78); // F-06 review round 2 — 0.58 still read cornflower at the raised arm
     bone(ctx, shX2, shY2, elbow.x, elbow.y, 2.2, { w0: W, w1: W * 0.8, lit: ARM_LIT_UP, dark: SUIT.dark, rim: near ? rim * 0.75 : 0, far: !near, ink: inkW });
     // C-03 — deltoid sleeve cap over the arm root: overlaps the torso edge and
     // the bone root, so the shoulder reads as one tailored silhouette
@@ -1861,7 +1904,7 @@ export function drawStickman(
     // C-08 — sleeved elbow: the forearm starts 2.5px inside the joint and a
     // soft cloth crease replaces the polished sphere
     const eSx = elbow.x - Math.sin(aU * D2R) * 2.5, eSy = elbow.y - Math.cos(aU * D2R) * 2.5;
-    bone(ctx, eSx, eSy, wrist.x, wrist.y, 1.6, { w0: W * 0.78, w1: W * 0.52, lit: hexLerp(SUIT.lit, SUIT.mid, 0.85), dark: SUIT.dark, rim: near ? rim * 0.5 : 0, far: !near, ink: inkW }); // UPG-3/F-06: forearm follows the strengthened lock
+    bone(ctx, eSx, eSy, wrist.x, wrist.y, 1.6, { w0: W * 0.78, w1: W * 0.52, lit: hexLerp(suitLitFor(scale), SUIT.mid, 0.85), dark: SUIT.dark, rim: near ? rim * 0.5 : 0, far: !near, ink: inkW }); // UPG-3/F-06: forearm follows the strengthened lock
     // FIX C7 — rounded joint cap bridges the bone width step, then a smaller
     // crease reads as sleeve cloth INSIDE the covered joint
     // FLAW A2 (BGA visual review) — cap radius W*0.38 → W*0.30 (under-cloth)
@@ -2222,7 +2265,7 @@ function drawHand(
     // (Benchmark: read-the-silhouette law — one shape per finger count the
     // pixel budget can actually resolve.)
     twoTone(size * 0.5, -size * 0.05, size * 0.72, -size * 0.28, size * 0.94, -size * 0.5, size * 0.30);
-    ctx.lineWidth = size * 0.34;
+    ctx.lineWidth = size * 0.42; // C4 — index hint survives contact crops
     ctx.strokeStyle = fk;
     ctx.beginPath();
     ctx.moveTo(-size * 0.2, -size * 0.34);

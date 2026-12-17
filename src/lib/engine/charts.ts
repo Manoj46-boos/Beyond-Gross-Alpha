@@ -24,9 +24,9 @@ export interface ChartSource { chip: string; }
 export let LAST_TITLE_RECT: { x: number; y: number; w: number; h: number } | null = null;
 export function panelTitle(
   ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number, p: number,
-  opts: { size?: number; kickerText?: string; alpha?: number } = {}
+  opts: { size?: number; kickerText?: string; alpha?: number; headlineAccent?: string } = {}
 ): number {
-  const { size = 52, kickerText, alpha = 1 } = opts;
+  const { size = 52, kickerText, alpha = 1, headlineAccent } = opts;
   ctx.save();
   ctx.globalAlpha = alpha;
   const lines = wrapText(ctx, text, maxW, size, 700, FONT_DISPLAY);
@@ -52,6 +52,23 @@ export function panelTitle(
   lines.forEach((ln, i) => {
     ctx.fillText(ln, x, y + i * size * 1.16);
   });
+  // U7 (review fix) — the NUMERAL-LED title: a large gold accent figure sits
+  // right of the headline block (the scene narrows its wrap width to make
+  // room), giving the lever scenes a second typographic grammar — the report
+  // U7 'one device, four scenes, zero new layouts' (benchmark: scene-level
+  // typographic variation keeps a 24-min film premium without new layouts).
+  if (headlineAccent) {
+    setFont(ctx, 96, 800, FONT_DISPLAY);
+    const ax = x + maxW + 28;
+    const aw = Math.max(0, 1920 - ax - 48);
+    const accentP = clamp01((p - 0.22) / 0.4);
+    if (accentP > 0.01 && aw > 60) {
+      ctx.save();
+      ctx.globalAlpha = alpha * accentP * easeOutCubic(accentP);
+      goldFillText(ctx, headlineAccent, ax, y + size * 0.92, Math.min(96, Math.floor(aw / Math.max(4, headlineAccent.length) * 2.1)), 800, FONT_DISPLAY);
+      ctx.restore();
+    }
+  }
   // gold underline drawing outward
   const lastY = y + (lines.length - 1) * size * 1.16;
   const uw = Math.min(ctx.measureText(lines[lines.length - 1] || '').width, maxW);
@@ -61,7 +78,7 @@ export function panelTitle(
     g.addColorStop(0, rgba(PALETTE.goldBright, 0.9));
     g.addColorStop(1, rgba(PALETTE.gold, 0.1));
     ctx.fillStyle = g;
-    ctx.fillRect(x, lastY + 12, uw * easeOutCubic(e), 2.6);
+    ctx.fillRect(x, lastY + 22, uw * easeOutCubic(e), 2.6); // A4/U3c (review fix): underline offset 12 → 22px below the last baseline so the rule clears serif descenders at 1080p (the 'market. To the calendar.' strikethrough read, t≈335s)
   }
   ctx.restore();
   return lastY + 16;
@@ -269,6 +286,12 @@ export interface BarRowOpts {
   /** UP-8 — real floor y for the landing puff's ground pool (omitted = the
    *  pool is skipped; the motes still fire at the contact point). */
   groundY?: number;
+  /** U3a (review fix) — clamp an outside-the-fill value INTO the track's
+   *  right end instead of printing past the track: scenes with a neighbour
+   *  rect beside the track (taxManaged's verdict card) set this so the value
+   *  can never collide with the next column's text (the '7.16%A low-turnover'
+   *  zero-gap jam, report G2). */
+  clampValueToTrack?: boolean;
 }
 /** UP-7 — measure a scene's label column once: the widest label + 26px air.
  *  Every barRow in the scene receives this same value, so tracks start at
@@ -328,7 +351,10 @@ export function barRow(ctx: CanvasRenderingContext2D, o: BarRowOpts): number {
   const valueZoneCovered = fw > 4 && frac > 0.7;
   if (valueZoneCovered && relLum(col) > 140) {
     ctx.fillStyle = PALETTE.ink;
-    ctx.fillText(vText, Math.min(bx + fw + 16, x + w + 150 - vw), y + h * 0.5 + 12);
+    // U3a — with clampValueToTrack the outside value right-aligns inside the
+    // track (8px inset) instead of printing past the track's end
+    const vxOut = o.clampValueToTrack ? bx + bw - vw - 8 : Math.min(bx + fw + 16, x + w + 150 - vw);
+    ctx.fillText(vText, Math.max(bx + fw + 6, vxOut), y + h * 0.5 + 12);
   } else if (valueZoneCovered && vw + 34 < fw) {
     // dark cap zone under the value
     const capW = Math.min(fw * 0.5, vw + 52);

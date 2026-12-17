@@ -7,7 +7,7 @@
 import { SceneCtx } from './scene-context';
 import { PALETTE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, FONT_DISPLAY, FONT_UI, kicker, chip, hexLerp, fitText, dimRect, tagGraphic, goldRule } from './theme';
 import { clamp01, clamp, easeOutCubic, easeInOutCubic, springTo, hash01, entClock, chartDrawP } from './easing';
-import { goldDust, impactRing, softBloom, glowLine, spinToken, floatY, microShake, focusPing, sentenceEdgeSweep } from './fx';
+import { goldDust, impactRing, softBloom, glowLine, spinToken, floatY, microShake, focusPing, sentenceEdgeSweep, pingAtFocal } from './fx';
 import { panelTitle, barRow, statCard, lineChart, labelColWidth, LAST_TITLE_RECT } from './charts';
 import { RECEDE } from './theme';
 import { paintStage } from './stage';
@@ -322,7 +322,7 @@ export function heartbeatScene(g: SceneCtx): void {
     setFont(ctx, 28, 600, FONT_DISPLAY);
     ctx.fillStyle = PALETTE.goldBright;
     ctx.textAlign = 'center';
-    ctx.fillText('File that away. We\'ll come back to it.', faX, 554);
+    ctx.fillText('File that away. We\'ll come back to it.', faX, 648); // Q4 (review fix) — the card foot band: clear of the $48B value (535) and the PER YEAR sub (569) by ≥70px, still 138px above the caption guard
     ctx.textAlign = 'left';
     ctx.restore();
   }
@@ -342,7 +342,7 @@ export function heartbeatScene(g: SceneCtx): void {
       const h = sz * 0.36;
       glassCard(c, -sz / 2, -h / 2, sz, h, { r: 14, goldEdge: true });
       goldFillText(c, '$48B', -sz / 2 + 26, 6, 44, 800, FONT_DISPLAY);
-      setFont(c, 22, 700, FONT_UI);
+      setFont(c, 26, 700, FONT_UI); // G3 — phone text floor 26px
       c.fillStyle = PALETTE.inkSoft;
       c.fillText('PER YEAR', -sz / 2 + 26, h / 2 - 16);
       void enter2;
@@ -470,21 +470,26 @@ export function taxManagedScene(g: SceneCtx): void {
   ctx.globalAlpha = hotZone === 1 ? RECEDE.cardGlass : 1;
   // UP-7 — one label column for the scene: both tracks share a baseline
   const tmLabelW = labelColWidth(ctx, ['Tax-managed small-cap', 'Plain small-cap index']);
-  barRow(ctx, { x, y: 345, w, h: 150, label: 'Tax-managed small-cap', value: 7.16, maxV: 8, p: clamp01((t - 100) / 900), t, landT: 1250, tone: 'gold', valueText: '7.16%', sub: '10-yr after-tax return', labelColW: tmLabelW, groundY: g.H * 0.86 });
+  barRow(ctx, { x, y: 345, w, h: 150, label: 'Tax-managed small-cap', value: 7.16, maxV: 8, p: clamp01((t - 100) / 900), t, landT: 1250, tone: 'gold', valueText: '7.16%', sub: '10-yr after-tax return', labelColW: tmLabelW, groundY: g.H * 0.86, clampValueToTrack: true }); // U3a — value stays inside the track (G2 jam)
   ctx.restore();
   ctx.save();
   ctx.globalAlpha = hotZone === 0 ? RECEDE.cardGlass : 1;
-  barRow(ctx, { x, y: 555, w, h: 150, label: 'Plain small-cap index', value: 6.76, maxV: 8, p: clamp01((t - 650) / 900), t, landT: 2250, tone: 'platinum', valueText: '6.76%', sub: '10-yr after-tax return', labelColW: tmLabelW, groundY: g.H * 0.86 });
+  barRow(ctx, { x, y: 555, w, h: 150, label: 'Plain small-cap index', value: 6.76, maxV: 8, p: clamp01((t - 650) / 900), t, landT: 2250, tone: 'platinum', valueText: '6.76%', sub: '10-yr after-tax return', labelColW: tmLabelW, groundY: g.H * 0.86, clampValueToTrack: true }); // U3a — value stays inside the track (G2 jam)
   ctx.restore();
   // the zone a sentence does NOT own recedes; the hot zone gets a fresh gold
   // edge pulse on every sentence boundary (barRow manages its own alpha)
   // U-01 — veils over the labeled rows retired (rows recede via own alpha)
+  // U3b/G1 (review fix) — pings land on the AIM DATUM (the point the pointer
+  // targets), parked above the value band so the ring never crosses glyphs:
+  // the old corner pings at row-centre y crossed '7.16%'/'6.76%' (t≈940s).
+  const TM_AIM0 = { x: x + tmLabelW + 260, y: 384 };
+  const TM_AIM1 = { x: x + tmLabelW + 260, y: 594 };
   if (hotZone === 0) {
-    focusPing(ctx, x + w * 0.5, 420, g.sentenceT, 100);
+    pingAtFocal(ctx, TM_AIM0, g.sentenceT);
     sentenceEdgeSweep(ctx, { x: x - 12, y: 345, w: w + 24, h: 174 }, g.sentenceT);
   }
   if (hotZone === 1) {
-    focusPing(ctx, x + w * 0.5, 630, g.sentenceT, 100);
+    pingAtFocal(ctx, TM_AIM1, g.sentenceT);
     sentenceEdgeSweep(ctx, { x: x - 12, y: 555, w: w + 24, h: 174 }, g.sentenceT);
   }
   if (hotZone >= 0) {
@@ -517,13 +522,13 @@ export function taxManagedScene(g: SceneCtx): void {
     });
     // the punchline, composed as a stat (AUDIT K-04 — fills the card's foot)
     goldFillText(ctx, '0.40%/yr', x + w + 78, 668, 46, 800, FONT_DISPLAY);
-    setFont(ctx, 24, 600, FONT_UI);
+    setFont(ctx, 26, 600, FONT_UI); // G3 — phone text floor 26px
     ctx.fillStyle = PALETTE.goldBright;
     ctx.fillText('the entire after-tax edge', x + w + 78, 700);
     ctx.restore();
     // R-02 — inside the verdict, the eye alternates headline ↔ punchline
     if (hotZone === 2 && la >= 1) {
-      focusPing(ctx, x + w + 268, 366, g.sentenceT, 88);
+      pingAtFocal(ctx, { x: x + w + 210, y: 372 }, g.sentenceT, 52); // G1 — ring clears the 424-baseline headline
     }
   }
   // U6 — the Principal presents the pair; the hand points at the bar the
@@ -542,15 +547,15 @@ export function taxManagedScene(g: SceneCtx): void {
     beamObstacles: [
       { x, y: 345, w: tmLabelW + 10, h: 150 },
       { x, y: 555, w: tmLabelW + 10, h: 150 },
-      { x: x + w + 96, y: 350, w: 460, h: 380 }, // F25: card +40px right — the 7.16%/6.76% values get a ≥40px clear column
+      { x: x + w + 40, y: 350, w: 460, h: 380 }, // Q3 (review fix) — the obstacle IS the drawn card rect (was +96, 56px off the glass)
     ],
     focal: (si) => {
       const zone = si < 0 ? 0 : si === 0 ? 0 : si === 1 ? 1 : 2;
       // F25 (reviewer round 2): +130 → +260 — the measured label column ran
       // narrower than the drawn one, dropping the tip into the empty gap;
       // +260 lands mid-fill at any font metric
-      if (zone === 0) return { x: x + tmLabelW + 260, y: 420 };
-      if (zone === 1) return { x: x + tmLabelW + 260, y: 630 };
+      if (zone === 0) return TM_AIM0; // U3b — aim = ping datum, clear of the value band
+      if (zone === 1) return TM_AIM1;
       return { x: x + w + 200, y: 560 };
     },
   });
@@ -766,7 +771,7 @@ export function diMosaicScene(g: SceneCtx): void {
 export function diDecayScene(g: SceneCtx): void {
   const { ctx, W, t } = g;
   paintStage(ctx, W, g.H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 } }); // U5 (audit) — gold key pool so the figure separates from the room
-  panelTitle(ctx, 'Pay 40 bps forever for a benefit that decays', W * 0.10, 220, W * 0.8, t / 2400, { kickerText: 'Lever 4 · The trade' });
+  panelTitle(ctx, 'Pay 40 bps forever', W * 0.10, 220, W * 0.46, t / 2400, { kickerText: 'Lever 4 · The trade', headlineAccent: '40→9' }); // U7 — numeral-led title
   // U6 (review fix #61) — the figure owns the left margin; the bar zone shifts
   const x = W * 0.30, w = W * 0.44;
   // AUDIT R-02 — D17 sentence-cadence wiring, full walk: sentences 0-1 own
@@ -889,7 +894,7 @@ export function diDecayScene(g: SceneCtx): void {
 export function exchangeFundScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
   paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 } }); // U5 (audit) — gold key pool so the figure separates from the room
-  panelTitle(ctx, 'Deferral with handcuffs', W * 0.10, 210, W * 0.7, t / 2400, { kickerText: 'Lever 4 · Exchange funds' });
+  panelTitle(ctx, 'Deferral with handcuffs', W * 0.10, 210, W * 0.52, t / 2400, { kickerText: 'Lever 4 · Exchange funds', headlineAccent: '7yr' }); // U7 — numeral-led title
   // U11 (review fix #60) — the 49.3s hold splits into a pool phase and a
   // lockup phase (script-data sceneKeys 'c7-xfund-pool' / 'c7-xfund-lock'):
   // each phase is a hard cut with a fresh entrance clock.
@@ -936,7 +941,7 @@ export function exchangeFundScene(g: SceneCtx): void {
       ctx.fillStyle = PALETTE.inkSoft;
       // review fix #48 — the STOCK tile label rises to 22px (the old 20px was
       // the film's smallest tile text)
-      setFont(ctx, 22, 700, FONT_UI);
+      setFont(ctx, 26, 700, FONT_UI); // G3 — phone text floor 26px (was 22px, the film's smallest tile text)
       ctx.textAlign = 'center';
       ctx.fillText('STOCK', bx2 + 44, by2 + 52);
       ctx.textAlign = 'left';

@@ -28,6 +28,17 @@ function getSharedAudioContext(): AudioContext {
   return w.__sharedAudioCtx;
 }
 
+// U4c (review fix) — the per-clip VO dynamics: a soft-knee compressor ahead of
+// the shelf, so the 232 Edge-TTS clips sit at one level and sibilance stops
+// poking through the bed (report D3: no per-clip dynamics shipped).
+function voCompress(x: number): number {
+  const a = Math.abs(x);
+  const gate = 0.126; // -18 dBFS
+  const over = a - gate;
+  const g = over > 0 ? 1 - over * (2.0 / (a + over + 0.05)) : 1;
+  return x * g;
+}
+
 /** VO chain: rumble cut + presence lift — keep the measured narrator upfront */
 function makeVoShelf(): (x: number) => number {
   let lp = 0, hp = 0;
@@ -88,6 +99,39 @@ function addSheen(L: Float32Array, R: Float32Array, startSec: number, gain: numb
       L[at] += v * (0.6 + 0.4 * p);
       R[at] += v * (1.0 - 0.4 * p);
     }
+  }
+}
+
+// D4 (review fix) — FOOTSTEPS: a soft low thump per stride under the chapter
+// walk-ons (the shipped walk-ons were silent; report D4). One thump per
+// ~360ms of the 1.5s walk, gain low enough to stay felt, not heard as drums.
+function addFootstep(L: Float32Array, R: Float32Array, startSec: number, gain: number): void {
+  const start = Math.floor(startSec * SR_OUT);
+  const dur = 0.09;
+  let seed = 424243;
+  const rand = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff * 2 - 1; };
+  for (let i = 0; i < dur * SR_OUT; i++) {
+    const t = i / SR_OUT;
+    const env = Math.exp(-t * 60) * Math.min(1, t / 0.004);
+    const thump = Math.sin(2 * Math.PI * (96 + 30 * Math.exp(-t * 22)) * t);
+    const v = (thump * 0.8 + rand() * 0.2) * env * gain * 0.34;
+    const at = start + i;
+    if (at < L.length) { L[at] += v * 0.95; R[at] += v * 1.05; }
+  }
+}
+
+// D4 (review fix) — the chart-landing KNOCK: a woody low knock alongside the
+// glass ping at every data settlement, so cuts land in the ear too (report
+// D4: 'chart landings have no woody knock').
+function addKnock(L: Float32Array, R: Float32Array, startSec: number, gain: number): void {
+  const start = Math.floor(startSec * SR_OUT);
+  const dur = 0.16;
+  for (let i = 0; i < dur * SR_OUT; i++) {
+    const t = i / SR_OUT;
+    const env = Math.exp(-t * 42) * Math.min(1, t / 0.003);
+    const v = (Math.sin(2 * Math.PI * 172 * t) * 0.62 + Math.sin(2 * Math.PI * 348 * t) * 0.22) * env * gain * 0.30;
+    const at = start + i;
+    if (at < L.length) { L[at] += v; R[at] += v; }
   }
 }
 
@@ -226,10 +270,10 @@ export async function renderMix(input: MixInput): Promise<AudioBuffer> {
 
   // ── BGM beds: tile mood loops per chapter, rotating variants ──
   const loopCache = new Map<string, { L: Float32Array; R: Float32Array }>();
-  const getLoop = (mood: Mood, variant: number) => {
-    const k = `${mood}-${variant}`;
+  const getLoop = (mood: Mood, variant: number, chapterIdx = -1) => {
+    const k = `${mood}-${variant}-ch${chapterIdx}`; // U4a — the cache key carries the chapter (arrangement)
     if (!loopCache.has(k)) {
-      const raw = renderMoodLoopDsp(mood, variant, bgmVolume);
+      const raw = renderMoodLoopDsp(mood, variant, bgmVolume, chapterIdx);
       // circular reverb pass for space
       const revL = circularReverb(raw.L, 0.22);
       const revR = circularReverb(raw.R, 0.22);
@@ -284,7 +328,7 @@ export async function renderMix(input: MixInput): Promise<AudioBuffer> {
   while (pos < totalLen / SR_OUT) {
     const ch = tl.chapters[chapterIdx];
     const mood = CHAPTER_MOODS[Math.min(chapterIdx, CHAPTER_MOODS.length - 1)];
-    const loop = getLoop(mood, variant % 4);
+    const loop = getLoop(mood, variant % 4, chapterIdx); // U4a — chapter-arranged bed
     // stop the loop at the chapter end (crossfade 0.45s at boundary)
     const chEnd = ch ? ch.endMs / 1000 + 0.45 : totalLen / SR_OUT;
     const writeEnd = Math.min(totalLen / SR_OUT, chEnd, pos + LOOP_LEN / SR_BGM);
@@ -328,7 +372,7 @@ export async function renderMix(input: MixInput): Promise<AudioBuffer> {
         const v0 = src[i0] ?? 0;
         const v1 = src[i0 + 1] ?? v0;
         const v = (v0 * (1 - fr) + v1 * fr);
-        const shaped = shelf(v) * voVolume;
+        const shaped = shelf(voCompress(v)) * voVolume; // U4c — per-clip dynamics
         L[at] += shaped;
         R[at] += shaped;
       }
@@ -352,17 +396,25 @@ export async function renderMix(input: MixInput): Promise<AudioBuffer> {
   for (const sc of tl.sourceChips) {
     addPaperTick(L, R, sc.time / 1000, 0.9);
   }
-  // glass pings when data settles
+  // glass pings when data settles — now with the woody knock (D4)
   for (const dt of tl.dataDingTimes) {
     addGlassPing(L, R, dt / 1000, 0.55, 1318.5);
+    addKnock(L, R, dt / 1000 + 0.012, 0.9);
+  }
+  // D4 — footsteps under the chapter walk-ons (the stride clock matches the
+  // drawn walk: WALK_MS = 1500, four heel strikes)
+  for (const c of tl.chapterCards) {
+    for (let s = 0; s < 4; s++) {
+      addFootstep(L, R, (c.startMs + 160 + s * 360) / 1000, 0.8 - s * 0.1);
+    }
   }
   // booms at statement/stamp scenes + seal at stampCard
   for (const b of tl.beats) {
     const type = b.beat.scene.type;
-    if (type === 'stampCard' || type === 'secCase') {
+    if (type === 'secCase') { // D5 — the dead 'stampCard' branch is removed
       addBoom(L, R, (b.startMs + 120) / 1000, 1.0);
       addSeal(L, R, (b.startMs + 660) / 1000, 0.9);
-    } else if (type === 'statement' || type === 'bigText') {
+    } else if (type === 'statement') { // D5 — the dead 'bigText' branch is removed
       addBoom(L, R, (b.startMs + 160) / 1000, 0.6);
     } else if (type === 'signatureCurve') {
       addGlassPing(L, R, (b.startMs + 2400) / 1000, 0.7, 1046.5);

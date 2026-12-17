@@ -30,7 +30,7 @@ export function locationMapScene(g: SceneCtx): void {
   // AUDIT R-02 — D17 sentence-cadence wiring: the narration walks the three
   // account columns, so the hot column lifts (gold edge + ping) and the
   // others recede — the 38s build changes its emphasis with the sentences.
-  const hotIdx = g.sentenceIdx != null && g.sentenceIdx >= 0 ? g.sentenceIdx % LOC_COLUMNS.length : -1;
+  const hotIdx = g.sentenceIdx != null && g.sentenceIdx >= 0 ? Math.min(g.sentenceIdx, LOC_COLUMNS.length - 1) : -1; // Q3 — capped hot map
   LOC_COLUMNS.forEach((c, i) => {
     // T-1 fix — the three columns ride the entrance contract (hero column at
     // 40ms, all three up inside ~0.8s; was 300 + i·500 over 700ms).
@@ -1015,7 +1015,7 @@ export function vendorCompareScene(g: SceneCtx): void {
     mood: 'neutral',
     mode: 'present',
     focal: (si) => {
-      const hot = si < 0 ? 0 : (si === 0 || si === 3 ? 1 : si === 2 || si === 5 ? 0 : si % 2);
+      const hot = si < 0 ? 0 : (si === 0 || si === 3 ? 1 : si === 2 || si === 5 ? 0 : Math.min(si % 2, 1)); // Q3 — capped
       return { x: (hot === 1 ? W * 0.60 : W * 0.245) - 6, y: 545 };
     },
   });
@@ -1327,6 +1327,7 @@ export function secCaseScene(g: SceneCtx): void {
     avoid: t > 3200 && (g.sentenceIdx ?? 0) < 3, // U4 split — the release moves up one sentence with the verdict cut
     avoidSince: 3200, // FLAW B10 — keys the visible lean-away flinch
     impactT: 3200,
+    flinch: 3200, // M5 (review fix) — the FACE startles at the stamp, not only the body
     // FLAW A5 / UPG R4a — the press card is a declared obstacle: the beam can
     // never cross the document before (or after) the duck.
     beamObstacles: [{ x, y, w, h }],

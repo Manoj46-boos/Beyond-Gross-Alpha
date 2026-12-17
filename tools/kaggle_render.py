@@ -133,7 +133,11 @@ def main():
     # lasts ~268ms and is invisible to the 5s text sweep) and the alpha
     # hygiene sweep (fails on any e-notation alpha — node-canvas parses those
     # as fully opaque while Chromium parses them as transparent).
-    sh(['node', 'tools/flash-gate.mjs'])
+    # Q5 (review fix) — the flash gate runs in 2 shards (each ~half the sweep,
+    # wall time halved; the 268ms flash class stays sampled: shard stride 2
+    # keeps one of every two 200ms samples)
+    sh(['node', 'tools/flash-gate.mjs', '--shard=0/2'])
+    sh(['node', 'tools/flash-gate.mjs', '--shard=1/2'])
     sh(['node', 'tools/alpha-hygiene.mjs'])
 
     # 3) parallel chunks (Kaggle: 4 vCPU → 4 workers; each writes its own dir)

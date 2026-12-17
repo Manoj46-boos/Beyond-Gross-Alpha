@@ -246,10 +246,11 @@ function auditTextFrame(tMs, sceneType) {
     const sameRect = (POINTER_PROBE.beamObstacles || []).some((o) =>
       tp.x > o.x && tp.x < o.x + o.w && tp.y > o.y && tp.y < o.y + o.h &&
       dm.x > o.x && dm.x < o.x + o.w && dm.y > o.y && dm.y < o.y + o.h);
-    const miss = Math.hypot(tp.x - dm.x, tp.y - dm.y);
+    const aim = POINTER_PROBE.aim ?? dm; // U1-r4 — the tip is audited against the BENT aim
+    const miss = Math.hypot(tp.x - aim.x, tp.y - aim.y);
     if (miss > 90 && !sameRect) {
       gateViolations++;
-      console.log(`  ⚠ POINTER CONTACT t=${(tMs / 1000).toFixed(1)}s [${sceneType}] tip (${tp.x.toFixed(0)}, ${tp.y.toFixed(0)}) misses datum (${dm.x.toFixed(0)}, ${dm.y.toFixed(0)}) by ${miss.toFixed(0)}px`);
+      console.log(`  ⚠ POINTER CONTACT t=${(tMs / 1000).toFixed(1)}s [${sceneType}] tip (${tp.x.toFixed(0)}, ${tp.y.toFixed(0)}) misses aim (${aim.x.toFixed(0)}, ${aim.y.toFixed(0)}) by ${miss.toFixed(0)}px`);
     }
   }
   // UP-8 (report) — FIGURE-CLIP gate: the presenter's drawn silhouette
@@ -285,8 +286,10 @@ function auditTextFrame(tMs, sceneType) {
   // the gold dot at the datum. The no-mark frame class (the steady 14px ring
   // measured near-invisible at 720p) is gated, not hoped away. Window scan is
   // 44px around the datum; the 6px dot yields ~113 px of goldBright.
-  if (POINTER_PROBE.datum && POINTER_PROBE.pointMode && !POINTER_PROBE.lead && (POINTER_PROBE.markA ?? 0) > 0.5) {
-    const dm = POINTER_PROBE.datum;
+  const markScan = POINTER_PROBE.markPos ?? POINTER_PROBE.datum; // U1-r2 — the director's last-draw layer paints at markPos
+  const inCardQA = tl.chapterCards.some((c) => tMs >= c.startMs && tMs < c.endMs); // the walk-on owns the frame during cards
+  if (markScan && POINTER_PROBE.pointMode && !POINTER_PROBE.lead && (POINTER_PROBE.markA ?? 0) > 0.5 && !inCardQA) {
+    const dm = markScan;
     const R = 44;
     const gx = Math.max(0, Math.round(dm.x - R)), gy = Math.max(0, Math.round(dm.y - R));
     const gw = Math.min(1920 - gx, R * 2), gh = Math.min(1080 - gy, R * 2);

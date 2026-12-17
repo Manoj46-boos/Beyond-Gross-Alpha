@@ -7,14 +7,15 @@
 import { Timeline, beatAt, chapterAt } from './timeline';
 import { BeatSpec } from './script-data';
 import { CaptionLine, drawCaptions, drawSourceChip, drawWatermark, drawBrandLockup, drawProgressBar, CaptionStyle } from './textfx';
-import { PALETTE, rgba, setFont } from './theme';
+import { PALETTE, rgba, setFont, tagGraphic, glowBlob } from './theme';
 import { clamp01, easeOutCubic, easeInOutSine, drift, window4 } from './easing';
-import { paintStage, toneOf } from './stage';
+import { paintStage, paintLedgerDesk, toneOf } from './stage';
 import { restageHotZone, RESTAGE_FALLBACK } from './pacing';
 import { setCamState, goldDust, bokehField, drawGrain, vignette, dofPass, lightBlade, scalePunch, softBloom, godRays } from './fx';
 import { SceneCtx, SceneDrawer } from './scene-context';
 import { splitSentences } from './easing';
 import { SCRIPT, FIGURE_SCENE_TYPES } from './script-data';
+import { resetPointerProbe, POINTER_PROBE } from './scenes-figure'; // U1/Q2 — per-frame probe reset + mark publish
 
 import { coldOpenScene, gapBarsScene, titleCardScene, rehookScene, statementScene, turnCardScene, quietBeatScene, policyRiskScene, finalLinesScene, circleBackScene } from './scenes-open';
 import { hostScene, hostSceneFace, drawChapterWalkOn } from './scenes-host';
@@ -135,12 +136,17 @@ function cameraFor(group: Group, gt: number, d: number, chapterIdx: number): Cam
   const driftBase = type.startsWith('statement') || type === 'finalLines' ? 0.12 : type === 'coldOpen' ? 0.35 : 0.6;
   // FIX M3 — camera drift raised ×1.5 (34→51, 15→22, layered 46→69, 26→39):
   // the drift is a life signal and now registers at viewing distance.
-  const dx = drift(gt, 1) * (layered ? 69 * driftBase : 51);
-  const dy = drift(gt, 7) * (layered ? 39 : 22);
+  const dx = drift(gt, 1) * (layered ? 69 * driftBase : 60); // F4 — data drift 51 -> 60px: ~11.5px/s of camera life, over the 8px/s perception bar, inside the 40px margin gate
+  const dy = drift(gt, 7) * (layered ? 39 : 26); // F4 — 22 -> 26px
   // entry whip only where there is a subject to track (host/chapter cards)
   const whip = gt < 340 && layered ? (1 - easeOutCubic(gt / 340)) * 26 : 0;
   const dir = (group.beatIdx % 2 === 0 ? 1 : -1);
-  return { dx: dx + whip * dir, dy, scale: Math.min(1.10, scale) };
+  // K4 (review fix) — chain whip-in: related scenes enter with a shared
+  // directional glide (dx from ±64 -> 0 over 700ms, easeOut) so the act's
+  // internal cuts read as authored rhymes, not bare punches
+  const WHIP_CHAINS = new Set(['taxRates', 'turnoverBars', 'growthCurves', 'signatureCurve', 'locationMap', 'iraSplit', 'bpsCompare', 'plumbing', 'heartbeat']);
+  const chainWhip = WHIP_CHAINS.has(type) ? Math.sin(Math.PI * clamp01(gt / 700)) * -dir * 64 : 0;
+  return { dx: dx + whip * dir + chainWhip, dy, scale: Math.min(1.10, scale) };
 }
 
 // AUDIT K-01 — house-grid fallback rect for long scenes that don't declare a
@@ -206,6 +212,12 @@ export function drawFrame(
   ctx.fillRect(0, 0, cw, chh);
   ctx.scale(cw / W, chh / H);
 
+  // U1/Q2 (review fix) — per-frame probe reset: scenes that never run
+  // dataSceneFigure (host, face-cam, cards) inherit no stale pointer state,
+  // so the QA gates audit only frames that actually publish (the ~40
+  // stale-probe contact-mark violations in the shipped sweep were this class).
+  resetPointerProbe();
+
   const beat = beatAt(tl, t);
   const chapterIdx = beat ? beat.chapter : chapterAt(tl, t);
   const groups = computeGroups(tl);
@@ -225,7 +237,7 @@ export function drawFrame(
   let camEff = cam;
   let cutPunch = 1;
   let revealPunch = 1;
-  if (group && beat && gdur > 12000) {
+  if (group && beat && gdur > 8000) { // U2 — the ceiling covers 8-12s holds too (c0-intro2 10.0s held bare under the old 12s gate)
     const sceneType = beat.beat.scene.type;
     const live = ['host', 'coldOpen', 'titleCard', 'chapterCard', 'endScreen', 'quietBeat'].includes(sceneType);
     // UP-4.7 (review report) — the reveal punch: in 12s+ data scenes every
@@ -250,7 +262,16 @@ export function drawFrame(
       }
     }
     if (!live) {
-      const k = Math.floor(gt / 8000);
+      // U2 (review fix) — the 5-SECOND FELT-CHANGE CEILING. The alternation
+      // half-period drops from a fixed 8000ms to min(5000ms, gdur/2) so every
+      // long group — including single-sentence beats — recomposes at least
+      // twice per 12s instead of holding one wide layout for 8-15s (report
+      // F1/F2/T2: five beats held 10.0-15.3s; benchmark: felt change every
+      // 3-8s, platform guidance "engaging moments every 20-40s" at minimum).
+      // The close phase still fits/caps through the same declared-rect
+      // machinery below; only the clock changes.
+      const half = Math.min(5000, Math.max(2400, Math.floor(gdur / 2)));
+      const k = Math.floor(gt / half);
       if (k % 2 === 1) {
         // AUDIT K-01 — the blind close-up (scale 1.30, dx +250) mapped the
         // right-column payoffs past x=1920: the $5.1M badge, "A structural
@@ -335,7 +356,7 @@ export function drawFrame(
       }
       // FIX M3 — the cut punch raised to 3.8% (was 3%) with scalePunch's
       // visible 2-frame peak hold — the cut now lands at viewing distance.
-      if (k > 0) cutPunch = scalePunch(gt - k * 8000, 200, 0.05); // UP-6/F36 (report): 0.038/240ms → 0.05/200ms — the alternation reads as an editorial CUT (benchmark: hard-cut grammar)
+      if (k > 0) cutPunch = scalePunch(gt - k * Math.min(5000, Math.max(2400, Math.floor(gdur / 2))), 200, 0.05); // UP-6/F36 (report): 0.038/240ms → 0.05/200ms — the alternation reads as an editorial CUT (benchmark: hard-cut grammar); U2 — punch follows the 5s ceiling clock
     }
   }
   const punchAge = group ? t - group.startMs : 9999;
@@ -376,25 +397,34 @@ export function drawFrame(
   const darkHold = DARK_HOLD.has(type) || DARK_HOLD_KEYS.has(sceneKey);
   const isStatement = ['statement', 'finalLines', 'turnCard', 'policyRisk', 'quietBeat'].includes(type);
   const isFullCard = ['coldOpen', 'titleCard', 'chapterCard'].includes(type);
-  paintStage(ctx, W, H, t, {
-    tone,
-    grid: isStatement ? 0.5 : 1,
-    floor: !isFullCard && !isStatement && type !== 'secCase',
-    sheen: 0.8, // U4.2 — the sheen sweep stays on through the statement family
-    lift: isStatement, // UP-4 (report): the measured light floor — the navy base lifts so held statement beats read ≥45/255 mean luma, not 34
-  });
-  // U6 / X-4 fix (visual audit) — the statement-family brightness floor: the
-  // dark room + dim veils + vignette stacked into bottom-decile frames on
-  // phones (policyRisk t=955s rendered near-black in its lower half; rehook
-  // t=805s read dim overall). One measured bg2 wash lifts the room so navy
-  // reads as navy at auto-brightness without touching text contrast.
   if (isStatement) {
-    // S-09 — the wash lifts 0.16 → 0.24: even after U6/X-4 the statement
-    // family still stacked into the bottom brightness decile (quietBeat 790s,
-    // rehook 805s still measured near-black on the rendered sweep). One
-    // measured step lifts navy to navy at phone auto-brightness.
-    ctx.fillStyle = rgba(PALETTE.bg2, 0.42); // F-11 — the audit still measured 23.6/27.4 lows at 0.32; one more step clears the bottom decile without touching text contrast
-    ctx.fillRect(0, 0, W, H);
+    // U6/B1 (review fix) — the statement family plays in the LEDGER DESK room:
+    // a warm-lit desk plane with the ledger ruling and a paper/envelope/pen
+    // still life, so the film's rest beats live in a physical world instead of
+    // the data acts' navy room (benchmark: long-form premium films change
+    // rooms per act; the report U6/B1).
+    paintLedgerDesk(ctx, W, H, t, { lift: true }); // the UP-4 luma floor stays
+  } else {
+    paintStage(ctx, W, H, t, {
+      tone,
+      grid: 1,
+      floor: !isFullCard && type !== 'secCase',
+      sheen: 0.8, // U4.2 — the sheen sweep stays on through the statement family
+    });
+  }
+  // A2 (review fix) — the statement brightness floor is ONE lift, not three
+  // stacked washes: the pre-scene bg2 wash (0.42, the milk contributor that
+  // sat UNDER the scene ink) is retired; the post-scene 'screen' lift below
+  // carries the luma floor instead (its blend math adds ~+11 to the room and
+  // <2% to near-white text — report A2: 'milky veils wash statement scenes
+  // out'). The slate veil (0.18) and the 0.6 statement vignette stay.
+
+  // B3 (review fix) — a soft pool behind the content column on data scenes:
+  // depth from one owned glow (the room already glows behind the figure; the
+  // chart column gets its own plane so ink separates from the room)
+  const dataRoom = !isStatement && !isFullCard && !['host', 'hostFace', 'endScreen', 'secCase'].includes(type);
+  if (dataRoom) {
+    glowBlob(ctx, W * 0.62, H * 0.44, W * 0.36, '#2A4470', 0.07);
   }
 
   // ── scene drawer ──
@@ -515,7 +545,7 @@ export function drawFrame(
     if (isStatement) {
       ctx.save();
       ctx.globalCompositeOperation = 'screen';
-      ctx.fillStyle = 'rgba(34,47,78,0.40)';
+      ctx.fillStyle = 'rgba(34,47,78,0.46)'; // A2-r2 — trimmed 0.50 -> 0.46 (panel: quietBeat read brighter/flatter)
       ctx.fillRect(0, 0, W, H);
       ctx.restore();
     }
@@ -547,6 +577,32 @@ export function drawFrame(
   ctx.save();
   ctx.scale(W / 1920, H / 1080);
 
+  // U1-r2 (review fix) — the LAST-DRAW contact mark, in SCREEN space: the
+  // figure publishes the camera-mapped datum (markPos) and the director
+  // paints it after the whole scene — a card that renders later can never
+  // occlude the mark on a narrated datum (the decayCurve t≈765s class),
+  // and the close-phase camera cannot push it off the scanned position.
+  // Owned 'ring' class (H2 law).
+  {
+    const mp = POINTER_PROBE.markPos;
+    // during a chapter card the walk-on figure owns the frame — the data
+    // scene's mark yields for the card's 3.6s
+    const inCard = tl.chapterCards.some((c) => t >= c.startMs && t < c.endMs);
+    if (mp && POINTER_PROBE.markA > 0.03 && !inCard) {
+      const mA = POINTER_PROBE.markA;
+      tagGraphic('ring', () => {
+        ctx.beginPath();
+        ctx.arc(mp.x, mp.y, 18, 0, Math.PI * 2);
+        ctx.fillStyle = rgba(PALETTE.gold, 0.22 * mA);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(mp.x, mp.y, 6, 0, Math.PI * 2);
+        ctx.fillStyle = rgba(PALETTE.goldBright, 0.92 * mA);
+        ctx.fill();
+      });
+    }
+  }
+
   // F-04/UP-C (visual review) — the CLOSE-UP SPOTLIGHT. The 8s alternation's
   // zoom measured sub-perceptual on wide-bbox scenes (union-clamp capped the
   // fit at ~1.0-1.1×), so the "cut" never registered. During the close phase
@@ -554,10 +610,12 @@ export function drawFrame(
   // the market-standard focus-card read (a framed "look here" state change,
   // not a zoom). Zero occlusion — ticks and a hairline only. Same 8s clock,
   // same declared-closeup gate as the alternation branch above.
-  if (group && beat && gdur > 12000 && beat.beat.scene.closeup) {
+  if (group && beat && gdur > 8000 && beat.beat.scene.closeup) { // U2 — focus-card follows the same gate
     const sceneType2 = beat.beat.scene.type;
     const live2 = ['host', 'coldOpen', 'titleCard', 'chapterCard', 'endScreen', 'quietBeat'].includes(sceneType2);
-    const k2 = Math.floor(gt / 8000);
+    // U2 — same 5s ceiling clock as the alternation (one clock, one law)
+    const half2 = Math.min(5000, Math.max(2400, Math.floor(gdur / 2)));
+    const k2 = Math.floor(gt / half2);
     if (!live2 && k2 % 2 === 1) {
       const cu2 = beat.beat.scene.closeup as { x: number; y: number; w: number; h: number };
       const S = camEff.scale * punch;
@@ -565,15 +623,22 @@ export function drawFrame(
         [W / 2 + camEff.dx + (x - W / 2) * S, H / 2 + camEff.dy + (y - H / 2) * S];
       const [x0, y0] = map(cu2.x, cu2.y);
       const [x1, y1] = map(cu2.x + cu2.w, cu2.y + cu2.h);
-      // trapezoid over the 8s phase: 500ms in, 500ms out — a felt event, not a strobe
-      const ph = gt - k2 * 8000;
-      const spA = window4(ph, 120, 620, 7380, 7880);
+      // trapezoid over the half-period: 500ms in, 500ms out — a felt event, not a strobe
+      const ph = gt - k2 * half2;
+      const tail = Math.max(620, Math.floor(half2 * 0.12));
+      const spA = window4(ph, 120, 620, half2 - tail, half2 - 120);
       if (spA > 0.02) {
         const ARM = 46, PAD2 = 12;
         const rx0 = Math.max(10, x0 - PAD2), ry0 = Math.max(10, y0 - PAD2);
         const rx1 = Math.min(W - 10, x1 + PAD2), ry1 = Math.min(H - 10, y1 + PAD2);
         ctx.save();
         ctx.globalAlpha = spA;
+        // Q1 (review fix) — the focus frame is an intentional marker ring
+        // (owned class, same law as the contact mark): the scene's labels sit
+        // inside its rect by design, so the gate reads text-over-frame as the
+        // designed pairing it is — the 18 GRAPHIC PROXIMITY violations were
+        // this box drawn untagged.
+        tagGraphic('ring', () => {
         // the hairline first (frame read), then the ticks at phone-legible
         // weight — the whole point is that the close phase READS as a state
         // change at 720p, which the 3px/0.9 first pass did not.
@@ -592,6 +657,7 @@ export function drawFrame(
           ctx.lineTo(cx2, cy2 + sy * ARM);
           ctx.stroke();
         }
+        }); // tagGraphic('ring')
         ctx.restore();
       }
     }
@@ -652,7 +718,12 @@ export function drawFrame(
   }
   if (opts.progressBar) {
     const chapterFracs = tl.chapters.map((c) => c.startMs / tl.durationMs);
+    // U7/A3 (review fix) — the band law: while the caption pill owns the
+    // bottom band the progress bar recedes to 0.55 (one owner per band).
+    ctx.save();
+    ctx.globalAlpha *= capOn ? 0.55 : 1;
     drawProgressBar(ctx, W, H, t / tl.durationMs, chapterFracs);
+    ctx.restore();
   }
 
   // U7-1 (visual review Part 3) — the luma floor enforcement, generalised.

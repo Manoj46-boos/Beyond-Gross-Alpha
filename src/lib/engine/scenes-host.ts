@@ -562,7 +562,7 @@ export function hostScene(g: SceneCtx): void {
         const pxc = Math.max(40 + 128 + 14, p.x);
         // AUDIT C-07 / L13 — the plate sinks 6px deeper so the curled fingers
         // overlap the plate's lower edge: gripped, not stapled at the corners.
-        ctx.translate(pxc, p.y - 52 - weighLift * 10 + floatY(t, seed, 2, 3000));
+        ctx.translate(pxc, p.y - 74 - weighLift * 10 + floatY(t, seed, 2, 3000)); // S4 — bottom edge sinks to the cup plane
         ctx.rotate(rot);
         // contact shadow on the palm under the plate
         ctx.fillStyle = 'rgba(2,4,9,0.24)';
@@ -573,7 +573,10 @@ export function hostScene(g: SceneCtx): void {
         // fill rises to 13% white: at 5% the plates rendered as dark slabs
         // half-merged with the suit (verified 89.1s). Held props read as
         // documents — brighter than the suit, under the ink.
-        glassCard(ctx, -128, -64, 256, 128, { r: 12, goldEdge: true, fill: 'rgba(255,255,255,0.13)' });
+        glassCard(ctx, -128, -64, 256, 128, { r: 12, goldEdge: true, fill: 'rgba(14,20,36,0.72)' }); // S4 — backed glass: the suit never reads through the pan
+        ctx.fillStyle = 'rgba(255,255,255,0.10)';
+        roundRect(ctx, -128, -64, 256, 128, 12);
+        ctx.fill(); // S4 — the document sheen layer stays
         // UP-V2r3 (AF-25) — the phase-2 gold edge pulse rides the lift
         if (weighLift > 0) {
           ctx.save();
@@ -839,6 +842,14 @@ export function hostSceneFace(g: SceneCtx): void {
   // emotional beats. Head top ≈300px — clear of the 110px safe band.
   const groundY = H * 2.05;
   const rigScale = 6.6;
+  // S5 (review fix) — the emotional push-in: 1.00 -> 1.05 across the beat,
+  // pivoting on the eyes (W/2, H*0.30) so the framing tightens on the face
+  // instead of drifting off it
+  const pushS = 1 + 0.05 * clamp01(g.t / Math.max(1, g.d));
+  ctx.save();
+  ctx.translate(W * 0.5, H * 0.30);
+  ctx.scale(pushS, pushS);
+  ctx.translate(-W * 0.5, -H * 0.30);
   const pose = poseAt(sentenceId ?? `face-${g.chapterIdx}`, sentenceT ?? t, t,
     speaking ? wordTimes : [], speaking ? wordTexts : [], prevSentenceId,
     // breathing idle carries the close-up; a scripted gesture still wins
@@ -859,4 +870,5 @@ export function hostSceneFace(g: SceneCtx): void {
     wordTexts: speaking ? wordTexts : [],
     beatT: g.beatT,
   }, 7));
+  ctx.restore(); // S5 push-in
 }

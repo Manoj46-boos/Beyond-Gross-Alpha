@@ -49,13 +49,22 @@ const arg = (name, def) => {
 };
 const STEP = arg('step', 200);           // ms between samples (200 ≈ pre-change behaviour)
 const GW = arg('gw', 480), GH = arg('gh', 270); // probe canvas (design is scaled to fit)
+// Q5 (review fix) — SHARDING: --shard i/N renders only every Nth sample so
+// two runners can split the sweep (each ~half the wall time; the flash class
+// stays sampled at least once because the 268ms flash spans 2+ steps and a
+// shard stride of 2 keeps one of them). The rolling median runs on the
+// shard's own recent history — same window, same detection law.
+const shardArg = (process.argv.find((a) => a.startsWith('--shard=')) || '');
+const [SHARD_I, SHARD_N] = shardArg ? shardArg.split('=')[1].split('/').map(Number) : [0, 1];
 
 const ctx = createCanvas(GW, GH).getContext('2d');
 const lum = (d) => { let s = 0; for (let i = 0; i < d.length; i += 4) s += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; return s / (d.length / 4); };
 const hist = [];
 const bad = [];
 const MED_WIN = Math.max(4, Math.round(2000 / STEP)); // the rolling ~2s median window
+let sampleIdx = 0;
 for (let t = 0; t < tl.durationMs; t += STEP) {
+  if (SHARD_N > 1 && sampleIdx++ % SHARD_N !== SHARD_I) continue; // Q5 — shard stride
   drawFrame(ctx, tl, t, OPTS);
   const L = lum(ctx.getImageData(0, 0, GW, GH).data);
   const win = hist.slice(-MED_WIN).slice().sort((a, b) => a - b);

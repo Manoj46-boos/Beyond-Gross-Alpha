@@ -242,13 +242,46 @@ export function renderNote(
   }
 }
 
-/** full 4-bar mood loop → Float32 pair at 24 kHz */
-export function renderMoodLoopDsp(mood: Mood, variant: number, vol: number): { L: Float32Array; R: Float32Array } {
+// U4a (review fix) — the PER-CHAPTER ARRANGEMENT. The shipped score tiled one
+// static 4-chord loop per chapter (measured LRA 3.1 — flat dynamics, report
+// D1). Each chapter now carries its own instrumentation density, so the score
+// BUILDS across the film: sparse acts breathe, the advanced tier adds high
+// glass partials, the synthesis returns full pad + bell. (Benchmark: premium
+// sound identity needs build and release across 24 minutes; the report U4a.)
+export const ARRANGEMENT: Array<{ pad: 0 | 1 | 2; sub: 0 | 1 | 2; piano: 0 | 1 | 2; bell: 0 | 1 | 2 }> = [
+  { pad: 2, sub: 2, piano: 1, bell: 1 }, // ch0 the hook — full, one motif voice
+  { pad: 1, sub: 0, piano: 0, bell: 0 }, // ch1 how to read — near-sparse
+  { pad: 2, sub: 2, piano: 1, bell: 1 }, // ch2 the wrong scoreboard
+  { pad: 2, sub: 1, piano: 2, bell: 1 }, // ch3 anatomy — arps build
+  { pad: 1, sub: 1, piano: 1, bell: 0 }, // ch4 lever 1 — sparse
+  { pad: 2, sub: 1, piano: 2, bell: 1 }, // ch5 lever 2 — motif density up
+  { pad: 2, sub: 2, piano: 1, bell: 0 }, // ch6 lever 3
+  { pad: 1, sub: 1, piano: 1, bell: 1 }, // ch7 lever 4 — advanced, glass high
+  { pad: 2, sub: 2, piano: 2, bell: 2 }, // ch8 synthesis — everything returns
+];
+
+/** full 4-bar mood loop → Float32 pair at 24 kHz (chapterIdx selects the
+ *  arrangement row; -1 = unarranged legacy behaviour) */
+export function renderMoodLoopDsp(mood: Mood, variant: number, vol: number, chapterIdx = -1): { L: Float32Array; R: Float32Array } {
   const L = new Float32Array(LOOP_LEN);
   const R = new Float32Array(LOOP_LEN);
   const notes = moodScore(mood, variant);
   const gain = LEVEL[mood] * vol * 0.5;
-  for (const n of notes) renderNote(L, R, n, SR_BGM, gain);
+  const arr = chapterIdx >= 0 && chapterIdx < ARRANGEMENT.length ? ARRANGEMENT[chapterIdx] : null;
+  for (const n of notes) {
+    if (arr) {
+      const voice = n.voice as string;
+      const d = voice === 'pad' || voice === 'sub' || voice === 'piano' || voice === 'bell'
+        ? arr[voice]
+        : undefined;
+      if (d !== undefined) {
+        if (d === 0) continue;
+        // density 1 = every other occurrence of that voice in the loop
+        if (d === 1 && (n.atSec / BEAT) % 2 >= 1) continue;
+      }
+    }
+    renderNote(L, R, n, SR_BGM, gain);
+  }
   return { L, R };
 }
 

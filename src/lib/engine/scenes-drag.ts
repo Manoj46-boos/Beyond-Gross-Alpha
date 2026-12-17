@@ -7,7 +7,7 @@
 import { SceneCtx } from './scene-context';
 import { PALETTE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, FONT_DISPLAY, FONT_UI, kicker, chip, hexLerp, dimRect, takeaway, tagGraphic, goldRule, FIGURE_SPAN_PX } from './theme';
 import { clamp01, easeOutCubic, springTo, hash01, fmtComma, fmtMoney, entClock, chartDrawP } from './easing';
-import { goldDust, impactRing, softBloom, glowLine, spinToken, floatY, focusPing, impactPuff, sentenceEdgeSweep } from './fx';
+import { goldDust, impactRing, softBloom, glowLine, spinToken, floatY, focusPing, impactPuff, sentenceEdgeSweep, pingAtFocal } from './fx';
 import { panelTitle, lineChart, column, statCard, barRow, labelColWidth, LAST_TITLE_RECT } from './charts';
 import { RECEDE } from './theme';
 import { paintStage } from './stage';
@@ -133,7 +133,10 @@ export function feeChipsScene(g: SceneCtx): void {
   // AUDIT R-02 — D17 sentence-cadence wiring: the narration walks
   // stat card → squeeze chart → invisible-tax chip, so this 40s hold
   // changes its layout every few seconds instead of freezing once.
-  const hotIdx = g.sentenceIdx != null && g.sentenceIdx >= 0 ? g.sentenceIdx % 3 : -1;
+  // Q3 (review fix) — the hot map CAPS at the last zone instead of cycling:
+  // si % 3 re-lit the plate on sentences 4+ while the narration was on the
+  // chip (the stale-highlight class). min(si, 2) keeps the walk monotonic.
+  const hotIdx = g.sentenceIdx != null && g.sentenceIdx >= 0 ? Math.min(g.sentenceIdx, 2) : -1;
   // hero stat: 83% (FIX F6 — the plate recedes via its OWN alpha when another
   // zone is narrated; the value text is never washed under a dim overlay)
   // L6 (panel round 2) — BOTH cut-in elements leave the gate within 40ms of
@@ -150,7 +153,7 @@ export function feeChipsScene(g: SceneCtx): void {
   // NOT the card centre: the old (W·0.165+280, 540) centre drew its expanding
   // ring straight across the 83% numeral glyphs (verified 153.0s — read as a
   // glass crack over the number). Same anchor convention as restageHotZone.
-  if (hotIdx === 0) focusPing(ctx, W * 0.165 + 130, 372, g.sentenceT, 96);
+  if (hotIdx === 0) pingAtFocal(ctx, { x: W * 0.165 + 56, y: 322 }, g.sentenceT, 52); // G1 — ring clears the label glyphs (was y372 r96, crossed 'ADVISORS CHARGING…' t≈150s)
   // the squeeze visual: fee arrow down, tax work fading
   const x2 = W * 0.58, y2 = 380;
   // L6 (panel round 2) — the squeeze card rides the SAME early gate as the
@@ -205,9 +208,9 @@ export function feeChipsScene(g: SceneCtx): void {
       // 10px into the card's clear band.
       ctx.fillText(ln, x2 + 96, y2 + 296 + li * 32);
     });
-    setFont(ctx, 28, 600, FONT_UI);
-    ctx.fillStyle = PALETTE.inkFaint;
-    ctx.fillText('fee ↓   ·   tax-management hours ↓↓', x2 + 90, y2 + 58);
+    // G6 (review fix) — the duplicate arrow line is retired: the chart's own
+    // annotations ('fee → 0.66%' / 'tax work → 0') carry the story, and the
+    // frame's focal count drops (seven owners -> six).
     // "tax management: invisible" chip — AUDIT T-01: fitText guard so the
     // 55-char pill fits to x=1880 instead of being guillotined at 1920.
     // R-02 — the chip is the third cadence element: it pops when its
@@ -222,8 +225,8 @@ export function feeChipsScene(g: SceneCtx): void {
     // between the panel title and the card top (y 322..376, clear of both).
     chip(ctx, 'tax management — expensive to deliver, invisible when done', x2 + 60, 322, { size: 28, gold: true, maxW: W - (x2 + 60) - 52, alpha: hotIdx === 1 || hotIdx < 0 ? RECEDE.cardGlass : 1 });
     ctx.restore();
-    if (hotIdx === 1) focusPing(ctx, x2 + 380, y2 + 190, g.sentenceT, 96);
-    if (hotIdx === 2) focusPing(ctx, x2 + 430, y2 + 330, g.sentenceT, 120);
+    if (hotIdx === 1) pingAtFocal(ctx, { x: x2 + 380, y: y2 + 150 }, g.sentenceT, 60); // G1 — above the caption band
+    if (hotIdx === 2) pingAtFocal(ctx, { x: x2 + 350, y: 322 }, g.sentenceT, 44); // G1 — the chip pill's own band
     ctx.restore();
   }
 
@@ -246,9 +249,11 @@ export function feeChipsScene(g: SceneCtx): void {
       { x: W * 0.165, y: 350, w: 560, h: 380 },
       { x: W * 0.58, y: 380, w: 700, h: 360 },
     ],
-    focal: (si) => (si % 3 === 1 || si % 3 === 2
-      ? { x: W * 0.58 - 6, y: 550 }
-      : { x: W * 0.165 - 6, y: 540 }),
+    focal: (si) => (si <= 0
+      ? { x: W * 0.165 - 6, y: 540 }
+      : si === 1
+        ? { x: W * 0.58 - 6, y: 550 }
+        : { x: x2 + 350, y: 300 }), // Q3 — sentence 4+ aims at the chip zone (capped hot map)
   });
 }
 
@@ -281,7 +286,7 @@ export function memoCardScene(g: SceneCtx): void {
   // stamp, all legible at once): the sentence cadence now strips it to the
   // HOT line — full ink with a gold marker — while the others recede to a
   // quiet label. One thing on screen per sentence.
-  const hotLine = g.sentenceIdx != null && g.sentenceIdx >= 0 ? g.sentenceIdx % lines.length : -1;
+  const hotLine = g.sentenceIdx != null && g.sentenceIdx >= 0 ? Math.min(g.sentenceIdx, lines.length - 1) : -1; // Q3 — capped: over-length beats hold the LAST hot line, not row 0
   lines.forEach((ln, i) => {
     // T-1 fix — the memo's redacted lines ride the entrance contract
     const la = clamp01((t - 300 - i * 220) / 420);
@@ -392,7 +397,7 @@ export function memoCardScene(g: SceneCtx): void {
 export function taxRatesScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
   paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 } }); // U5 (audit) — gold key pool so the figure separates from the room
-  panelTitle(ctx, 'Top federal rates — the price of realizing', W * 0.10, 220, W * 0.8, t / 2400, { kickerText: 'Act II · The Schwab model' });
+  panelTitle(ctx, 'Top federal rates', W * 0.10, 220, W * 0.52, t / 2400, { kickerText: 'Act II · The Schwab model', headlineAccent: '40.8%' }); // U7 — numeral-led title
   // AUDIT §3.2 — D17 sentence-cadence wiring: the narration walks the three
   // rate plates (40.8% → 23.8% → +13.3% California) — the hot plate lifts,
   // the others recede.
@@ -402,7 +407,7 @@ export function taxRatesScene(g: SceneCtx): void {
   // the stacked 54.1% bracket bar (hotIdx === 2) never fired. The beat now
   // declares its hot plate + the stack explicitly via scene props.
   const forcedHot = (g.s.hotPlate ?? null) as number | null;
-  const hotIdx = forcedHot ?? (g.sentenceIdx != null && g.sentenceIdx >= 0 ? g.sentenceIdx % 3 : -1);
+  const hotIdx = forcedHot ?? (g.sentenceIdx != null && g.sentenceIdx >= 0 ? Math.min(g.sentenceIdx, 2) : -1); // Q3 — capped hot map
   const plates = [
     { big: '40.8%', label: 'short-term gains', sub: 'taxed like salary', tone: 'down' },
     { big: '23.8%', label: 'long-term gains', sub: '37% bracket + 3.8% NIIT', tone: 'gold' },
@@ -476,7 +481,7 @@ export function taxRatesScene(g: SceneCtx): void {
     // UP-6 (review report) — assumption footnote inkFaint → inkMuted: the
     // #5D6C85 model line was near-invisible at phone brightness.
     ctx.fillStyle = PALETTE.inkMuted;
-    ctx.fillText('Model: 30 years · 6% capital-gains return · 0% dividends · 2026 top federal rates · excludes state tax', W * 0.27, 776);
+    ctx.fillText('Model: 30 years · 6% capital-gains return · 0% dividends · 2026 top federal rates · excludes state tax', W * 0.27, 768); // K2 — 18px clear of the caption guard (was 776)
     ctx.restore();
   }
   // U6 (review fix #61) — the Principal presents the three rates: the near
@@ -504,7 +509,7 @@ export function taxRatesScene(g: SceneCtx): void {
 export function turnoverBarsScene(g: SceneCtx): void {
   const { ctx, W, t } = g;
   paintStage(ctx, W, g.H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 } }); // U5 (audit) — gold key pool so the figure separates from the room
-  panelTitle(ctx, 'Turnover — the drag almost triples', W * 0.10, 220, W * 0.8, t / 2400, { kickerText: 'Act II · Vary one thing' });
+  panelTitle(ctx, 'Turnover', W * 0.10, 220, W * 0.52, t / 2400, { kickerText: 'Act II · Vary one thing', headlineAccent: '×3.2' }); // U7 — numeral-led title (report U7 sketch)
   // U6 (review fixes #22/#61) — the figure owns the left margin (the old
   // 0.62W-wide bars left the right third empty and no figure in the frame);
   // the bar zone shifts right of the figure and the verdict rides under it.
@@ -660,6 +665,15 @@ export function growthCurvesScene(g: SceneCtx): void {
   // P-4 companion fix — the endpoint + verdict cards are declared obstacles,
   // so the tip touches a card EDGE instead of slicing its glyph (the audit
   // found the sentence-3 tip landing INSIDE the endpoint card).
+  // M1 (review fix) — the ride datum is sampled from the DRAWN low-turnover
+  // series, not parked at chartY+40: the old clock put the datum 150-300px
+  // ABOVE the curve it narrates (the rendered hand hovered mid-air over
+  // growthCurves t≈335s — report M1, Critical). y is the curve's own screen
+  // position at the pointer's x, so the mark lands ON the data.
+  const rideP = Math.min(0.7, t / 2600);
+  const rideSeg = Math.max(0, Math.min(30, Math.round(rideP * 30)));
+  const rideVal = ptsA[rideSeg][1];
+  const rideY = chartY + chartH - ((rideVal - 100) / (500 - 100)) * chartH;
   dataSceneFigure(g, 2.1, {
     seed: 21,
     beamObstacles: [
@@ -668,9 +682,9 @@ export function growthCurvesScene(g: SceneCtx): void {
     ],
     focal: (si) => si >= 3
       ? { x: chartX + chartW + 38 - 26, y: chartY + 115 }
-      // U-3 (report): the ride caps at 70% of the chart width and hovers ABOVE
-      // the curves — no 900px baton scratch across the hero chart
-      : { x: chartX + chartW * Math.min(0.7, t / 2600), y: chartY + 40 },
+      // U-3 (report): the ride caps at 70% of the chart width — no 900px baton
+      // scratch across the hero chart — and rides the curve itself now
+      : { x: chartX + chartW * rideP, y: rideY },
   });
 }
 
