@@ -130,15 +130,20 @@ for (const beat of tl.beats) {
 // U4a (review fix) — the PER-CHAPTER ARRANGEMENT (mirrors score.ts): each act
 // carries its own instrumentation density so the score builds across the
 // film (the shipped bed was one static 4-chord loop, measured LRA 3.1).
-const CH_LVL = [0.95, 0.62, 0.9, 0.85, 0.7, 0.92, 0.88, 0.75, 1.0]; // U4a — per-chapter bed level (the LRA builder)
+// [REVIEW FIX F-22/U7] the report's dynamics law: the bed levels widen to a
+// 0.45-1.0 spread (the old 0.62-0.95 band measured LRA 3.9 — one flat
+// texture for 23 minutes) and the ledger-bell motif now plays at EVERY
+// chapter boundary, not three appearances — the ear gets an act marker the
+// same way the eye gets the chapter card.
+const CH_LVL = [0.95, 0.45, 0.9, 0.85, 0.55, 0.92, 0.88, 0.5, 1.0]; // per-chapter bed level (the LRA builder)
 const ARRANGEMENT = [
   { pad: 2, sub: 2, motif: 1 }, // ch0 the hook
-  { pad: 1, sub: 0, motif: 0 }, // ch1 how to read
+  { pad: 1, sub: 0, motif: 1 }, // ch1 how to read
   { pad: 2, sub: 2, motif: 1 }, // ch2 the wrong scoreboard
   { pad: 2, sub: 1, motif: 1 }, // ch3 anatomy
-  { pad: 1, sub: 1, motif: 0 }, // ch4 lever 1
+  { pad: 1, sub: 1, motif: 1 }, // ch4 lever 1
   { pad: 2, sub: 1, motif: 1 }, // ch5 lever 2
-  { pad: 2, sub: 2, motif: 0 }, // ch6 lever 3
+  { pad: 2, sub: 2, motif: 1 }, // ch6 lever 3
   { pad: 1, sub: 1, motif: 1 }, // ch7 lever 4
   { pad: 2, sub: 2, motif: 2 }, // ch8 synthesis
 ];
@@ -288,8 +293,15 @@ for (const ct of tl.cutTimes) {
   addSheenSfx(ct / 1000 - 0.42, g);
 }
 for (const sc of tl.sourceChips) addTickSfx(sc.time / 1000, 0.9);
+// [REVIEW FIX F-29/U7] offline-path SFX join the film's key and its duck:
+// pings quantize to the D-minor pentatonic (D6/F6/A6) and duck 45% under
+// speech via the timeline's VO intervals (same envelope source as the bed).
+const PING_Dm = [1174.7, 1396.9, 1760.0];
+const voSpeakingOff = (sec) => tl.voIntervals.some((v) => sec >= v.start / 1000 - 0.05 && sec <= v.end / 1000 + 0.05);
+const sfxDuck = (sec, g) => g * (voSpeakingOff(sec) ? 0.55 : 1);
+let dingI = 0;
 for (const dt of tl.dataDingTimes) {
-  addPingSfx(dt / 1000, 0.55, 1318.5);
+  addPingSfx(dt / 1000, sfxDuck(dt / 1000, 0.55), PING_Dm[dingI++ % 2]);
   addKnockSfx(dt / 1000 + 0.012, 0.9);
 }
 for (const c of tl.chapterCards) {
@@ -357,13 +369,21 @@ function integrateLufsRms(A, B, sr) {
 }
 {
   const lufs = integrateLufsRms(rawL, rawR, SR);
-  const gain = Math.pow(10, (-14 - lufs) / 20);
-  console.log(`master: measured ${lufs.toFixed(1)} LUFS (RMS approx) → gain ×${gain.toFixed(2)} → −14 LUFS`);
-  const CEIL = Math.pow(10, -1 / 20); // −1 dBTP
-  const K = 1.6, KN = Math.tanh(K);
+  // [REVIEW FIX F-23/U7] SINGLE MASTER. The old stage normalized to −14 here
+  // through a driven tanh (K=1.6) + makeup, and kaggle_render.py ran
+  // loudnorm=I=-14:TP=-1.5:LRA=11 AGAIN at mux — two masters. The shipped
+  // intermediate measured −8.2 LUFS / +0.1 dBTP (report Part 2 F-23): the
+  // driven tanh compressed the film past its own target before the gate.
+  // The mix now lands at a sane pre-mux level with dynamics intact
+  // (target ≈ −16 LUFS, drive-free safety ceiling at −0.3 dBFS), and the
+  // mux-time loudnorm is the single −14 stage.
+  const CEIL = Math.pow(10, -0.3 / 20); // drive-free safety ceiling
+  const target = -16;
+  const gain = Math.pow(10, (target - lufs) / 20);
+  console.log(`master: measured ${lufs.toFixed(1)} LUFS (RMS approx) → pre-mux gain ×${gain.toFixed(2)} → ~${target} LUFS; the single −14 stage is the mux-time loudnorm`);
   for (let i = 0; i < N; i++) {
-    L[i] = (Math.tanh(rawL[i] * gain * K) / KN) * CEIL;
-    R[i] = (Math.tanh(rawR[i] * gain * K) / KN) * CEIL;
+    L[i] = (Math.tanh(rawL[i] * gain) / Math.tanh(1)) * CEIL;
+    R[i] = (Math.tanh(rawR[i] * gain) / Math.tanh(1)) * CEIL;
   }
 }
 // interleave + write s16le wav

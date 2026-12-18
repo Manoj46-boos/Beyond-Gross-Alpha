@@ -1,0 +1,24 @@
+{
+  "name": "beyond-gross-alpha-studio",
+  "version": "1.1.0",
+  "private": true,
+  "description": "AURUM engine — renders the After-Tax Returns episode frame by frame into a YouTube-ready MP4 (Kaggle CPU, free tools only). [REVIEW FIX U1: this manifest restores the one-command pipeline the repo shipped without — install, preflight, tts, mix, gates, render.]",
+  "scripts": {
+    "preflight": "node tools/preflight.mjs",
+    "compile": "node tools/preflight.mjs --rebuild",
+    "tts": "python tools/tts-manifest.py",
+    "mix": "node tools/offline-mix.mjs --manifest manifest.json --vo tts --out mix.wav",
+    "qa": "node tools/render-frames.mjs --step 5 --check-flash --check-luma --check-thumb",
+    "qa:fast": "node tools/render-frames.mjs --step 15 --check-flash --check-luma",
+    "gates": "node tools/flash-gate.mjs && node tools/alpha-hygiene.mjs && python tools/source-lint.py",
+    "thumbnails": "node tools/make-thumbnails.mjs",
+    "render": "node tools/render-video.mjs --fps 30 --out episode.mp4"
+  },
+  "dependencies": {
+    "@andresaya/edge-tts": "^1.9.1",
+    "canvas": "^3.2.3"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.4"
+  }
+}

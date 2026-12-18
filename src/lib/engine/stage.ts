@@ -47,7 +47,7 @@ function paintStageRoom(
   base.addColorStop(0, PALETTE.bg2);
   base.addColorStop(0.42, PALETTE.bg1);
   base.addColorStop(0.82, PALETTE.bg0);
-  base.addColorStop(1, '#080D19');
+  base.addColorStop(1, '#101A30');
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, W, H);
 
@@ -153,7 +153,13 @@ function paintStageRoom(
   // faked with gradients"). Owned room atmosphere, drawn before the horizon
   // hairline so the furniture sits BEHIND it — the world reads occupied.
   {
-    const mgA = 0.30;
+    // [REVIEW FIX F-17] the mid-ground layer sat at alpha 0.30 — below
+    // perception at viewing distance. The report measured it invisible in
+    // every one of 273 sampled frames, so the depth layer cost draw time for
+    // 43,000 frames and returned nothing. The silhouettes now draw at 0.55
+    // with a 1.8px edge — visible at one-third scale (the phone proxy),
+    // still behind the horizon hairline and every scene content.
+    const mgA = 0.55;
     ctx.save();
     ctx.fillStyle = rgba('#0A1224', mgA);
     // console table (right third, standing on the horizon)
@@ -162,16 +168,17 @@ function paintStageRoom(
     // dark patch at phone brightness). Edge = the shared glassBorder ink.
     const consoleY = hy - 116;
     const cg = ctx.createLinearGradient(0, consoleY, 0, hy);
-    cg.addColorStop(0, rgba('#0A1224', mgA + 0.10));
+    cg.addColorStop(0, rgba('#0A1224', Math.min(0.85, mgA + 0.10)));
     cg.addColorStop(1, rgba('#0A1224', mgA - 0.08));
     ctx.fillStyle = cg;
     ctx.fillRect(W * 0.795, consoleY, W * 0.16, 116);
-    ctx.strokeStyle = 'rgba(185,196,216,0.26)';
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = 'rgba(185,196,216,0.42)';
+    ctx.lineWidth = 1.8;
     ctx.strokeRect(W * 0.795, consoleY, W * 0.16, 116);
     // monitor silhouette on the console
     ctx.fillStyle = rgba('#0A1224', mgA);
     ctx.fillRect(W * 0.828, hy - 206, W * 0.10, 84);
+    ctx.strokeStyle = 'rgba(185,196,216,0.42)';
     ctx.strokeRect(W * 0.828, hy - 206, W * 0.10, 84);
     ctx.fillRect(W * 0.868, hy - 122, 10, 8); // monitor stand
     // shelf with book spines, left of the console
@@ -297,6 +304,15 @@ export function paintLedgerDesk(
   // figure, under the hero card zone). All owned backdrop (H2 law).
   tagGraphic('stage', () => {
     const sx = W * 0.085, sy = y + 58;
+    // [REVIEW FIX F-18] the still life rendered as a pale smear at phone size
+    // (the t=920s frame): the whole group scales 1.5x so the paper, envelope
+    // and pen read as OBJECTS at one-third scale, and the outlines deepen
+    // (0.55 → 0.75 alpha) so the sheet edges survive the dark desk wash.
+    // (Report Part 2 F-18: readable envelope and pen at phone size.)
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.scale(1.5, 1.5);
+    ctx.translate(-sx, -sy);
     // paper stack: three offset sheets
     // REVIEW FIX (BP-1/U8) — draw OBJECTS, not washes: three real sheet
     // values with a dark outline (the report's spec) replace the washed
@@ -306,9 +322,20 @@ export function paintLedgerDesk(
       ctx.fillStyle = paper[i];
       roundRectLocal(ctx, sx + i * 7, sy + i * 9, 178, 108 - i * 6, 6);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(90,80,60,0.55)';
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = 'rgba(90,80,60,0.75)';
+      ctx.lineWidth = 1.8;
       ctx.stroke();
+      // ruled ledger lines on the top sheet — paper reads as a LEDGER page
+      if (i === 2) {
+        ctx.strokeStyle = 'rgba(90,80,60,0.35)';
+        ctx.lineWidth = 1.2;
+        for (let r = 0; r < 4; r++) {
+          ctx.beginPath();
+          ctx.moveTo(sx + 16, sy + 26 + r * 20);
+          ctx.lineTo(sx + 160, sy + 26 + r * 20);
+          ctx.stroke();
+        }
+      }
     }
     // envelope: the statement's delivery — the narrated object
     ctx.save();
@@ -363,6 +390,7 @@ export function paintLedgerDesk(
     ctx.lineWidth = 1.2;
     ctx.stroke();
     ctx.restore();
+    ctx.restore(); // [REVIEW FIX F-18] close the 1.5x still-life scale
   });
 }
 

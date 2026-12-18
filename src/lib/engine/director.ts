@@ -349,7 +349,7 @@ export function drawFrame(
         // instead of a sub-threshold zoom: the alternation phase reads as a
         // cut-to (punch + lateral move), never a wobble. The union clamp
         // below still bounds the pan to the 40px margin.
-        if (s < 1.15) cdx += (cu.x + cu.w / 2 >= W / 2 ? 1 : -1) * 70;
+        if (s < 1.15) cdx += (cu.x + cu.w / 2 >= W / 2 ? 1 : -1) * 24; // [REVIEW FIX F-27] the 70px lateral read as drift on long holds (iraSplit t≈490s); 24px keeps the cut-to feel inside the film's own drift band (±22px)
         // union clamp — the whole union rect stays ≥40px inside the frame
         // even at the drift extremes (headroom above); the U2 caption-guard
         // clamp runs after the branch
@@ -564,13 +564,12 @@ export function drawFrame(
     // 'screen' composite over the finished scene adds ~+11 to the room while
     // adding <2% to near-white text — contrast preserved by the blend math,
     // not by hope. (Benchmark: held-beat luma floor 45/255.)
-    if (isStatement) {
-      ctx.save();
-      ctx.globalCompositeOperation = 'screen';
-      ctx.fillStyle = 'rgba(34,47,78,0.46)'; // A2-r2 — trimmed 0.50 -> 0.46 (panel: quietBeat read brighter/flatter)
-      ctx.fillRect(0, 0, W, H);
-      ctx.restore();
-    }
+    // [REVIEW FIX F-11 / U3] the statement-family 'screen' wash is RETIRED:
+    // the room base rose two value steps (theme.ts), which is the report's
+    // one-law light floor. The old wash tripled the statement beats' luma
+    // (mean ~80 vs ~27) and the family change read as an exposure jump at
+    // every scene boundary. The base now carries the floor for every scene.
+    void isStatement;
 
     // UP-4 — the pacing contract: any beat whose average sentence exceeds
     // 2.5s carries a per-sentence hot-zone restage (the D17 sweep marks the
@@ -749,8 +748,13 @@ export function drawFrame(
     // (178,196,222): lifted blacks keep the midnight hue instead of reading
     // as matte gray on OLED (the "midnight luxury must not lift to charcoal"
     // law; benchmark: dark is a mood tool).
-    const veilA18 = type === 'coldOpen' || isStatement || type === 'brokerageStatement' || type === 'feeChips';
-    ctx.fillStyle = veilA18 ? 'rgba(178,196,222,0.18)' : 'rgba(178,196,222,0.14)';
+    // [REVIEW FIX F-05/U3] one veil, one value: every held beat now lifts at
+    // 0.19 — the measured second pass of the light floor. After the base
+    // gradient rose (theme.ts) the sweep still had 30% of frames at 33-40
+    // mean luma (the gate's floor is 40, law 45); +0.05 of the navy veil
+    // moves those to ~45-52 while keeping the midnight hue (the veil IS the
+    // film's own floor mechanism — U-11's "one veil, measured alphas" law).
+    ctx.fillStyle = 'rgba(178,196,222,0.19)';
     ctx.fillRect(0, 0, W, H);
   }
 
@@ -773,7 +777,7 @@ export function drawFrame(
   // third to near-black on OLED auto-brightness.
   // U7-1 — DARK_HOLD beats vignette at 0.42: the veil lift and the corner
   // crush were fighting each other on the same frames.
-  vignette(ctx, W, H, type === 'quietBeat' ? 0.26 : darkHold ? 0.32 : isStatement ? 0.34 : 0.75); // UP-4 (report): the vignette was taxing exactly the beats that already measured darkest // AR-2 — darkHold 0.42 → 0.32: the veil lift and the corner crush were fighting on the same frames; the navy veil now carries the floor alone
+  vignette(ctx, W, H, type === 'quietBeat' ? 0.22 : darkHold ? 0.24 : isStatement ? 0.28 : 0.6); // [REVIEW FIX F-28/U3] report's one-law change: dark-hold vignette 0.32 → 0.24, quiet 0.26 → 0.22, statement 0.34 → 0.28, data 0.75 → 0.6 — corners stop crushing on the beats that already measured darkest; the measured luma floor moves to the gate, not the vignette
   // CO-2 (premium review) — grain gates on scene brightness: on the lifted
   // DARK_HOLD frames grain merged with 720p encoder noise (texture vs
   // compression banding are indistinguishable there); dark holds grain at

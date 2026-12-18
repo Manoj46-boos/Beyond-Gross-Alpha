@@ -1,0 +1,10 @@
+node_modules/
+.qa-build/
+tts/
+manifest.json
+mix.wav
+render-assets/
+thumbnails/
+episode.mp4
+render/
+*.log

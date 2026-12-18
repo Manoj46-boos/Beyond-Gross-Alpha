@@ -7,7 +7,7 @@
 import { SceneCtx } from './scene-context';
 import { PALETTE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, FONT_DISPLAY, FONT_UI, goldRule, chip, fitText, kicker, diamond, tagGraphic } from './theme';
 import { clamp01, easeOutCubic, easeInOutCubic, springTo, hash01, fmtMoney } from './easing';
-import { goldDust, impactRing, softBloom, microShake, spinToken, floatY, focusPing, lightBlade, godRays } from './fx';
+import { goldDust, impactRing, softBloom, microShake, spinToken, floatY, focusPing, lightBlade, godRays, scalePunch } from './fx';
 import { drawStatement, statementAnchor } from './textfx';
 import { panelTitle, barRow, labelColWidth } from './charts';
 import { paintStage } from './stage';
@@ -35,6 +35,15 @@ function splitStatement(
     ctx.fillStyle = '#05080F';
     ctx.fillRect(0, 0, W, H);
     ctx.restore();
+    // [REVIEW FIX F-24] the numerals → split-statement switch is a real
+    // composition change inside the film's first 30 seconds; the film's own
+    // transition grammar (light blade) marks it as an ADVANCE, not a
+    // re-promise. Two passes over the 600ms stage ramp — a single pass
+    // measured invisible at viewing distance (the blade's 0.55 alpha over
+    // the dimmed hook room), two passes read as the same blade the chapter
+    // cards use.
+    lightBlade(ctx, W, H, clamp01(stageA * 1.25));
+    lightBlade(ctx, W, H, clamp01(stageA * 1.25));
   }
   // stage 2 — the cards breathe toward the viewer as the delta lands
   if (stage >= 2 && stageA > 0) {
@@ -259,6 +268,15 @@ export function coldOpenScene(g: SceneCtx): void {
       : clamp01((beatT - bd2 * 0.25) / 600); // S1 — the payoff band arrives at 25% of the beat (was 35%)
     ctx.save();
     if (restage > 0) {
+      // [REVIEW FIX F-24] the boundary now lands as the film's own CUT: a
+      // 120ms tax-navy dip into the switch + the 5% entrance punch on the
+      // arriving composition (the same devices as the CO-4 exhale and the M3
+      // beat punch), plus the blade shimmer — the switch reads as an edit,
+      // not a slide.
+      ctx.fillStyle = `rgba(5,8,15,${0.45 * Math.max(0, 1 - restage / 0.2)})`;
+      ctx.fillRect(0, 0, W, H);
+      lightBlade(ctx, W, H, clamp01(restage * 1.25));
+      lightBlade(ctx, W, H, clamp01(restage * 1.25));
       // S14 (visual audit) — the restage dim drops 0.42 → 0.22: this beat is
       // the film's opening payoff and stacked with the statement-family
       // washes it rendered as the darkest high-stakes window of the film
@@ -267,7 +285,7 @@ export function coldOpenScene(g: SceneCtx): void {
       ctx.fillStyle = `rgba(5,8,15,${0.22 * restage})`;
       ctx.fillRect(0, 0, W, H);
       ctx.translate(W / 2, H * 0.52);
-      const sc = 1 - 0.10 * restage;
+      const sc = (1 - 0.10 * restage) * scalePunch(restage * 600, 200, 0.05);
       ctx.scale(sc, sc);
       ctx.translate(-W / 2, -H * 0.52);
     }
@@ -721,27 +739,31 @@ export function rehookScene(g: SceneCtx): void {
     // other as one unreadable line. Cards widen to the fan pitch (176px), the
     // label drops to 17px and wraps to two lines inside the card.
     for (let i = 0; i < 5; i++) {
-      const dx = W / 2 + (i - 2) * 176;
+      // [REVIEW FIX F-15/U8] the report's mobile type floors: 168 → 220px
+      // cards, 16 → 22px labels on a 30px pitch, fan pitch 176 → 220 — five
+      // cards still fit (5 × 220 = 1,100px inside the 1,640px content
+      // column). The re-hook's promise cards were sub-legible on a phone
+      // (16px labels ≈ 5px at one-third scale), which defeats the beat's job:
+      // the audience is asked to stay for exactly these five questions.
+      const dx = W / 2 + (i - 2) * 220;
       const lit = i <= siR;
       const justLit = i === siR && (g.sentenceT ?? 9999) < 460;
       const punch = justLit ? 1 + 0.5 * Math.pow(1 - clamp01((g.sentenceT ?? 0) / 460), 2) : 1;
-      const cardW = 168, cardH = 84;
+      const cardW = 220, cardH = 96;
       ctx.save();
       ctx.translate(dx, H * 0.66);
       ctx.rotate((i - 2) * 0.05);
       ctx.scale(punch, punch);
-      glassCard(ctx, -cardW / 2, -cardH / 2 - 8, cardW, cardH, { r: 10, goldEdge: lit, shadow: false, fill: lit ? 'rgba(212,175,55,0.10)' : 'rgba(255,255,255,0.04)', border: lit ? rgba(PALETTE.goldBright, 0.6) : 'rgba(185,196,216,0.14)' });
-      setFont(ctx, 22, 700, FONT_UI);
+      glassCard(ctx, -cardW / 2, -cardH / 2 - 8, cardW, cardH, { r: 12, goldEdge: lit, shadow: false, fill: lit ? 'rgba(212,175,55,0.10)' : 'rgba(255,255,255,0.04)', border: lit ? rgba(PALETTE.goldBright, 0.6) : 'rgba(185,196,216,0.14)' });
+      setFont(ctx, 24, 700, FONT_UI);
       ctx.fillStyle = lit ? PALETTE.goldBright : PALETTE.inkSoft;
       ctx.textAlign = 'center';
-      ctx.fillText(`Q${i + 1}`, 0, -cardH / 2 + 16);
-      // REVIEW FIX (gate round 2) — 16px labels on a 26px line pitch (the
-      // gate's own line law) with a 30px Q→label gap: the 17px/21px pitch
-      // self-collided ('AFTER-TAX' × 'RETURN' Δ21px).
-      setFont(ctx, 16, 700, FONT_UI);
+      ctx.fillText(`Q${i + 1}`, 0, -cardH / 2 + 22);
+      // 22px labels on a 30px pitch, wrapped inside the wider card
+      setFont(ctx, 22, 700, FONT_UI);
       ctx.fillStyle = lit ? PALETTE.ink : PALETTE.inkMuted;
-      wrapText(ctx, qCards[i], cardW - 18, 16, 700, FONT_UI).forEach((ln, li) => {
-        ctx.fillText(ln, 0, -cardH / 2 + 46 + li * 26);
+      wrapText(ctx, qCards[i], cardW - 20, 22, 700, FONT_UI).forEach((ln, li) => {
+        ctx.fillText(ln, 0, -cardH / 2 + 54 + li * 30);
       });
       ctx.textAlign = 'left';
       ctx.restore();

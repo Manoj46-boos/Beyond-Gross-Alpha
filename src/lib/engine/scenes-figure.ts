@@ -476,7 +476,11 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     // PAD 72px (panel round 3: 56 left the fingertips ON the chip pill's left
     // edge — the B7 law is "the hand never enters a declared card", so the
     // pad clears the pill border too, not just the label text).
-    const PAD = 112;
+    // [REVIEW FIX F-26] the report's near-contact law: the 112px pad parked
+    // the open palm visibly short of the plate it presented ("presenting air"
+    // — feeChips/wealthfrontCase t≈180/680s). 64px keeps the hand outside the
+    // card while the palm reads as presenting THE plate, not the navy beside it.
+    const PAD = 64;
     const inX = focal.x > o.x - PAD && focal.x < o.x + o.w + PAD;
     const inY = focal.y > o.y - PAD && focal.y < o.y + o.h + PAD;
     if (inX && inY) {
@@ -933,7 +937,16 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   }
   // U1 — one shared verdict for "no instrument renders": the draw call's
   // hideRod flag and the mark block's guarantee read the SAME expression.
-  const hideRodNow = (laserOn && !beamClean && !rodKept) || rodCrossesObstacle || rodUnsafe || pointerMisaimed;
+  // [REVIEW FIX F-13/U6] POINTER TRANSIT RULE: when the focal datum moved
+  // >40px at sentence onset, the rod suppresses for the 260ms look-lead (the
+  // arm holds the previous datum via armFocal; the steady contact mark still
+  // renders). Closes the four transit residuals the sweep caught — the rod
+  // crossing the taxManaged title (t≈900s), the benchmarkBar kicker (t≈1220s),
+  // the feeChips "83%" mid-reach (t≈180s), and the rod aiming above the
+  // signatureCurve's undrawn leading edge (t≈383.5s).
+  const datumMoved = !!(prevFocal && focal && Math.hypot(focal.x - prevFocal.x, focal.y - prevFocal.y) > 40);
+  const inTransit = datumMoved && (sentenceT ?? 1e9) < LOOK_LEAD_MS;
+  const hideRodNow = (laserOn && !beamClean && !rodKept) || rodCrossesObstacle || rodUnsafe || pointerMisaimed || inTransit;
   tagGraphic('figure', () => drawStickman(ctx, px, groundY, rigScale, t, {
     pose: walking ? walking.pose : pose,
     faceScale: 1.55, // U2-2 data-rig face floor 1.45 → UP-D (visual review) 1.55: glasses+hair must survive 320px thumbnails on the ~70% of runtime the figure spends at this rig; still far from the chibi read
@@ -1046,7 +1059,12 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     const settle = holdAge > 0 ? Math.sin(holdAge / 90) * 4 * Math.exp(-holdAge / 260) : 0;
     // UPG-8 — the caught plate's top edge clears the chin by ≥70px at every
     // rig (the rendered heartbeat $48B / bridge $5.1M plates covered the face).
-    const chinY = headBottomScreenY(groundY, rigScale, 1.25);
+    // [REVIEW FIX F-07/U5] the clearance line must be computed at the SAME
+    // faceScale the figure draws (1.55, see the draw call below) — the old
+    // 1.25 put the computed chin 40-60px too high and the caught plates
+    // rendered over the chin/mouth (bpsCompare t≈520s, heartbeat t≈840s,
+    // distribBars t≈880s, secCase catch t≈762s).
+    const chinY = headBottomScreenY(groundY, rigScale, 1.55);
     const hyRaw = palm.y - opts.hold.size * 0.5 - 6 - (1 - fall) * 28 + settle;
     const hy = Math.max(hyRaw, chinY + 70 + opts.hold.size * 0.36 * 0.5);
     ctx.save();

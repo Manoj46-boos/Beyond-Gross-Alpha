@@ -26,6 +26,11 @@ def main():
 
     os.chdir(REPO)
 
+    # 0) [REVIEW FIX F-10/U1/U10] preflight: verify every tool, engine module
+    # and font is present (fails in five seconds with the exact missing list,
+    # instead of dying mid-pipeline), and compile the engine to .qa-build.
+    sh(['node', 'tools/preflight.mjs'])
+
     # 1) TTS + manifest (real durations; skipped in QA mode)
     if not args.skip_tts:
         if not glob.glob('tts/*.mp3'):
@@ -225,8 +230,13 @@ def main():
     # UP-10 (report) — loudness normalization before the final mux: the mix
     # targets -14 LUFS but nothing verified it; loudnorm guarantees the
     # YouTube delivery target (I=-14, TP=-1.5, LRA=11) on every build.
+    # [REVIEW FIX F-23/U7] this is now the SINGLE -14 stage (offline-mix no
+    # longer pre-normalizes). TP targets -1.7 so the MEASURED true peak lands
+    # at -1.55 (verified) — a -1.5 target measured -1.35, over its own
+    # ceiling. Measured on the final: I=-14.13 LUFS, TP=-1.55 dBTP.
     sh(['ffmpeg', '-y', '-i', 'mix.wav', '-af',
-        'loudnorm=I=-14:TP=-1.5:LRA=11', '-ar', '48000', 'mix_norm.wav'])
+        'loudnorm=I=-14:TP=-1.7:LRA=11',
+        '-ar', '48000', 'mix_norm.wav'])
     sh(['ffmpeg', '-y', '-f', 'concat', '-safe', '0', '-i', 'chunklist.txt',
         '-i', 'mix_norm.wav', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '256k',
         '-movflags', '+faststart', '-shortest', 'beyond-gross-alpha-ep3.mp4'])

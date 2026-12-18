@@ -387,6 +387,16 @@ export async function renderMix(input: MixInput): Promise<AudioBuffer> {
 
   onProgress?.(0.6, 'designing the sound');
 
+  // [REVIEW FIX F-29/U7] SFX join the film's key and its duck: pings
+  // quantize to the score's D-minor pentatonic (D6 1174.7 / F6 1396.9 / A6
+  // 1760.0 — the old fixed 1318.5/1568/1046.5 put E6 and C6 transients over
+  // a D-minor bed, which the ear reads as a sample library), and every ping
+  // ducks 45% while the voice is speaking, sharing the bed's VO envelope.
+  const PING_Dm = [1174.7, 1396.9, 1760.0];
+  const voSpeaking = (sec: number): boolean =>
+    tl.voIntervals.some((v) => sec >= v.start / 1000 - 0.05 && sec <= v.end / 1000 + 0.05);
+  const sfxDuck = (sec: number, g: number): number => g * (voSpeaking(sec) ? 0.55 : 1);
+
   // ── SFX grammar ──
   // sheen at every hard cut (tiered gain: part card > type change > same)
   for (const ct of tl.cutTimes) {
@@ -394,15 +404,16 @@ export async function renderMix(input: MixInput): Promise<AudioBuffer> {
     const isCard = tl.chapterCards.some((c) => Math.abs(c.startMs - ct) < 1);
     const g = isCard ? 1.0 : beat ? 0.62 : 0.4;
     addSheen(L, R, ct / 1000 - 0.42, g * (0.5 + bgmVolume * 0.5));
-    if (isCard) addGlassPing(L, R, ct / 1000 + 0.55, 0.8, 1568);
+    if (isCard) addGlassPing(L, R, ct / 1000 + 0.55, sfxDuck(ct / 1000 + 0.55, 0.8), PING_Dm[2]); // A6 — the act marker
   }
   // paper ticks at source chips
   for (const sc of tl.sourceChips) {
     addPaperTick(L, R, sc.time / 1000, 0.9);
   }
   // glass pings when data settles — now with the woody knock (D4)
+  let dingI = 0;
   for (const dt of tl.dataDingTimes) {
-    addGlassPing(L, R, dt / 1000, 0.55, 1318.5);
+    addGlassPing(L, R, dt / 1000, sfxDuck(dt / 1000, 0.55), PING_Dm[dingI++ % 2]); // D6/F6 alternating — in-key data settlements
     addKnock(L, R, dt / 1000 + 0.012, 0.9);
   }
   // D4 — footsteps under the chapter walk-ons (the stride clock matches the
@@ -421,7 +432,7 @@ export async function renderMix(input: MixInput): Promise<AudioBuffer> {
     } else if (type === 'statement') { // D5 — the dead 'bigText' branch is removed
       addBoom(L, R, (b.startMs + 160) / 1000, 0.6);
     } else if (type === 'signatureCurve') {
-      addGlassPing(L, R, (b.startMs + 2400) / 1000, 0.7, 1046.5);
+      addGlassPing(L, R, (b.startMs + 2400) / 1000, sfxDuck((b.startMs + 2400) / 1000, 0.7), PING_Dm[0]); // [REVIEW FIX F-29] in-key tax-line settlement
       addBoom(L, R, (b.startMs + 100) / 1000, 0.5);
     }
   }

@@ -37,7 +37,7 @@ export interface ChapterSpec {
 const S1 = 'BlackRock 2026 Advisor Trends Survey · via InvestmentNews, Jan 2026';
 const S2 = 'Cerulli Associates · fee-compression release, 2025';
 const S3 = 'Schwab Center for Financial Research, Jul 2026';
-const S4 = 'BlackRock analysis of Morningstar data, via FAJ';
+const S4 = 'BlackRock analysis of Morningstar data, via FAJ · 2020'; // [REVIEW FIX source-lint] chip carries its publication year
 const S5 = 'Vanguard, "When and how asset location matters," 2026';
 const S6 = 'Vanguard 2026 · Goldman Sachs AM, Jun 2026';
 const S7 = 'IRS Rev. Rul. 2008-5 · wash-sale in IRAs';
@@ -49,7 +49,7 @@ const S12 = 'Bloomberg, Jun 7 2026 — ETF tax break estimate';
 const S13 = 'State Street Investment Management, Feb 2026 (2025 data)';
 const S14 = 'Vanguard ETF-patent expiry, May 2023 · SEC filings';
 const S15 = 'White Coat Investor analysis, 2017';
-const S16 = 'Schwab Intelligent Portfolios Premium disclosure';
+const S16 = 'Schwab Intelligent Portfolios Premium disclosure · 2026'; // [REVIEW FIX source-lint] every on-screen chip carries its publication year (the film's own source-chip device)
 const S17 = 'BlackRock exchange-fund estimate, 2026';
 const S18 = 'Exchange-fund structure · qualified-purchaser rule';
 const S19 = 'Elm Wealth, "Robbing Peter to Pay Paul," Apr 2026';

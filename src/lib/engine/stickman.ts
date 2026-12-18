@@ -65,6 +65,13 @@ const SHOULDER_HW = 34, HIP_HW = 14; // U1 — hips widen 12→14 so the leg:tor
  *  emerged from behind the baton. One constant = tip-true contact. */
 export const ROD_LEN_LOCAL = 132; // UP-1a: rod follows the longer arm
 
+/** [REVIEW FIX F-08] the drawn near-hand screen position, published by the
+ *  draw pass every frame (see the drawHand call). Prop overlays (the intro
+ *  coin + finger wrap) anchor to THIS so the prop sits in the hand the
+ *  viewer actually sees — solve/draw divergence made the solved palm and the
+ *  drawn hand disagree by ~130px at the intro beat. */
+export const PALM_PROBE = { x: 0, y: 0, live: false };
+
 // FIX C6 (frame audit) — three clearly separated values per garment group.
 // The old #43598A lit tone collapsed torso and legs into one navy value; the
 // raised lit tone + wider lit band restore a lit/mid/shadow read on camera.
@@ -73,7 +80,7 @@ export const ROD_LEN_LOCAL = 132; // UP-1a: rod follows the longer arm
 // contrast contest with the navy room at data rig (~70% of runtime). Same navy
 // family, no hue jump — the key pool widening (stage.ts) and rimBoost raise
 // complete the separation.
-const SUIT = { lit: '#6C80C8', mid: '#38497A', dark: '#1B2748', ink: '#0E1426' };
+const SUIT = { lit: '#55679E', mid: '#2E3F6E', dark: '#182347', ink: '#0E1426' }; // [REVIEW FIX F-06/U4] the rendered suit read cornflower-blue (#6C80C8) at every rig — the CHARACTER LAW's "midnight tailored navy" identity now holds in render (report Part 3 U4 values, two value steps down, same hue family)
 
 // U5/C1 (review fix) — the face-cam value lock: at rig > 4 (host/face-cam
 // scale) the lit suit tone drops 38% toward SUIT.dark so the emotional
@@ -602,7 +609,10 @@ export function poseAt(
   // body event every 2-4s; 12-principles secondary motion.)
   const br = Math.sin(t / 2400);
   p.torsoTilt += br * 2.0;
-  p.rootY = Math.sin(t / 2400 + 1.2) * 4.5 + Math.sin(t / 4600) * 6.5; // breathing rise
+  // [REVIEW FIX F-21] breathing bob drops ~30% so long holds read as standing
+  // mass; the settle damping itself applies after the micro-gesture cycle
+  // vars below (the body LANDS after each move — 12-principles follow-through).
+  p.rootY = (Math.sin(t / 2400 + 1.2) * 4.5 + Math.sin(t / 4600) * 6.5) * 0.7; // breathing rise
   p.lean += Math.sin(t / 6200) * 1.8;
   p.headTilt += Math.sin(t / 5100 + 1.7) * 2.6;
   // M3 (review fix) — rig-aware idle cadence: at the data rig (≤2.2) the
@@ -614,6 +624,7 @@ export function poseAt(
   const evI = Math.floor(t / cyc);
   const ev = hash01(evI + h);                      // which micro-gesture
   const kEv = easeInOutSine(clamp01(local / 780)) * (1 - easeInOutSine(clamp01((local - cyc * 0.55) / 900)));
+  p.rootY *= 1 - 0.45 * easeOutCubic(clamp01((local - cyc * 0.55) / 900)); // [REVIEW FIX F-21] the idle bob settles to ~55% in the fall window after each micro-gesture — weight lands instead of hovering
   let lookKick = 0;
   if (ev < 0.34) {
     // weight shift: hip drop + pelvis tilt + counter-lean, head stays level
@@ -792,8 +803,8 @@ function drawFace(
   ridge.addColorStop(1, 'rgba(92,72,52,0.05)');
   ctx.fillStyle = ridge;
   ctx.fillRect(-R * 0.66, eyeY - 14 * k, R * 1.32, 11 * k);
-  if (!lo) {
-    ctx.strokeStyle = 'rgba(232,208,178,0.22)';
+  if (true) { // [REVIEW FIX F-20/U4] the brow highlight joins the 'lo' gate's kept channels — brows keep full gain below 52px heads (the report's cheapest-expression-channel law)
+    ctx.strokeStyle = 'rgba(232,208,178,0.30)';
     ctx.lineWidth = sw(1.1 * k);
     ctx.beginPath();
     ctx.moveTo(-R * 0.54, eyeY - 12.6 * k);
@@ -1158,8 +1169,8 @@ function drawFace(
   // must survive the 'lo' detail gate and the 320px thumbnail test (the
   // CHARACTER LAW's own acceptance) — at data-scene scale the old rim sat
   // at the visibility edge and the face lost its identity read.
-  ctx.strokeStyle = 'rgba(233,196,106,0.75)';
-  ctx.lineWidth = sw(1.2 * k);
+  ctx.strokeStyle = 'rgba(233,196,106,1.0)'; // [REVIEW FIX F-19/U4] rims 0.75 → 1.0 alpha
+  ctx.lineWidth = sw(1.6 * k); // [REVIEW FIX F-19/U4] 1.2k → 1.6k — the one gold accent registers at the data rig and survives the 320px thumbnail test
   for (const s of [-1, 1]) {
     const ex = s * eyeX + gaze * 0.6;
     ctx.beginPath();
@@ -2026,6 +2037,16 @@ export function drawStickman(
       ctx.fill();
     }
     drawHand(ctx, wrist.x, wrist.y, handAng, near ? 12.5 : 10.5, near, p.hand ?? 'open', W, inkW, (near ? 12.5 : 10.5) * scale < 34); // U2-3 — 30→34px: below ~34 screen px the four-capsule fan turns into the rubber-glove read (verified 54.2s); the half-curl two-mass branch reads as a hand everywhere
+    if (near) {
+      // [REVIEW FIX F-08] the DRAWN near-hand position in CAMERA space — the
+      // draw pass maps local wrist → screen with its own translate/flip/
+      // scale chain, so the overlay must use the same mapping (raw local
+      // coords put the coin off-frame; solved-palm coords put it ~130px off
+      // the drawn hand — both verified on the intro beat).
+      PALM_PROBE.x = cx + flipScale * scale * wrist.x;
+      PALM_PROBE.y = groundY + scale * wrist.y;
+      PALM_PROBE.live = true;
+    }
     // CR-1/U2 — rod hardware OVER the hand: ferrule + gold tip ball, then the
     // baton tip IS the contact point for pointing hits. (The shaft itself drew
     // under the hand above; this block only finishes the business end.)

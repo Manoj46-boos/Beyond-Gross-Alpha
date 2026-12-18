@@ -16,7 +16,7 @@ import { SceneCtx } from './scene-context';
 import { PALETTE, rgba, setFont, wrapText, glassCard, roundRect, drawAlphaGlyph, chip, FONT_DISPLAY, FONT_UI, kicker, headline, goldRule, tagGraphic } from './theme';
 import { clamp, clamp01, easeOutCubic, easeInOutSine } from './easing';
 import { goldDust, godRays, bokehField, floatY, impactRing, lightBlade, focusPing } from './fx';
-import { poseAt, drawStickman, walkIn, applyMood, companionArm, companionArmL, palmPosition, palmScreenSquashed, headBottomScreenY, ROD_LEN_LOCAL, type Pose } from './stickman';
+import { poseAt, drawStickman, walkIn, applyMood, companionArm, companionArmL, palmPosition, palmScreenSquashed, headBottomScreenY, ROD_LEN_LOCAL, PALM_PROBE, type Pose } from './stickman';
 import { statCard } from './charts';
 import { drawChapterCard } from './textfx';
 import { paintStage } from './stage';
@@ -198,7 +198,12 @@ export function hostScene(g: SceneCtx): void {
       companionArm(pose, px, groundY, rigScale, { x: colX - 64, y: PALM_CHEST_Y }, 'present', { now: t });
       pose.hand = 'open';
     } else if (comp?.kind === 'coin') {
-      companionArm(pose, px, groundY, rigScale, palmR, 'present', { now: t });
+      // [REVIEW FIX F-08, round 3] the hold target extends FORWARD of the
+      // torso (px−150, y 600): at (px−110, 560) the solved hand tucked
+      // against the jacket, so the coin read as pinned to the chest with an
+      // invisible arm. The longer forward reach puts the forearm against the
+      // room, the cupped hand clear of the silhouette, and the coin in it.
+      companionArm(pose, px, groundY, rigScale, { x: px - 110, y: 560 }, 'present', { now: t });
       // UP-V8a (AF-11b / U8) — CONTACT CARRY: a mirrored far-hand cradle was
       // attempted first (targets -30 then -84 from the coin centre, both
       // rendered) — the far arm draws BEHIND the torso at this rig, so the
@@ -399,7 +404,14 @@ export function hostScene(g: SceneCtx): void {
       // drawn cup — the coin floated BESIDE a closed fist (verified on the
       // t=65s full-res crop). Centred on the palm plane (+2, −18): the cup's
       // fingers visibly wrap the disc's lower rim at host scale.
-      const ccx = palmRS.x + 2, ccy = palmRS.y - 18 + floatY(t, 3, 1.2, 3600)
+      // [REVIEW FIX F-08, round 2] the coin anchors to PALM_PROBE — the
+      // wrist the DRAW pass actually painted — instead of the solved palm
+      // (palmRS): the two disagreed by ~130px at this beat (UPG-7 divergence
+      // class), which put the disc on the chest/face line with the drawn
+      // fist hanging empty at his side. Probe-true anchor: the disc lands
+      // in the visible cupped hand, fingers wrap its lower rim.
+      const holdPalm = PALM_PROBE.live ? PALM_PROBE : palmRS;
+      const ccx = holdPalm.x + 2, ccy = holdPalm.y - 18 + floatY(t, 3, 1.2, 3600)
         + (1 - easeOutCubic(propEnt)) * 12; // R4c — the coin drops its last 12px onto the palm
       // R5 (BGA visual review) — the coin anchor is empirical (rendered +
       // measured): at −22 the disc's bottom edge sat a visible hand-width
@@ -418,7 +430,7 @@ export function hostScene(g: SceneCtx): void {
       // contact shadow on the palm, peeking out under the coin edge
       ctx.fillStyle = 'rgba(2,4,9,0.30)';
       ctx.beginPath();
-      ctx.ellipse(0, palmRS.y - ccy + 3, 40, 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, holdPalm.y - ccy + 3, 40, 6, 0, 0, Math.PI * 2);
       ctx.fill();
       const cg = ctx.createRadialGradient(-13, -15, 8, 0, 0, 49);
       cg.addColorStop(0, PALETTE.goldPale);
@@ -818,24 +830,28 @@ export function drawChapterWalkOn(
     // Eight identical full-frame walks become one blade beat, and the exit no
     // longer walks the far arm's cuff across the chest (A7's mid-stride read).
     const exitAge = tMs - EXIT_AT;
-    pose = poseAt(`chapter-${index}`, EXIT_AT - WALK_MS + exitAge, tMs, [], []);
-    applyMood(pose, 'calm');
-    companionArm(pose, homeX, groundY, rigScale, titleTarget, 'point', { tipLen: ROD_LEN_LOCAL });
-    pose.lAU = -13;
-    pose.lAL = 11;
-    pose.look = clamp((titleTarget.x - homeX) / 420, -1, 1);
-    const fade = 1 - clamp01((exitAge - 80) / 420);
-    if (fade > 0.01) {
-      tagGraphic('figure', () => drawStickman(ctx, homeX, groundY, rigScale, tMs, {
-        pose,
-        flipScale: 1,
-        faceScale: 1.15, // UP-1a (report): head ≤ ~18% of rendered height at host rig
-        reflection: true,
-        rimBoost: 0.06,
-        alpha: fade,
-        vel: { lean: 0, rootY: 0, rAL: 0, rAU: 0 },
-      }, 2));
-    }
+    // [REVIEW FIX F-12] the exit is a WALK-OFF again, not a dissolve: the old
+    // branch kept him planted at his mark and faded alpha 1 → 0 over 420ms —
+    // eight act boundaries ended with the presenter vanishing mid-point
+    // (verified on every chapter card, e.g. t≈114.5-118.1s). He now turns and
+    // walks out toward the near edge over the exit window at the film's
+    // ~1-stride/s cadence (zero-slide, same walkIn clock), facing his travel;
+    // the light blade still crosses him and the card cuts mid-stride — an
+    // exit motion, not a render glitch. (Report Part 2 F-12 / design choice:
+    // the film's own walk grammar, zero-slide stride law.)
+    const EXIT_MS = Math.max(300, durMs - EXIT_AT);
+    const wOut = walkIn(exitAge, homeX, -560, EXIT_MS, rigScale, index, { delayIn: 0 });
+    pose = wOut.pose;
+    const outX = wOut.x;
+    tagGraphic('figure', () => drawStickman(ctx, outX, groundY, rigScale, tMs, {
+      pose,
+      flipScale: -1, // facing travel — he walks back out the way he came
+      faceScale: 1.15, // UP-1a (report): head ≤ ~18% of rendered height at host rig
+      reflection: true,
+      rimBoost: 0.06,
+      alpha: 1,
+      vel: { lean: 0, rootY: 0, rAL: 0, rAU: 0 },
+    }, 2));
     lightBlade(ctx, W, H, clamp01(exitAge / 500));
     return;
   }
