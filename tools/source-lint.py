@@ -27,8 +27,11 @@ for b in beats:
     if not b["vo"].strip() and b["type"] not in ("endScreen", "quietBeat"):  # the end card narrates nothing by design
         errs.append(f"{tag}: empty VO")
     k = b["key"]
-    if k in seen_keys:
-        errs.append(f"{tag}: duplicate sceneKey with ch{seen_keys[k]}-beat? (grouping would merge layouts)")
+    # sceneKeys are GROUP ids: beats sharing a key inside one chapter merge
+    # into one scene group by design (the c0-numbers hook runs beats 0+1 on
+    # the shared key). Only a key REUSED ACROSS chapters is a real defect.
+    if k in seen_keys and seen_keys[k] != b["ci"]:
+        errs.append(f"{tag}: sceneKey reused across chapters (was ch{seen_keys[k]}-beat? — grouping would merge different layouts)")
     else:
         seen_keys[k] = b["ci"]
     if b["source"]:
