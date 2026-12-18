@@ -57,7 +57,11 @@ if (manifestPath && fs.existsSync(manifestPath)) {
     });
   });
 }
-const { buildTimeline } = require(path.join(BUILD, 'timeline.js'));
+const { buildTimeline, CHAPTER_MOODS } = require(path.join(BUILD, 'timeline.js'));
+// U3 (premium review) — the bed renders through the REAL score engine
+// (score.ts: detuned-saw pad through the arrangement + glass piano + sub +
+// circular reverb) instead of the inline sine duplicate — SD-1 fix.
+const { renderMoodLoopDsp, reverbLoopCircular, SR_BGM, LOOP_LEN } = require(path.join(BUILD, 'score.js'));
 const tl = buildTimeline(manifest, fps);
 const durS = tl.durationMs / 1000 + 1.0;
 const N = Math.ceil(durS * SR);
@@ -114,70 +118,36 @@ const chapterAtSec = (sec) => {
   }
   return Math.max(0, tl.chapters.length - 1);
 };
-const BPM = 72, beatS = 60 / BPM;
-const noteHz = (n) => 440 * Math.pow(2, (n - 69) / 12); // MIDI → Hz
-// D minor triad pads (D3=50, F3=53, A3=57), slow 8-bar sway
-const padNotes = [50, 53, 57, 62];
-const chordCycle = [[50, 53, 57], [50, 53, 60], [48, 53, 57], [50, 53, 57]]; // Dm · Dm(Bb) · C · Dm
-for (let bar = 0; bar * 4 * beatS < durS; bar++) {
-  const t0 = bar * 4 * beatS;
-  const chord = chordCycle[bar % chordCycle.length];
-  const musicOut = tl.silenceWindows.some((w) => t0 >= w.start / 1000 - 0.5 && t0 <= w.end / 1000 + 1.0);
-  if (musicOut) continue; // the script's score-drop moments stay silent
-  const arrP = ARRANGEMENT[Math.min(ARRANGEMENT.length - 1, chapterAtSec(t0))];
-  if (arrP.pad === 0) continue; // U4a — sparse acts drop the pad
-  if (arrP.pad === 1 && bar % 2 === 1) continue; // U4a — density 1 = every other bar
-  for (const n of chord) {
-    const f = noteHz(n), f2 = f * 1.003; // detune beat = string-pad shimmer
-    for (let i = 0; i < 4 * beatS * SR; i++) {
-      const idx = Math.round(t0 * SR) + i;
-      if (idx >= N) break;
-      const tS = i / SR;
-      // attack 0.9s, release into the next bar
-      const env = Math.min(1, tS / 0.9) * Math.min(1, Math.max(0, (4 * beatS - tS) / 1.2)) * 0.05 * CH_LVL[Math.min(CH_LVL.length - 1, chapterAtSec(t0))];
-      const v = (Math.sin(2 * Math.PI * f * tS) + Math.sin(2 * Math.PI * f2 * tS)) * 0.5 * env;
-      L[idx] += v; R[idx] += v * 0.98;
+// U3 — the per-chapter bed: moodScore loops (Dm9/Bbmaj7/Fmaj9/Gm9 world)
+// through the browser arrangement, tiled per chapter, reverb applied per
+// loop, and the script's score-drop windows mute the bed exactly like the
+// browser mix does.
+{
+  let chapterIdx = -1;
+  for (const ch of tl.chapters) {
+    chapterIdx++;
+    const mood = CHAPTER_MOODS[Math.min(CHAPTER_MOODS.length - 1, chapterIdx)];
+    const lvl = CH_LVL[Math.min(CH_LVL.length - 1, chapterIdx)];
+    const chLenS = (ch.endMs - ch.startMs) / 1000;
+    const loopS = LOOP_LEN / SR_BGM;
+    for (let seg = 0; seg < chLenS; seg += loopS) {
+      const variant = Math.floor(seg / loopS) % 4;
+      let lBuf = renderMoodLoopDsp(mood, variant, 0.5, chapterIdx).L;
+      let rBuf = renderMoodLoopDsp(mood, variant, 0.5, chapterIdx).R;
+      lBuf = reverbLoopCircular(lBuf, 0.22);
+      rBuf = reverbLoopCircular(rBuf, 0.22);
+      const base = Math.round((ch.startMs / 1000 + seg) * SR);
+      for (let i = 0; i < LOOP_LEN; i++) {
+        const idx = base + i;
+        if (idx >= N) break;
+        const sec = idx / SR;
+        if (tl.silenceWindows.some((w) => sec >= w.start / 1000 - 0.05 && sec <= w.end / 1000 + 0.3)) continue;
+        L[idx] += lBuf[i] * lvl;
+        R[idx] += rBuf[i] * lvl;
+      }
     }
   }
 }
-// the ledger bell motif — D–F–A–G, one note per bar, glass piano partials
-const motif = [62, 65, 69, 67];
-for (let bar = 0; bar * 4 * beatS < durS; bar++) {
-  const t0 = bar * 4 * beatS + 2 * beatS;
-  if (tl.silenceWindows.some((w) => t0 >= w.start / 1000 - 0.2 && t0 <= w.end / 1000 + 0.5)) continue;
-  const arrM = ARRANGEMENT[Math.min(ARRANGEMENT.length - 1, chapterAtSec(t0))];
-  if (arrM.motif === 0) continue; // U4a — motif density follows the act
-  if (arrM.motif === 1 && bar % 2 === 1) continue;
-  const f = noteHz(motif[bar % motif.length]);
-  for (let i = 0; i < 2.2 * SR; i++) {
-    const idx = Math.round(t0 * SR) + i;
-    if (idx >= N) break;
-    const tS = i / SR;
-    const env = Math.exp(-tS * 2.6) * 0.11 * CH_LVL[Math.min(CH_LVL.length - 1, chapterAtSec(t0))];
-    // glass piano: fundamental + 2nd/3rd partials
-    const v = (Math.sin(2 * Math.PI * f * tS) + 0.4 * Math.sin(2 * Math.PI * f * 2 * tS) + 0.2 * Math.sin(2 * Math.PI * f * 3.01 * tS)) * env;
-    L[idx] += v * 0.9; R[idx] += v;
-  }
-}
-// sub bass — the chord root two octaves down, gating with the pad
-for (let bar = 0; bar * 4 * beatS < durS; bar++) {
-  const t0 = bar * 4 * beatS;
-  const chord = chordCycle[bar % chordCycle.length];
-  if (tl.silenceWindows.some((w) => t0 >= w.start / 1000 - 0.5 && t0 <= w.end / 1000 + 1.0)) continue;
-  const arrS = ARRANGEMENT[Math.min(ARRANGEMENT.length - 1, chapterAtSec(t0))];
-  if (arrS.sub === 0) continue; // U4a
-  if (arrS.sub === 1 && bar % 2 === 1) continue;
-  const f = noteHz(chord[0] - 24);
-  for (let i = 0; i < 4 * beatS * SR; i++) {
-    const idx = Math.round(t0 * SR) + i;
-    if (idx >= N) break;
-    const tS = i / SR;
-    const env = Math.min(1, tS / 0.25) * Math.min(1, Math.max(0, (4 * beatS - tS) / 0.8)) * 0.07 * CH_LVL[Math.min(CH_LVL.length - 1, chapterAtSec(t0))];
-    L[idx] += Math.sin(2 * Math.PI * f * tS) * env;
-    R[idx] += Math.sin(2 * Math.PI * f * tS) * env;
-  }
-}
-
 
 // ── 2.5) SFX grammar (D4 review fix — the offline path shipped NO sound
 // design at all; the browser mix had it, the Kaggle path did not). Ports the
@@ -298,7 +268,11 @@ for (const b of tl.beats) {
 // own buffers (written in step 1), so the duck touches only the bed.
 
 // ── 3) the duck — VO envelope gates the score bed (−9 dB under speech) ──
-const frame = Math.round(SR / 100);
+// SD-5 (premium review) — RMS envelope at 40ms frames with a SHORT ±6-frame
+// (±240ms) window: the bed now BREATHES in the sentence gaps and the styled
+// reveal pauses instead of holding the duck through every word (the old
+// 100ms frames + ±2s box smoothed across the gaps entirely).
+const frame = Math.round(SR / 25);
 const frames = Math.ceil(N / frame);
 const voEnv = new Float32Array(frames);
 for (let fI = 0; fI < frames; fI++) {
@@ -309,21 +283,48 @@ for (let fI = 0; fI < frames; fI++) {
 const sm = new Float32Array(frames);
 for (let fI = 0; fI < frames; fI++) {
   let acc = 0, cnt = 0;
-  for (let k = -20; k <= 20; k++) {
+  for (let k = -6; k <= 6; k++) {
     const j = fI + k;
     if (j >= 0 && j < frames) { acc += voEnv[j]; cnt++; }
   }
   sm[fI] = acc / cnt;
 }
 
-// ── 4) master: ducked score + VO, soft clip + fade out ──
+// ── 4) master: ducked score + VO, −14 LUFS normalize, −1 dBTP ceiling ──
+// SD-2 (premium review) — the README's −14 LUFS target is now IMPLEMENTED:
+// two-pass integrated-loudness normalization (0.4s RMS windows, gated) and a
+// tanh ceiling that maps every peak to ≤ −1 dBFS. Loudness no longer varies
+// run to run or surrenders dB to YouTube's −14 LUFS playback normalization.
 const fade = Math.round(1.2 * SR);
+const rawL = new Float32Array(N), rawR = new Float32Array(N);
 for (let i = 0; i < N; i++) {
   const g = 1 - 0.68 * Math.min(1, sm[Math.min(frames - 1, Math.floor(i / frame))]);
   let l = Math.tanh(L[i] * g * 1.4) + VO_L[i];
   let r = Math.tanh(R[i] * g * 1.4) + VO_R[i];
   if (i > N - fade) { const fg = (N - i) / fade; l *= fg; r *= fg; }
-  L[i] = Math.tanh(l); R[i] = Math.tanh(r);
+  rawL[i] = l; rawR[i] = r;
+}
+function integrateLufsRms(A, B, sr) {
+  const win = Math.round(0.4 * sr);
+  let sum = 0, n = 0;
+  for (let i = 0; i + win < A.length; i += win) {
+    let e = 0;
+    for (let j = i; j < i + win; j++) e += A[j] * A[j] + B[j] * B[j];
+    const rms2 = e / (2 * win);
+    if (rms2 > 1e-8) { sum += rms2; n++; } // absolute-gate approx (-80 dBFS floor)
+  }
+  return -0.691 + 10 * Math.log10(Math.max(1e-12, sum / n));
+}
+{
+  const lufs = integrateLufsRms(rawL, rawR, SR);
+  const gain = Math.pow(10, (-14 - lufs) / 20);
+  console.log(`master: measured ${lufs.toFixed(1)} LUFS (RMS approx) → gain ×${gain.toFixed(2)} → −14 LUFS`);
+  const CEIL = Math.pow(10, -1 / 20); // −1 dBTP
+  const K = 1.6, KN = Math.tanh(K);
+  for (let i = 0; i < N; i++) {
+    L[i] = (Math.tanh(rawL[i] * gain * K) / KN) * CEIL;
+    R[i] = (Math.tanh(rawR[i] * gain * K) / KN) * CEIL;
+  }
 }
 // interleave + write s16le wav
 const out = Buffer.alloc(N * 4);

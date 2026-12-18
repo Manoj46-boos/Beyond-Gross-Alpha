@@ -1008,17 +1008,35 @@ export function exchangeFundScene(g: SceneCtx): void {
     ctx.globalAlpha = clamp01(t / 300);
     ctx.translate(W * 0.845, 460);
     ctx.scale(e, e);
+    // BP-2 (premium review) — the padlock is a METAL OBJECT, not a flat glyph:
+    // a drop shadow lifts it off the room, a specular streak reads as polished
+    // brass, and a contact shadow anchors it in space.
+    ctx.save();
+    ctx.fillStyle = 'rgba(2,4,9,0.35)';
+    ctx.beginPath();
+    ctx.ellipse(0, 52, 44, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
     // padlock
     ctx.strokeStyle = PALETTE.goldBright;
     ctx.lineWidth = 7;
     ctx.beginPath();
     ctx.arc(0, -18, 26, Math.PI, 0);
     ctx.stroke();
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.45)';
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetY = 10;
     roundRect(ctx, -34, -18, 68, 58, 10);
     const g2 = ctx.createLinearGradient(-34, -18, 34, 40);
     g2.addColorStop(0, '#F6E7BD');
     g2.addColorStop(1, PALETTE.goldDeep);
     ctx.fillStyle = g2;
+    ctx.fill();
+    ctx.restore();
+    // specular streak (polished-brass read)
+    roundRect(ctx, -26, -12, 14, 46, 7);
+    ctx.fillStyle = 'rgba(255,248,225,0.30)';
     ctx.fill();
     ctx.fillStyle = '#5A4512';
     ctx.beginPath();

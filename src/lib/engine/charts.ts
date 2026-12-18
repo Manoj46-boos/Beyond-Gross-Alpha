@@ -663,6 +663,13 @@ export interface StatCardOpts {
   /** FIX F6 — recede the whole card via its own alpha (0.55-0.65) instead of
    *  painting a dim wash over the value text. */
   alpha?: number;
+  /** QC-2 (premium review) — 'off' disables the count-up flourish: on
+   *  statCycle swaps the old code re-ran the 0→value count against the NEW
+   *  sentence's label, shipping ~1s of confidently-wrong figure per cycle
+   *  (the "8.9%" against "will charge under 1%" frame, QA t≈238s). 'off'
+   *  shows the sourced value at once — the AF-28 law ("a paused frame can
+   *  never show a confidently wrong figure") then holds on every frame. */
+  count?: 'auto' | 'off';
 }
 export function statCard(ctx: CanvasRenderingContext2D, o: StatCardOpts): void {
   const ent = easeOutCubic(clamp01(o.p / 0.4));
@@ -696,7 +703,8 @@ export function statCard(ctx: CanvasRenderingContext2D, o: StatCardOpts): void {
   // UP-V2r3 round 2 (AF-28) — the count is a 0.25-of-p flourish that lands
   // hard (easeOutQuart): past p=0.35 the card reads the sourced value exactly,
   // so a paused frame can never show a confidently wrong figure
-  const countP = easeOutQuart(clamp01((o.p - 0.10) / 0.25));
+  // QC-2 — count:'off' pins the flourish (statCycle swaps never re-count).
+  const countP = o.count === 'off' ? 1 : easeOutQuart(clamp01((o.p - 0.10) / 0.25));
   // P2a (BGA visual review L10) — the hero value AUTO-FITS the card interior:
   // "0.8–1.0%" at 84px filled the plate edge-to-edge with ~5% margins (the
   // t=705s crop). The size steps down so long values always keep margins.

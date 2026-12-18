@@ -45,14 +45,17 @@ export function hostScene(g: SceneCtx): void {
   // OFF-frame for the first 18% of the clock, then crosses in one stride at
   // presenter pace (walkMs 3400 → 4200 so the on-screen walk after the hold
   // keeps the ~1 stride/s cadence and zero slide — UPG-5 phase-rides the delay).
-  const walking = entrance === 'walk' && t < (s.walkMs ?? 4200);
+  // AD-1 (premium review Part 2) — no more empty-stage openings: the walk
+  // starts the instant the beat does and completes by ~2.9s (was hold 18% of
+  // 4200ms ≈ 2.6s of empty stage while the VO already talks, verified on the
+  // 52.5s walk-on strip). The cosine ease still decelerates into the mark
+  // (CA-3) and the arrival fires the contact squash (CR-4).
+  const WALK_ENTER_MS = 2900;
+  const walking = entrance === 'walk' && t < WALK_ENTER_MS;
   if (walking) {
-    // U1-1 (visual review Part 3) — start a full arm-reach further off-frame:
-    // from -140 the figure's neutral hanging hand still poked ~200px into the
-    // frame during the delay-in hold (the walk-in render caught a floating
-    // hand at 53.0s). From -480 the whole silhouette INCLUDING the swinging
-    // arm clears the left edge until the cross begins.
-    const w = walkIn(t, -700, px, s.walkMs ?? 4200, rigScale, 3, { delayIn: 0.22 }); // UP-V2 — the swing-apex hand cleared -480 but poked at 54.5s (rendered B0-54500); one full stride + a longer hold keeps every limb off-frame until the cross begins
+    // from -620 the whole silhouette (incl. the swinging arm, U1-shortened)
+    // clears the left edge; the cross starts at t=0 — the room is never empty
+    const w = walkIn(t, -620, px, WALK_ENTER_MS, rigScale, 3);
     px = w.x;
     pose = w.pose;
   } else {
@@ -329,6 +332,8 @@ export function hostScene(g: SceneCtx): void {
       statCard(ctx, {
         x: plateX, y: plateY, w: Math.min(headMaxW, 700), h: 190,
         big: cyc.big, label: cyc.label, p: ent * (0.55 + 0.45 * swapFresh), tone: cyc.tone ?? 'gold', bigSize: 72,
+        // QC-2 — statCycle cards never re-count: the value lands with its label
+        count: 'off',
       });
       ctx.restore();
     }
@@ -600,6 +605,39 @@ export function hostScene(g: SceneCtx): void {
       };
       plate(palmRS, comp.right ?? 'EVIDENCE AGAINST', tilt, 7);
       plate(palmLS, comp.left ?? 'EVIDENCE FOR', -tilt, 2);
+      // SB-2 (premium review) — the weigh becomes an actual INSTRUMENT: one
+      // gold beam spans the two plates with short hangers, riding the same
+      // seesaw tilt. The "both sides" manifesto stops being two small cards
+      // and reads as a balance scale he is holding (the report's staging fix).
+      {
+        const bx0 = Math.max(40 + 128 + 14, palmLS.x);
+        const bx1 = palmRS.x;
+        const by0 = palmLS.y - 152 + tilt * 46;
+        const by1 = palmRS.y - 152 - tilt * 46;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(5,8,16,0.45)';
+        ctx.lineWidth = 7;
+        ctx.beginPath(); ctx.moveTo(bx0, by0 + 3); ctx.lineTo(bx1, by1 + 3); ctx.stroke();
+        const bg = ctx.createLinearGradient(bx0, by0, bx1, by1);
+        bg.addColorStop(0, PALETTE.goldDeep);
+        bg.addColorStop(0.5, PALETTE.goldBright);
+        bg.addColorStop(1, PALETTE.goldDeep);
+        ctx.strokeStyle = bg;
+        ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(bx0, by0); ctx.lineTo(bx1, by1); ctx.stroke();
+        // hangers into each plate's top edge + pivot finials
+        for (const [hx, hy] of [[bx0 + 30, by0 + (by1 - by0) * 0.05], [bx1 - 30, by1 - (by1 - by0) * 0.05]]) {
+          ctx.strokeStyle = rgba(PALETTE.gold, 0.9);
+          ctx.lineWidth = 2.4;
+          ctx.beginPath(); ctx.moveTo(hx, hy + 3); ctx.lineTo(hx, hy + 18); ctx.stroke();
+        }
+        ctx.fillStyle = PALETTE.goldBright;
+        for (const [fx, fy] of [[bx0, by0], [bx1, by1]]) {
+          ctx.beginPath(); ctx.arc(fx, fy, 4.2, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
       // UP-V2r3 (AF-25) — one landing ping on the flip marks the phase change
       if (weighLift > 0 && g.t - (2 * g.d) / 3 < 420) focusPing(ctx, palmRS.x, palmRS.y - 130, g.t - (2 * g.d) / 3, 96);
     }
@@ -615,7 +653,7 @@ export function hostScene(g: SceneCtx): void {
   // drops its last 12px onto the palm and the body takes a contact squash
   // through the impactT path — a settling beat, not a spawn.
   // (UP-A: hoisted ABOVE the palm anchors so the squash-true palm can see it.)
-  const walkEnd = entrance === 'walk' ? (s.walkMs ?? 3400) : 0;
+  const walkEnd = entrance === 'walk' ? WALK_ENTER_MS : 0;
   const barLandT = comp?.kind === 'gapbar' && !walking ? t - (g.sentenceT ?? 0) + 650 : undefined;
   const coinLandT = comp?.kind === 'coin' && !walking ? walkEnd + 540 : undefined;
 
@@ -654,7 +692,10 @@ export function hostScene(g: SceneCtx): void {
     reflection: true,
     rimBoost: 0.06,
     vel,
-    impactT: barLandT ?? coinLandT,
+    // CR-4 (premium review) — the arrival is an EVENT: the M-03 contact
+    // compress fires at the walk's end (feet plant, body settles) instead of
+    // the figure just stopping at constant height.
+    impactT: barLandT ?? coinLandT ?? (entrance === 'walk' && !walking && t < walkEnd + 900 ? walkEnd : undefined),
   }, 3));
 
   // S-01 — companion props paint AFTER the figure: contact reads as contact
@@ -815,6 +856,9 @@ export function drawChapterWalkOn(
     reflection: true,
     rimBoost: 0.06,
     vel: velTurn,
+    // CR-4/QC-4 — the card walk-on lands with the same contact squash as the
+    // host beats: feet plant, body compresses and settles into the point.
+    impactT: tMs >= WALK_MS && tMs < WALK_MS + 900 ? WALK_MS : undefined,
   }, 2));
 }
 

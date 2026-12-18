@@ -531,9 +531,19 @@ export function drawStatement(
     const tw = words.reduce((acc, w) => acc + ctx.measureText(w + ' ').width, 0);
     let x = (W - tw) / 2;
     const y = H * 0.44 + i * size * 1.22;
+    // U5/AD-2 (premium review) — the statement family builds word by word:
+    // every word rises 12px and fades in on a 60ms stagger instead of the
+    // whole line popping as one block. The 21s policy-risk hold and its
+    // siblings open as kinetic serif typography, not a static card.
+    let wi = 0;
     for (const w of words) {
       const ww = ctx.measureText(w).width;
       const isAccent = accent.has(w.toLowerCase().replace(/[^a-z$%]/g, ''));
+      const wa = clamp01((local - wi * 60) / 320);
+      const wrise = (1 - easeOutCubic(wa)) * 12;
+      ctx.save();
+      ctx.translate(0, wrise);
+      ctx.globalAlpha = a * wa;
       if (isAccent) {
         const gg = ctx.createLinearGradient(0, y - size, 0, y + 10);
         gg.addColorStop(0, PALETTE.goldPale);
@@ -548,18 +558,19 @@ export function drawStatement(
         // UP-V2r3 (AF-03) — the accent word BREATHES after its strike: the
         // statement family's gold word cycles ±14% alpha on a 2.2s period so
         // the hold is never pixel-frozen (the in/mid/end identity flaw). The
-        // breathing rides the line's entrance alpha so late lines stay late.
-        ctx.globalAlpha = a * (0.86 + 0.14 * Math.sin(tMs / 2200 + i * 1.7));
+        // breathing rides the line's entrance alpha AND the word-build alpha.
+        ctx.globalAlpha = a * wa * (0.86 + 0.14 * Math.sin(tMs / 2200 + i * 1.7));
         ctx.save();
         ctx.translate(x + ww / 2, y - size * 0.36);
         ctx.scale(strike, strike);
         ctx.translate(-(x + ww / 2), -(y - size * 0.36));
         ctx.fillText(w, x, y);
         ctx.restore();
-        ctx.globalAlpha = a;
       } else {
         ctx.fillText(w, x, y);
       }
+      ctx.restore(); // word-build transform
+      wi += 1;
       x += ww + ctx.measureText(' ').width;
     }
     ctx.restore();

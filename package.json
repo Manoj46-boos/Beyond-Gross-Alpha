@@ -2,7 +2,7 @@
   "name": "beyond-gross-alpha-studio",
   "version": "1.0.0",
   "private": true,
-  "description": "AURUM studio \u2014 renders the After-Tax Returns episode as a premium midnight-ledger explainer video (frame by frame, YouTube-ready MP4)",
+  "description": "AURUM studio — renders the After-Tax Returns episode as a premium midnight-ledger explainer video (frame by frame, YouTube-ready MP4)",
   "scripts": {
     "dev": "next dev -p 3001",
     "build": "next build",
@@ -23,7 +23,7 @@
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "canvas": "^3.2.3",
+    "canvas": "^3.2.5",
     "typescript": "^5.9.3"
   }
 }

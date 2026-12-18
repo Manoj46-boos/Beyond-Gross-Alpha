@@ -33,7 +33,7 @@ def est_words(text: str, dur_ms: float):
             t = max(0.0, dur_ms - d - 15)
     return out
 
-async def synth(text: str, mp3: str, voice: str, rate: str):
+async def synth(text: str, mp3: str, voice: str, rate: str, pitch: str = '+0Hz'):
     """U8/C8 (frame-quality audit) — synthesise AND capture the REAL word
     boundaries. edge-tts streams WordBoundary metadata (100-ns tick offsets);
     the old path discarded it and est_words() distributed word durations
@@ -49,7 +49,14 @@ async def synth(text: str, mp3: str, voice: str, rate: str):
     # to length-proportional estimates (report D2). Requesting WordBoundary
     # restores the real measured word timings (the "cheapest premium-feel
     # upgrade in the repo", zero new dependencies).
-    cm = edge_tts.Communicate(text, voice, rate=rate, boundary='WordBoundary')
+    # SD-3 (premium review) — the voStyle also shapes PITCH (reveal sits
+    # slightly lower/slower and reads as weight; urgent lifts). edge-tts
+    # accepts '+XHz'/'-XHz' strings; if the installed version rejects the
+    # kwarg we fall back to rate-only shaping instead of failing the run.
+    try:
+        cm = edge_tts.Communicate(text, voice, rate=rate, pitch=pitch, boundary='WordBoundary')
+    except TypeError:
+        cm = edge_tts.Communicate(text, voice, rate=rate, boundary='WordBoundary')
     words = []
     audio = bytearray()
     async for chunk in cm.stream():
@@ -81,6 +88,16 @@ VO_STYLE_DELTAS = {
     'urgent': 6,
     'reveal': -10,
     'quote': -2,
+}
+# SD-3 (premium review) — per-style pitch shaping (Hz): reveal drops the
+# floor for weight, urgent lifts, calm eases down. Zero on failure (the
+# synth() fallback keeps rate-only shaping).
+VO_STYLE_PITCH = {
+    'neutral': '+0Hz',
+    'calm': '-2Hz',
+    'urgent': '+4Hz',
+    'reveal': '-6Hz',
+    'quote': '-2Hz',
 }
 
 def main():
@@ -121,7 +138,7 @@ def main():
         rate = f'{int(args.rate.rstrip("%")) + style}%'
         real_words = None
         if not os.path.exists(mp3):
-            real_words = asyncio.run(synth(text, mp3, args.voice, rate))
+            real_words = asyncio.run(synth(text, mp3, args.voice, rate, VO_STYLE_PITCH.get(item.get('voStyle', 'neutral'), '+0Hz')))
             if real_words:
                 json.dump(real_words, open(meta, 'w'))
         dur = float(subprocess.check_output(['ffprobe', '-v', 'quiet', '-show_entries', 'format=duration', '-of', 'csv=p=0', mp3]).decode().strip()) * 1000.0

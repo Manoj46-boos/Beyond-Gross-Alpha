@@ -1225,6 +1225,18 @@ export function secCaseScene(g: SceneCtx): void {
   ctx.save();
   ctx.globalAlpha = clamp01(t / 300) * (zi >= 1 ? 0.72 : 1);
   ctx.translate(x + w / 2, y + h / 2);
+  // BP-2 (premium review) — the release is a DOCUMENT OBJECT, not a text card:
+  // a −0.5° desk rotation and two backing sheets (offset +16/+32px) read as a
+  // paper stack lifted off the desk, with the drop shadow carrying the depth.
+  ctx.rotate(-0.008);
+  for (const [off, al] of [[32, 0.05], [16, 0.09]] as const) {
+    ctx.save();
+    ctx.globalAlpha *= al / Math.max(0.0001, clamp01(t / 300));
+    roundRect(ctx, -w / 2 + off, -h / 2 + off * 0.6, w, h, 8);
+    ctx.fillStyle = 'rgba(232,226,210,0.5)';
+    ctx.fill();
+    ctx.restore();
+  }
   ctx.scale(ent, ent);
   ctx.translate(-w / 2, -h / 2);
   glassCard(ctx, 0, 0, w, h, { r: 8, alpha: zi >= 1 ? 0.72 : 1, fill: 'rgba(232,226,210,0.10)', border: rgba(PALETTE.inkSoft, 0.3) });

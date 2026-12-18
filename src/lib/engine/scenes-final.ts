@@ -338,6 +338,17 @@ const QUESTIONS = [
   'How often do you scan for losses, across which accounts — and who checks the wash sales?',
   'If I liquidated today, what\'s the embedded tax bill — and what\'s the plan to shrink it?',
 ];
+// AN-2/U5 (premium review) — the second state per sentence: while a question
+// is being asked, its plain-English ANSWER lands on the hot card in the
+// second half of the sentence, so the 37s hold advances TWO states per
+// sentence (highlight → answer stamp) instead of one highlight jump per ~5s.
+const ANSWERS = [
+  'in writing · three years',
+  'one dollar figure',
+  'one page · which accounts',
+  'a schedule · a named checker',
+  'one number · the deferral plan',
+];
 export function fiveQuestionsScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
   paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 } }); // U5 (audit) — gold key pool so the figure separates from the room
@@ -417,6 +428,31 @@ export function fiveQuestionsScene(g: SceneCtx): void {
     // T-2 fix — the asked card's edge sweep marks the question per sentence
     if (hot) {
       sentenceEdgeSweep(ctx, { x, y, w, h }, g.sentenceT);
+      // AN-2/U5 — the ANSWER STAMP: the second felt state per sentence. The
+      // stamp lands right-aligned inside the hot card at sentenceT 2.2s with
+      // a 16px slide-in, so every asking sentence advances highlight → answer.
+      const stampT = g.sentenceT ?? 0;
+      if (stampT > 2200) {
+        const sa = clamp01((stampT - 2200) / 360);
+        ctx.save();
+        ctx.globalAlpha = sa * entEff;
+        ctx.translate((1 - easeOutCubic(sa)) * 16, 0);
+        const label = ANSWERS[i] ?? '';
+        setFont(ctx, 26, 800, FONT_UI);
+        const tw = ctx.measureText(label).width + 44;
+        const sx = x + w - 56 - tw;
+        ctx.strokeStyle = rgba(PALETTE.goldBright, 0.75);
+        ctx.lineWidth = 1.6;
+        roundRect(ctx, sx, y + h / 2 - 23, tw, 46, 23);
+        ctx.fillStyle = rgba(PALETTE.gold, 0.12);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = PALETTE.goldBright;
+        ctx.textAlign = 'center';
+        ctx.fillText(label, sx + tw / 2, y + h / 2 + 9);
+        ctx.textAlign = 'left';
+        ctx.restore();
+      }
     }
   });
   // S-05 — the Principal presents each question as it is asked (report §6.4):
@@ -516,15 +552,13 @@ export function endScreenScene(g: SceneCtx): void {
   ctx.restore();
 
   // channel mark (right — YouTube end elements live top-right; we keep bottom-right free)
+  // QC-3 (premium review) — ONE brand device: the old frame stacked the
+  // channel-name lockup + the α glyph + the SUBSCRIBE chip (three marks where
+  // the identity-lock law says one — and it is the frame viewers screenshot).
+  // The text lockup and its rule are retired; the α glyph IS the brand mark.
   ctx.save();
   ctx.globalAlpha = clamp01((t - 500) / 500);
-  setFont(ctx, 34, 700, FONT_UI);
-  try { (ctx as any).letterSpacing = '5px'; } catch { /* noop */ }
-  ctx.fillStyle = PALETTE.inkSoft;
-  ctx.textAlign = 'center';
-  ctx.fillText(channelName.toUpperCase(), W * 0.78, H * 0.30);
-  try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
-  goldRule(ctx, W * 0.78, H * 0.30 + 26, 420, clamp01((t - 700) / 600));
+  goldRule(ctx, W * 0.78, H * 0.30, 420, clamp01((t - 700) / 600));
   // the brand α — the ONE shared brand vector, drawn on (D16)
   drawAlphaGlyph(ctx, W * 0.78 - 72, H * 0.46 + 52, 104, PALETTE.gold, 8, clamp01((t - 900) / 800));
   // SB-9 fix (visual audit) — the right half gets a real call-to-action: a

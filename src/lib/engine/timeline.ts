@@ -104,8 +104,13 @@ export function buildTimeline(manifest: AudioManifest, fps: number): Timeline {
           text: '',
         });
         const gap = chunks[si] !== undefined ? gapAfter(chunks[si]) : SENTENCE_GAP;
-        lastGap = gap;
-        local += entry.durationMs + gap;
+        // SD-3 (premium review) — the reveal/quote styles earn a real breath:
+        // +130/90ms on the inter-sentence gap so the scored payoff sentences
+        // land with a pause instead of the flat 110ms march (the "monotone
+        // lecture" read; the style now shapes TIME, not just rate).
+        const styled = beat.voStyle === 'reveal' ? 130 : beat.voStyle === 'quote' ? 90 : 0;
+        lastGap = gap + styled;
+        local += entry.durationMs + gap + styled;
       }
       const speakDur = Math.max(0, local - BEAT_LEAD_IN - lastGap);
       const pause = beat.pauseAfter ?? 350;
@@ -136,7 +141,15 @@ export function buildTimeline(manifest: AudioManifest, fps: number): Timeline {
         }
       }
       if (beat.source) {
-        sourceChips.push({ time: now + BEAT_LEAD_IN + 400, text: beat.source });
+        // AN-3 (premium review) — the credibility chip appears when its
+        // statistic is SPOKEN: the first sentence whose words carry a digit
+        // (or a currency word), else the old beat+0.4s default.
+        let chipAt = now + BEAT_LEAD_IN + 400;
+        for (const sen of sentences) {
+          const hasNum = sen.words.some((w) => /\d|\$|percent|million|billion|thousand/i.test(w.w));
+          if (hasNum) { chipAt = sen.startMs + 80; break; }
+        }
+        sourceChips.push({ time: chipAt, text: beat.source });
       }
       now += beatDur;
     });
@@ -158,10 +171,18 @@ export function buildTimeline(manifest: AudioManifest, fps: number): Timeline {
       cutTimes.push(beats[i].startMs);
     }
   }
+  // SD-4 (premium review) — the glass ping fires at the sentence that carries
+  // the number (first digit-bearing sentence, +80ms), not at a fixed beat
+  // offset that can miss the visual landing by ~1s.
   const dataDingTimes: number[] = [];
   for (const b of beats) {
     if (['gapBars', 'growthCurves', 'signatureCurve', 'distribBars', 'eraBars', 'waterfall', 'statCards'].includes(b.beat.scene.type)) {
-      dataDingTimes.push(b.startMs + 1400);
+      let dingAt = b.startMs + 1400;
+      for (const sen of b.sentences) {
+        const hasNum = sen.words.some((w) => /\d|\$|percent|million|billion|thousand/i.test(w.w));
+        if (hasNum) { dingAt = sen.startMs + 80; break; }
+      }
+      dataDingTimes.push(dingAt);
     }
   }
 

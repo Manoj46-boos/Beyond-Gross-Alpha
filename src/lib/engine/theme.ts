@@ -270,6 +270,16 @@ export function goldRule(ctx: CanvasRenderingContext2D, cx: number, y: number, w
 }
 
 /** pill chip — used for kickers, tags and data labels */
+// U6 (premium review) — the SHARED TEXT FLOOR, as code: 1080p body text may
+// never render below 24px (20px absolute floor for secondary labels), so
+// every shrink-to-fit in the engine bottoms out at a legible size instead of
+// drifting to 13-16px equivalents (the AR-3/MG-3 class). One constant, one
+// law — every call site inherits it.
+export const MIN_TEXT_PT = 24;
+export const MIN_TEXT_PT_ABS = 20;
+export function fitTextFloor(pt: number): number {
+  return Math.max(pt >= MIN_TEXT_PT ? MIN_TEXT_PT : MIN_TEXT_PT_ABS, Math.min(pt, 72));
+}
 export function chip(
   ctx: CanvasRenderingContext2D, text: string, x: number, y: number,
   opts: { size?: number; padX?: number; padY?: number; bg?: string; fg?: string; border?: string; weight?: number; dot?: string; gold?: boolean; alpha?: number; center?: boolean; maxW?: number } = {}
@@ -280,11 +290,12 @@ export function chip(
   // ~770px and was guillotined at x=1920). With maxW set, the font shrinks
   // until the pill fits the budget; without it, behaviour is unchanged.
   let sz = size;
+  sz = fitTextFloor(sz); // U6 — the chip floor: shrink-to-fit may go to 20, never below
   setFont(ctx, sz, weight, FONT_UI);
   let tw = ctx.measureText(text).width;
   let w = tw + padX * 2 + (dot ? 30 : 0);
   if (maxW > 0) {
-    while (w > maxW && sz > 14) {
+    while (w > maxW && sz > MIN_TEXT_PT_ABS) {
       sz -= 1;
       setFont(ctx, sz, weight, FONT_UI);
       tw = ctx.measureText(text).width;

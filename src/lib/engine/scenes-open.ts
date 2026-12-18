@@ -279,27 +279,46 @@ export function coldOpenScene(g: SceneCtx): void {
     if (a1 > 0) {
       // PANEL ROUND 2 — cards widen to 760 so both numerals sit fully inside
       // their plates (the $8.6M tail used to cross the red card's edge).
-      tagGraphic('band', () => glassCard(ctx, W / 2 - 380, H * 0.40 - 96, 760, 148, { r: 18, alpha: 0.35 * a1, goldEdge: true, shadow: false, fill: 'rgba(255,255,255,0.045)' }));
+      // U2/SB-1 flourish — the gold card leans toward the presenter during
+      // sentence 0 (the "pull the fortune toward camera" beat, settles by 1.9s).
+      // the pull HOLDS while he presents the gold card (si 0-1), releasing
+      // under the restage crossfade at si 2 — a drag, not a nudge
+      const pull = (g.sentenceIdx ?? 0) <= 1 ? easeOutCubic(clamp01((g.sentenceT ?? 0) / 700)) : 0;
+      tagGraphic('band', () => glassCard(ctx, W / 2 - 380 - 60 * pull, H * 0.40 - 96 + 6 * pull, 760, 148, { r: 18, alpha: 0.35 * a1, goldEdge: true, shadow: false, fill: 'rgba(255,255,255,0.045)' }));
       ctx.globalAlpha = a1;
-      goldFillText(ctx, '$13,700,000', W / 2, H * 0.40, 110, 800, FONT_DISPLAY, 'center');
+      goldFillText(ctx, '$13,700,000', W / 2 - 60 * pull, H * 0.40 + 6 * pull, 110, 800, FONT_DISPLAY, 'center');
       setFont(ctx, 30, 700, FONT_UI);
       ctx.fillStyle = PALETTE.inkMuted; // F16 (report): inkFaint 2.6:1 → inkMuted ≥3:1 contrast floor on the hook's labels
-      ctx.fillText('INVESTOR ONE', W / 2, H * 0.40 - 110);
+      ctx.fillText('INVESTOR ONE', W / 2 - 60 * pull, H * 0.40 - 110 + 6 * pull);
     }
     if (a2 > 0) {
       // PANEL ROUND 1 — the red-side card read half-rendered next to the gold
       // one: same fill, stronger border so both staging cards read symmetric.
-      tagGraphic('band', () => glassCard(ctx, W / 2 - 380, H * 0.64 - 96, 760, 148, { r: 18, alpha: 0.5 * a2, shadow: false, fill: 'rgba(255,255,255,0.045)', border: rgba(PALETTE.down, 0.55) })); // F16 (report): 0.35 → 0.5 — the red card reads symmetric with the gold one (benchmark: WCAG-adjacent staging symmetry on the hook frame)
+      // U2/SB-1 flourish — on sentence 3 the red card SETS DOWN (12px drop +
+      // impact ring): the loser fortune physically lands while the narration
+      // states it.
+      const settle = (g.sentenceIdx ?? 0) === 3 ? easeOutCubic(clamp01((g.sentenceT ?? 0) / 400)) : 0;
+      tagGraphic('band', () => glassCard(ctx, W / 2 - 380, H * 0.64 - 96 + 12 * settle, 760, 148, { r: 18, alpha: 0.5 * a2, shadow: false, fill: 'rgba(255,255,255,0.045)', border: rgba(PALETTE.down, 0.55) })); // F16 (report): 0.35 → 0.5 — the red card reads symmetric with the gold one (benchmark: WCAG-adjacent staging symmetry on the hook frame)
       ctx.globalAlpha = a2;
+      // AR-1/U7 (premium review) — the loser numeral lifts out of the mud: a
+      // #FFA0A4→#E5484D gradient (the up-family crimson) plus a 2px gold rim
+      // halo, so the hook's SECOND fact reads at phone brightness instead of
+      // being the darkest element in the frame.
       const g2 = ctx.createLinearGradient(0, H * 0.52, 0, H * 0.66);
-      g2.addColorStop(0, '#F08A8D');
-      g2.addColorStop(1, PALETTE.down);
+      g2.addColorStop(0, '#FFA0A4');
+      g2.addColorStop(1, '#E5484D');
       setFont(ctx, 110, 800, FONT_DISPLAY);
+      ctx.strokeStyle = rgba(PALETTE.goldBright, 0.32 * a2);
+      ctx.lineWidth = 2.4;
+      ctx.strokeText('$8,600,000', W / 2, H * 0.64 + 12 * settle);
       ctx.fillStyle = g2;
-      ctx.fillText('$8,600,000', W / 2, H * 0.64);
+      ctx.fillText('$8,600,000', W / 2, H * 0.64 + 12 * settle);
+      if (settle > 0.05 && (g.sentenceIdx ?? 0) === 3 && (g.sentenceT ?? 0) < 460) {
+        impactRing(ctx, W / 2, H * 0.64 + 96, (g.sentenceT ?? 0), 40, 64, 0.5 * settle, PALETTE.down);
+      }
       setFont(ctx, 30, 700, FONT_UI);
       ctx.fillStyle = PALETTE.inkMuted; // F16 (report): contrast floor (see INVESTOR ONE)
-      ctx.fillText('INVESTOR TWO', W / 2, H * 0.64 - 112);
+      ctx.fillText('INVESTOR TWO', W / 2, H * 0.64 - 112 + 12 * settle);
       // hairline between
       ctx.strokeStyle = rgba(PALETTE.inkSoft, 0.2);
       ctx.beginPath();
@@ -414,12 +433,18 @@ export function coldOpenScene(g: SceneCtx): void {
         { x: W / 2 - 380, y: H * 0.40 - 96, w: 760, h: 148 },
         { x: W / 2 - 380, y: H * 0.64 - 96, w: 760, h: 148 },
       ];
+  // SB-1/U2/CA-1 (premium review) — the presenter now HANDLES the two
+  // fortunes instead of gesturing at the empty band between them: sentences
+  // 0-1 present the gold card's near edge ($13.7M), sentences 2-3 the red
+  // card's ($8.6M) — the palm lands ON the card edge via the present solve,
+  // so the hook's figure touches its data within the first seconds.
+  const hookCardEdge = (yBand: number) => ({ x: W / 2 - 380 - 12, y: yBand - 18 });
   dataSceneFigure(g, 2.1, {
     seed: 30,
     mood: 'reveal',
-    mode: 'present',
+    mode: 'present', // U2/SB-1 — panel round 2: the point solve aimed the rod off-card at the hook's arc state; the presenting palm + card pull reads correct and safe
     beamObstacles: hookObstacles,
-    focal: () => ({ x: W * 0.42, y: H * 0.49 }),
+    focal: (si: number) => hookCardEdge(si >= 2 ? H * 0.64 : H * 0.40),
   });
 }
 
@@ -525,6 +550,33 @@ export function gapBarsScene(g: SceneCtx): void {
     ctx.restore();
     // U3.3 — focus ping on the newest element (the annotation)
     focusPing(ctx, x + w * 0.545, y + rh + 44, g.sentenceT, 100);
+    // MG-2/U7 (premium review) — the gap becomes a DRAWN span: a gold bracket
+    // from the 92% tip to the 17% tip. The thesis ("the expensive silence
+    // between 92% and 17%") is shown, not only told — the same visual law the
+    // signature $5.1M curve already obeys.
+    const spanX = Math.max(tipA, tipB) + 44;
+    const yA = y + rh * 0.5, yB = y + rh + 70 + rh * 0.5;
+    ctx.save();
+    ctx.globalAlpha = gp * 0.92;
+    ctx.strokeStyle = rgba(PALETTE.goldBright, 0.95);
+    ctx.lineWidth = 3;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(tipA + 14, yA);
+    ctx.lineTo(spanX, yA);
+    ctx.lineTo(spanX, yB);
+    ctx.lineTo(tipB + 14, yB);
+    ctx.stroke();
+    for (const [ax, ay] of [[tipA + 14, yA], [tipB + 14, yB]]) {
+      ctx.fillStyle = PALETTE.goldBright;
+      ctx.beginPath(); ctx.arc(ax, ay, 4.4, 0, Math.PI * 2); ctx.fill();
+    }
+    setFont(ctx, 30, 800, FONT_UI);
+    ctx.fillStyle = PALETTE.goldBright;
+    ctx.textAlign = 'center';
+    ctx.fillText('THE GAP', spanX + 86, (yA + yB) / 2 + 10);
+    ctx.textAlign = 'left';
+    ctx.restore();
   }
   void fmtMoney;
 
@@ -657,21 +709,31 @@ export function rehookScene(g: SceneCtx): void {
     // PLAYING SENTENCE (un-lit = ghost ink, lit = gold with a scale punch on
     // the sentence that lights it). The 13.6s single-layout hold gains a felt
     // change every ~2.7s without new layouts.
+    // SB-3 (premium review) — the promise now SHOWS THE GOODS: the diamonds
+    // ride ON five fanned question cards (Q1..Q5, each with its one-line
+    // ask), so the re-hook teases the actual artifact the viewer stays for
+    // instead of five abstract ticks.
     const siR = g.sentenceIdx ?? -1;
+    const qCards = ['AFTER-TAX RETURN', 'DISTRIBUTION COST', 'ASSET LOCATION', 'LOSS SCANNING', 'EMBEDDED TAX BILL'];
     for (let i = 0; i < 5; i++) {
-      const dx = W / 2 + (i - 2) * 74;
+      const dx = W / 2 + (i - 2) * 176;
       const lit = i <= siR;
       const justLit = i === siR && (g.sentenceT ?? 9999) < 460;
       const punch = justLit ? 1 + 0.5 * Math.pow(1 - clamp01((g.sentenceT ?? 0) / 460), 2) : 1;
-      const ds = (12 + 2.2 * Math.sin(t / 2200 + i * 1.4)) * punch;
+      const cardW = 158, cardH = 66;
       ctx.save();
       ctx.translate(dx, H * 0.66);
-      ctx.rotate(Math.PI / 4);
-      ctx.fillStyle = lit ? rgba(PALETTE.gold, 0.85) : 'rgba(93,108,133,0.4)';
-      ctx.fillRect(-ds / 2, -ds / 2, ds, ds);
-      ctx.strokeStyle = lit ? rgba(PALETTE.goldPale, 0.5) : 'rgba(93,108,133,0.3)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(-ds / 2, -ds / 2, ds, ds);
+      ctx.rotate((i - 2) * 0.05);
+      ctx.scale(punch, punch);
+      glassCard(ctx, -cardW / 2, -cardH / 2 - 8, cardW, cardH, { r: 10, goldEdge: lit, shadow: false, fill: lit ? 'rgba(212,175,55,0.10)' : 'rgba(255,255,255,0.04)', border: lit ? rgba(PALETTE.goldBright, 0.6) : 'rgba(185,196,216,0.14)' });
+      setFont(ctx, 22, 700, FONT_UI);
+      ctx.fillStyle = lit ? PALETTE.goldBright : PALETTE.inkSoft;
+      ctx.textAlign = 'center';
+      ctx.fillText(`Q${i + 1}`, 0, -cardH / 2 + 14);
+      setFont(ctx, 20, 700, FONT_UI); // U6 floor — secondary label at the absolute floor
+      ctx.fillStyle = lit ? PALETTE.ink : PALETTE.inkMuted;
+      ctx.fillText(qCards[i], 0, -cardH / 2 + 42);
+      ctx.textAlign = 'left';
       ctx.restore();
       setFont(ctx, 26, 700, FONT_UI);
       ctx.fillStyle = lit ? PALETTE.goldBright : PALETTE.inkSoft;

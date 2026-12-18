@@ -343,6 +343,12 @@ export function drawFrame(
           capU);
         let cdx = -((ux0 + ux1) / 2 - W / 2) * s + drift(gt, 3) * 10;
         let cdy = -((uy0 + uy1) / 2 - H / 2) * s + drift(gt, 9) * 6;
+        // CO-1 (premium review) — wide-union scenes whose fit lands below the
+        // 1.15 perception floor get a LATERAL PAN toward the payoff side
+        // instead of a sub-threshold zoom: the alternation phase reads as a
+        // cut-to (punch + lateral move), never a wobble. The union clamp
+        // below still bounds the pan to the 40px margin.
+        if (s < 1.15) cdx += (cu.x + cu.w / 2 >= W / 2 ? 1 : -1) * 70;
         // union clamp — the whole union rect stays ≥40px inside the frame
         // even at the drift extremes (headroom above); the U2 caption-guard
         // clamp runs after the branch
@@ -395,6 +401,11 @@ export function drawFrame(
   // is the same one-law lift every other held beat already carries.
   const DARK_HOLD = new Set(['coldOpen', 'secCase', 'rehook', 'heartbeat', 'turnCard', 'endScreen', 'finalLines', 'chapterCard', 'titleCard', 'host', 'hostFace']);
   const darkHold = DARK_HOLD.has(type) || DARK_HOLD_KEYS.has(sceneKey);
+  // AD-4 (premium review) — the signature light-blade also ENTERS the chained
+  // act scenes (it was exit-only on chapter cards): every chained cut carries
+  // the brand transition, so the blade becomes a learnable device across all
+  // nine chained families instead of ~8 appearances in 24 minutes.
+  const CHAIN_BLADE = new Set(['taxRates', 'turnoverBars', 'growthCurves', 'signatureCurve', 'locationMap', 'iraSplit', 'bpsCompare', 'plumbing', 'heartbeat']);
   const isStatement = ['statement', 'finalLines', 'turnCard', 'policyRisk', 'quietBeat'].includes(type);
   const isFullCard = ['coldOpen', 'titleCard', 'chapterCard'].includes(type);
   if (isStatement) {
@@ -639,24 +650,19 @@ export function drawFrame(
         // designed pairing it is — the 18 GRAPHIC PROXIMITY violations were
         // this box drawn untagged.
         tagGraphic('ring', () => {
-        // the hairline first (frame read), then the ticks at phone-legible
-        // weight — the whole point is that the close phase READS as a state
-        // change at 720p, which the 3px/0.9 first pass did not.
-        ctx.strokeStyle = rgba(PALETTE.gold, 0.34);
-        ctx.lineWidth = 1.8;
+        // AR-5 (premium review) — the focus state is a CAMERA device, not UI
+        // chrome: the OUTSIDE of the payoff rect dims 18% (a soft spotlight
+        // mask) and the rect keeps a neutral hairline. The gold corner ticks
+        // are retired — the gold accent economy stays with the data marks and
+        // the frame no longer doubles the chart-frame language.
+        ctx.fillStyle = rgba('#05080F', 0.20);
+        ctx.fillRect(0, 0, W, Math.max(0, ry0));
+        ctx.fillRect(0, ry1, W, Math.max(0, H - ry1));
+        ctx.fillRect(0, ry0, Math.max(0, rx0), Math.max(0, ry1 - ry0));
+        ctx.fillRect(rx1, ry0, Math.max(0, W - rx1), Math.max(0, ry1 - ry0));
+        ctx.strokeStyle = rgba(PALETTE.inkSoft, 0.5);
+        ctx.lineWidth = 1.6;
         ctx.strokeRect(rx0, ry0, rx1 - rx0, ry1 - ry0);
-        ctx.strokeStyle = rgba(PALETTE.goldBright, 0.95);
-        ctx.lineWidth = 4.5;
-        ctx.lineCap = 'round';
-        for (const [cx2, cy2, sx, sy] of [
-          [rx0, ry0, 1, 1], [rx1, ry0, -1, 1], [rx0, ry1, 1, -1], [rx1, ry1, -1, -1],
-        ] as const) {
-          ctx.beginPath();
-          ctx.moveTo(cx2 + sx * ARM, cy2);
-          ctx.lineTo(cx2, cy2);
-          ctx.lineTo(cx2, cy2 + sy * ARM);
-          ctx.stroke();
-        }
         }); // tagGraphic('ring')
         ctx.restore();
       }
@@ -683,8 +689,8 @@ export function drawFrame(
   // B7 fix (frame-review §A7/P1.3) — coldOpen's beat 2 paints "IT LEFT
   // THROUGH THE TAX LINE" as a gold band; the karaoke caption displayed the
   // same words verbatim — the sentence was read twice simultaneously.
-  const textScenes = ['statement', 'finalLines', 'turnCard', 'policyRisk', 'quietBeat', 'titleCard', 'coldOpen'];
-  const capStyle: CaptionStyle = { mode: beat && textScenes.includes(type) ? 'off' : opts.captions, maxRows: 2, maxWords: 6 };
+  const textScenes = ['statement', 'finalLines', 'turnCard', 'policyRisk', 'quietBeat', 'titleCard', 'coldOpen', 'rehook'];
+  const capStyle: CaptionStyle = { mode: beat && textScenes.includes(type) ? 'off' : opts.captions, maxRows: 1, maxWords: 5 }; // MG-1/U6 (premium review) — single-row, 5-word captions: the bottom band keeps one owner and the pill stops crowding the takeaway/chip devices
   drawCaptions(ctx, W, H, t, tl.captionLines, capStyle);
 
   // source chips (bottom-left, paper tick sound already scheduled in mix)
@@ -746,9 +752,18 @@ export function drawFrame(
     // the same step, and the two measured DATA offenders (brokerageStatement
     // 27.6, feeChips 30.1) join as types so no held beat sits below 45. One
     // veil, two measured alphas — beats in both sets wash once.
+    // AR-2/U6 (premium review) — the veil tint moves from gray-slate to NAVY
+    // (178,196,222): lifted blacks keep the midnight hue instead of reading
+    // as matte gray on OLED (the "midnight luxury must not lift to charcoal"
+    // law; benchmark: dark is a mood tool).
     const veilA18 = type === 'coldOpen' || isStatement || type === 'brokerageStatement' || type === 'feeChips';
-    ctx.fillStyle = veilA18 ? 'rgba(196,205,220,0.18)' : 'rgba(196,205,220,0.14)';
+    ctx.fillStyle = veilA18 ? 'rgba(178,196,222,0.18)' : 'rgba(178,196,222,0.14)';
     ctx.fillRect(0, 0, W, H);
+  }
+
+  // AD-4 — the blade sweep rides the chained scene's first 420ms (entry law).
+  if (CHAIN_BLADE.has(type) && group && gt < 420) {
+    lightBlade(ctx, W, H, clamp01(gt / 420) * 0.9);
   }
 
   // ── finishing passes ──
@@ -765,8 +780,12 @@ export function drawFrame(
   // third to near-black on OLED auto-brightness.
   // U7-1 — DARK_HOLD beats vignette at 0.42: the veil lift and the corner
   // crush were fighting each other on the same frames.
-  vignette(ctx, W, H, type === 'quietBeat' ? 0.26 : darkHold ? 0.42 : isStatement ? 0.34 : 0.75); // UP-4 (report): the vignette was taxing exactly the beats that already measured darkest
-  drawGrain(ctx, W, H, t, isStatement ? 0.15 : 0.11); // F-59 — statement beats read FLAT on pause: grain is their only texture and 0.06 was sub-perceptual
+  vignette(ctx, W, H, type === 'quietBeat' ? 0.26 : darkHold ? 0.32 : isStatement ? 0.34 : 0.75); // UP-4 (report): the vignette was taxing exactly the beats that already measured darkest // AR-2 — darkHold 0.42 → 0.32: the veil lift and the corner crush were fighting on the same frames; the navy veil now carries the floor alone
+  // CO-2 (premium review) — grain gates on scene brightness: on the lifted
+  // DARK_HOLD frames grain merged with 720p encoder noise (texture vs
+  // compression banding are indistinguishable there); dark holds grain at
+  // 0.07, statement beats keep their 0.15 texture pass, data scenes 0.11.
+  drawGrain(ctx, W, H, t, isStatement ? 0.15 : darkHold ? 0.07 : 0.11);
 
   // global fades: fade-in from dark (navy, not white) + fade-out
   // U-11 (frame-review P2.6) — the 700ms from-black ramp made frame 1 pure
@@ -777,6 +796,19 @@ export function drawFrame(
   // beat only: frame 0 now shows the split statement arriving (cards at 30%
   // alpha, count-up running) instead of ~95% black. (Benchmark: the 3-second
   // hook window — the scroll is decided before the first readable pixel.)
+  // CO-4 (premium review) — EXIT GRAMMAR: every scene exhales before the cut.
+  // A 160ms navy dip (alpha to 0.20) runs on the last frames of each beat
+  // (chapter cards and the title card keep their light-blade exits), so the
+  // edit rhythm reads composed in and out instead of a slide-advance.
+  const isCardExit = type === 'chapterCard' || type === 'titleCard' || type === 'endScreen';
+  if (beat && !isCardExit) {
+    const remain = beat.endMs - bt;
+    if (remain < 160) {
+      const dip = 0.20 * (1 - remain / 160);
+      ctx.fillStyle = rgba('#05080F', dip);
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
   const fadeIn = clamp01(t / 700);
   const fadeOut = clamp01((tl.durationMs - t) / 1100);
   const opening = tl.beats.length > 0 && t < tl.beats[0].startMs + 1500;

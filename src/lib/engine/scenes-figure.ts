@@ -877,9 +877,33 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   // the datum instead — the arm still aims, nothing crosses the words.
   const rodCrossesObstacle = !!(farDatum && beamPre && !beamPre.suppressed
     && armFocal && Math.hypot(beamPre.x - armFocal.x, beamPre.y - armFocal.y) > 40);
+  // CR-1/U2 (premium review) — ROD-EXTENSION BRIDGE. On a clean far-datum
+  // beat the rod no longer parks and hands the sight line to a separate
+  // beam (the floating-line + detached-dot read: tlhMechanic t≈578s, review
+  // Exhibit 3). The drawn rod itself extends to the beam-clip end, so the
+  // shaft runs fist → datum as one instrument. The hidden-rod + beam path
+  // stays ONLY where the rod genuinely cannot render (suppressed/crossing/
+  // unsafe/misaim) — the text-protection laws are untouched.
+  let rodExtendLocal = 0;
+  const beamClean = !!(laserOn && beamPre && !beamPre.suppressed && !beamPre.crossing && !rodCrossesObstacle && armFocal);
+  if (beamClean) {
+    const tipNow = rodTipScreen(pose, px, groundY, rigScale, vel.rAL, 'point', ROD_LEN_LOCAL);
+    // bridge target: the clipped end, extended up to 40px toward the datum's
+    // own mark (markPos) when the two sit close — the shaft joins the landing
+    // dot instead of stopping 15-40px short of it (the panel's detached-dot
+    // verdict on CR1). Obstacle law unchanged: the extension is capped and
+    // only fires on clean (non-crossing) beats.
+    let endX = beamPre!.x, endY = beamPre!.y;
+    const mk = POINTER_PROBE.markPos;
+    if (mk) {
+      const dMk = Math.hypot(mk.x - endX, mk.y - endY);
+      if (dMk > 8 && dMk < 60) { endX = mk.x; endY = mk.y; }
+    }
+    rodExtendLocal = Math.max(0, Math.hypot(endX - tipNow.x, endY - tipNow.y) / rigScale);
+  }
   // U1 — one shared verdict for "no instrument renders": the draw call's
   // hideRod flag and the mark block's guarantee read the SAME expression.
-  const hideRodNow = (laserOn && !rodKept) || rodCrossesObstacle || rodUnsafe || pointerMisaimed;
+  const hideRodNow = (laserOn && !beamClean && !rodKept) || rodCrossesObstacle || rodUnsafe || pointerMisaimed;
   tagGraphic('figure', () => drawStickman(ctx, px, groundY, rigScale, t, {
     pose: walking ? walking.pose : pose,
     faceScale: 1.55, // U2-2 data-rig face floor 1.45 → UP-D (visual review) 1.55: glasses+hair must survive 320px thumbnails on the ~70% of runtime the figure spends at this rig; still far from the chibi read
@@ -888,6 +912,7 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     vel,
     hideRod: hideRodNow, // P-1 one-pointer + U1-3 title protection + U6-1 off-frame guard + UP-V1 misaim law
     rodGold: true, // U-14 — data scenes carry the gold chart-layer instrument; the ivory baton stays the chapter-card prop
+    rodExtend: rodExtendLocal, // CR-1/U2 — the rod bridges the wrist→datum gap itself
     impactT: holding && holdAge >= 0 && holdAge < 900
       ? t - (sentenceT ?? 0) + 250
       : (opts.impactNear ? opts.impactNear(px) : opts.impactT),
@@ -1017,6 +1042,10 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   // U1 — the presenter laser: when the focal lies beyond arm + pointer, the
   // bridge is a DARK-CASED gold beam ending 14px short of the datum where a
   // pulsing ring + gold dot LAND ON the data.
+  // CR-1/U2 (premium review) — the beam now draws ONLY on beats where the
+  // extended rod cannot render (suppressed/crossing/unsafe/misaim). On clean
+  // beats the ROD itself bridges fist→datum (rodExtend), so the sight line
+  // is one instrument anchored in the hand — the floating-line class is gone.
   // B6 fix (frame-review §A6/P1.5): (1) the 2-segment hop is retired —
   // beamDatum snaps the datum to a declared obstacle's near border, so the
   // beam is ONE straight segment that never crosses protected content (the
@@ -1026,7 +1055,7 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   // thickens 2.4→3.6px so the pointer reads as a deliberate instrument, not
   // a chart scratch; (4) the landing dot uses armFocal (the ring's datum) so
   // dot and ring can never separate during the look-then-reach lead window.
-  if (laserOn && armFocal) {
+  if (laserOn && armFocal && hideRodNow) { // CR-1/U2 — beam only when the extended rod cannot render
       // UP-1.1/UP-1.2 (review report) — the beam departs from the DRAWN tip:
       // rodTipScreen shares drawStickman's exact rod axis (wrist cock + vel
       // follow-through + droop), so baton, beam and datum are one line.

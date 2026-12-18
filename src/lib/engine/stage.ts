@@ -147,6 +147,29 @@ function paintStageRoom(
     ctx.restore();
   }
 
+  // 4.5 BP-1 (premium review) — mid-ground furniture: a console + monitor +
+  // shelf silhouette on the right third gives every host/data scene physical
+  // depth (the report BP-1: "the room has no mid-ground objects; depth is
+  // faked with gradients"). Owned room atmosphere, drawn before the horizon
+  // hairline so the furniture sits BEHIND it — the world reads occupied.
+  {
+    const mgA = 0.30;
+    ctx.save();
+    ctx.fillStyle = rgba('#0A1224', mgA);
+    // console table (right third, standing on the horizon)
+    ctx.fillRect(W * 0.795, hy - 116, W * 0.16, 116);
+    // monitor silhouette on the console
+    ctx.fillRect(W * 0.828, hy - 206, W * 0.10, 84);
+    ctx.fillRect(W * 0.868, hy - 122, 10, 8); // monitor stand
+    // shelf with book spines, left of the console
+    ctx.fillRect(W * 0.700, hy - 170, W * 0.085, 9);
+    for (let i = 0; i < 5; i++) {
+      const bw = 9 + hash01(i * 3.3) * 9;
+      ctx.fillRect(W * 0.704 + i * 21, hy - 206, bw, 36);
+    }
+    ctx.restore();
+  }
+
   // 5. gold horizon hairline with glow — dimmed behind the figure when
   // horizonFade is set (D2): the hairline dips to near-zero around him
   const fade = opts.horizonFade;
@@ -262,7 +285,7 @@ export function paintLedgerDesk(
     const sx = W * 0.085, sy = y + 58;
     // paper stack: three offset sheets
     for (let i = 0; i < 3; i++) {
-      ctx.fillStyle = rgba('#E8E2D4', 0.10 - i * 0.025);
+      ctx.fillStyle = rgba('#E8E2D4', 0.30 - i * 0.06); // BP-3 — still life lifts out of invisibility (was 0.10−i·0.025: sub-perceptual at phone brightness)
       roundRectLocal(ctx, sx + i * 7, sy + i * 9, 178, 108 - i * 6, 6);
       ctx.fill();
       ctx.strokeStyle = rgba(PALETTE.goldPale, 0.16);
@@ -273,7 +296,7 @@ export function paintLedgerDesk(
     ctx.save();
     ctx.translate(sx + 250, sy + 66);
     ctx.rotate(-0.05);
-    ctx.fillStyle = 'rgba(232,226,210,0.16)';
+    ctx.fillStyle = 'rgba(232,226,210,0.34)'; // BP-3 — envelope reads as an object, not a rumor
     roundRectLocal(ctx, -66, -40, 132, 80, 6);
     ctx.fill();
     ctx.strokeStyle = rgba(PALETTE.gold, 0.30);

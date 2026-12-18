@@ -53,10 +53,10 @@ import { clamp01, clamp, lerp, springTo, hashStr, hash01, easeOutCubic, easeInOu
 //   → figure ≈ 6.4 heads tall, shoulders ≈ 1.85 head-widths.
 // Total height changes only +3%, so every scene anchor (groundY, plate Y,
 // camera framing) keeps working; the mass just redistributes off the head.
-const U_LEG = 74, L_LEG = 68, TORSO = 108, NECK = 11; // UP-1a (report): body +12% so the rendered head lands ~7.5 heads — anchors are ground-based so scenes keep working
-const U_ARM = 58, L_ARM = 53; // U5/R1 (review fix): arms shorten 64/60 -> 58/53 so the hanging fingertip lands at mid-thigh (the tailored carriage); scenes anchor to the ground so no layout shifts
-const HEAD_R = 19.5;
-const SHOULDER_HW = 36, HIP_HW = 12;
+const U_LEG = 62, L_LEG = 56, TORSO = 122, NECK = 12; // U1 (premium review Part 3) — Character v2: legs shorten 74/68→62/56 and the torso lengthens 108→122, redistributing mass off the stilts (legs were ~55% of figure height — the stilt-puppet read, Exhibit 3 of the review). Ground anchors are untouched so every scene keeps its framing.
+const U_ARM = 56, L_ARM = 52; // U1 — arms shorten 58/53→56/52 to track the new torso; the hanging fingertip stays at mid-thigh
+const HEAD_R = 21; // U1 — head 19.5→21: the 320px silhouette test reads a gentleman, not a pin
+const SHOULDER_HW = 34, HIP_HW = 14; // U1 — hips widen 12→14 so the leg:torso mass split stops reading as a coat hanger
 
 /** U1 (review fix #1) — ONE presentation-rod length shared by the IK solve
  *  (companionArm tip solve) and the draw pass (drawStickman 'point' branch).
@@ -108,7 +108,7 @@ const SKIN = { lit: '#EFE3CF', dark: '#C6B296', deep: '#A08B70' };
 // same value family as the navy suit, so the whole head read as one blue mass
 // wearing a fitted cap. Charcoal-silver gives hair its own value identity.
 const HAIR = { lit: '#C9CBC4', dark: '#4A4A44', shadow: '#6E6254' }; // R3 (visual audit) — warm-platinum family: the old blue-gray lit/dark sat in the SAME value family as the navy suit (#5568AC), so at data-scene scale the crown read as a fitted cap in suit colors. Warm silver vs warm charcoal breaks the family (S3); the 320px CHARACTER-LAW test now passes at every rig scale, not just host scenes.
-const SHOE = { lit: '#1C2438', dark: '#0B101E' };
+const SHOE = { lit: '#2E3A55', dark: '#0B101E' }; // CR-3 (premium review) — lit tone lifts two steps out of the trouser-dark family, so the tailored profile separates from the hem instead of merging (the 'nub feet' read at the data rig)
 
 // ── pose contract ────────────────────────────────────────────────────────────
 export interface Pose {
@@ -634,10 +634,20 @@ export function poseAt(
     p.headNod = Math.max(p.headNod, 0.7 * kEv);
     p.headTilt += 3.0 * kEv;
   }
+  // CA-2 (premium review Part 2) — the far arm is no longer an independent
+  // metronome: its idle sines damp with the near arm's gesture energy, and a
+  // DELAYED counter-move (starts 140ms after the strike) adds the
+  // follow-through/overlap the review found missing — the free arm answers
+  // the gesture after the body commits instead of oscillating on its own.
+  const gE = clamp01((Math.abs(g.rAU - gPrev.rAU) + Math.abs(g.rAL - gPrev.rAL)) / 90);
+  const damp = 1 - 0.72 * gE;
   p.rAU += Math.sin(t / 3100 + 0.5) * 3.6;
-  p.lAU -= Math.sin(t / 3400 + 1.9) * 3.6;
+  p.lAU -= Math.sin(t / 3400 + 1.9) * 3.6 * damp;
   p.rAL += Math.sin(t / 2900) * 3.8;
-  p.lAL += Math.sin(t / 3300 + 2) * 3.8;
+  p.lAL += Math.sin(t / 3300 + 2) * 3.8 * damp;
+  const lagT = Math.max(0, st - 140);
+  p.lAU += springTo(0, -(g.rAU - gPrev.rAU) * 0.22, Math.min(lagT, 700), 90, 9);
+  p.lAL += springTo(0, (g.rAL - gPrev.rAL) * 0.18, Math.min(lagT, 700), 95, 9);
   // shoulder counter-motion
   p.shoulderTilt -= p.lean * 0.5;
 
@@ -849,11 +859,13 @@ function drawFace(
   ctx.moveTo(-R * 0.34, -R * 0.55);
   ctx.quadraticCurveTo(-R * 0.58, -R * 0.36, -R * 0.82, -R * 0.06);
   ctx.stroke();
-  // sideburn into the ear line
+  // U4 (premium review) — the old sideburn wedge sat on the CHEEK (the gray
+  // shard at the left temple on the face-cam crops). It shrinks and hugs the
+  // hairline above the ear line.
   ctx.beginPath();
-  ctx.moveTo(-R * 0.88, R * 0.14);
-  ctx.quadraticCurveTo(-R * 0.9, R * 0.3, -R * 0.82, R * 0.42);
-  ctx.lineTo(-R * 0.72, R * 0.3);
+  ctx.moveTo(-R * 0.86, R * 0.04);
+  ctx.quadraticCurveTo(-R * 0.88, R * 0.18, -R * 0.80, R * 0.26);
+  ctx.lineTo(-R * 0.74, R * 0.16);
   ctx.closePath();
   ctx.fillStyle = HAIR.dark;
   ctx.fill();
@@ -946,14 +958,17 @@ function drawFace(
     const browBase = faceScale > 1.25 ? -2.6 * k : 0; // C2-r2 — deepened: the close-up rest reads composed
     const by = eyeY - 7.4 * k - liftS + browBase + (p.brow < 0 ? p.brow * 2.2 * k : 0);
     // tail pass — outer half, thin
-    ctx.strokeStyle = rgba('#3E4A62', lo ? 1 : 0.92);
+    // U4 (premium review) — brows join the HAIR family (#8E99AC warm
+    // silver-graphite): the old cool #3E4A62 read as a detached navy visor
+    // above silver hair on the three face-cam inserts (review Exhibit 2).
+    ctx.strokeStyle = rgba('#8E99AC', lo ? 1 : 0.92);
     ctx.lineWidth = Math.max(1.3, sw(1.6 * k));
     ctx.beginPath();
     ctx.moveTo(bx - s * 7.2 * k, by + 2.4 * k);
     ctx.quadraticCurveTo(bx - s * 1.5 * k, by - 1.8 * k, bx + s * 1.0 * k, by - 0.4 * k);
     ctx.stroke();
     // head pass — inner half, thick
-    ctx.strokeStyle = rgba('#3E4A62', lo ? 1 : 0.96);
+    ctx.strokeStyle = rgba('#8E99AC', lo ? 1 : 0.96);
     ctx.lineWidth = lo ? Math.max(sw(2.4 * k), 2.9) : sw(2.6 * k);
     ctx.beginPath();
     ctx.moveTo(bx + s * 1.0 * k, by - 0.4 * k);
@@ -969,16 +984,15 @@ function drawFace(
   const gaze = look * 9;
   for (const s of [-1, 1]) {
     const ex = s * eyeX + gaze * 0.6;
-    // U5/C-1 fix + FACE CALM PASS (BGA frame review) — the composed, half-lidded
-    // gaze: aperture 0.118R + lid floor 0.10 still rendered a wide startled
-    // stare at every scale (verified on rendered frames at 45s/1275s). Now:
-    // aperture 0.096R, a lid floor of 0.16 at BOTH detail levels, a smaller
-    // iris and a lower brow gain — the "listener" read of a composed gentleman.
-    const lidEff = Math.max(lid, 0.16);
-    const openH = R * (lo ? 0.070 : 0.078) * (1 - lidEff * 0.92) * (1 + surprise * 0.5); // UPG-2: aperture 0.096→0.078 — the composed, half-lidded read at every scale
+    // U4 (premium review) — face-cam rescue: the lid floor 0.16 + skin-toned
+    // sclera rendered as CLOSED eyes on all three emotional inserts. At the
+    // close-up rig the lid floor drops to 0.06, the aperture reopens to
+    // 0.096R, and the sclera becomes a true off-white — open, composed eyes.
+    const lidEff = Math.max(lid, faceScale > 1.25 ? 0.06 : 0.10);
+    const openH = R * (lo ? 0.070 : (faceScale > 1.25 ? 0.096 : 0.078)) * (1 - lidEff * 0.92) * (1 + surprise * 0.5);
     ctx.beginPath();
     ctx.ellipse(ex, eyeY, R * 0.165, Math.max(0.6, openH), 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#E2D3BC'; // UPG-2: sclera 2 steps toward skin shadow — no milk-white lens interiors at rig scale
+    ctx.fillStyle = faceScale > 1.25 ? '#F2EFE6' : '#EFEAE0'; // U4 — off-white sclera at the close-up; the data rig keeps one warm step down so the composed read survives
     ctx.fill();
     if (lidEff < 0.85) {
     // R9 (BGA visual review) — at 'lo' detail the iris grows a touch more
@@ -1073,7 +1087,7 @@ function drawFace(
     else if (v === 'L') { mw = R * 0.42; mh = R * 0.30 * talkE; }
     else if (v === 'S') { mw = R * 0.56; mh = R * 0.20 * talkE; }
     ctx.beginPath();
-    ctx.ellipse(mx, myJ, mw, Math.max(1.2, mh), 0, 0, Math.PI * 2);
+    ctx.ellipse(mx, myJ, mw, Math.max(1.8, mh), 0, 0, Math.PI * 2); // CA-4 — 1.2→1.8 floor: the talk mouth must survive the data rig
     ctx.fillStyle = '#4A2E28';
     ctx.fill();
     if (mh > R * 0.16) {
@@ -1086,13 +1100,16 @@ function drawFace(
       ctx.restore();
     }
   } else {
-    const mw = R * 0.115 + smile * R * 0.045;
+    // CA-4 (premium review) — the resting mouth line sits at the ~2px floor at
+    // the data rig and vanished; the width floor and stroke floor keep a
+    // readable mouth at every scale.
+    const mw = Math.max(R * 0.15, R * 0.115 + smile * R * 0.045);
     const drop = 1.1 * k + smile * 3.0 * k;
     ctx.beginPath();
     ctx.moveTo(-mw, my - 1.2 * k - smile * 1.4 * k);
     ctx.quadraticCurveTo(0, my + drop, mw, my - 1.2 * k - smile * 1.4 * k);
     ctx.strokeStyle = 'rgba(74,46,40,0.85)';
-    ctx.lineWidth = sw(2.0 * k);
+    ctx.lineWidth = Math.max(sw(2.0 * k), 2.3);
     ctx.lineCap = 'round';
     ctx.stroke();
     // U5/C-1 fix — the lower-lip plane: a soft shade 2.4k below the mouth line
@@ -1296,6 +1313,13 @@ export interface RenderOpts {
    *  DATA layer on chart scenes: ink casing + gold core, so contact reads as
    *  the chart's own marker. The ivory baton stays the chapter-card prop. */
   rodGold?: boolean;
+  /** CR-1/U2 (premium review) — rod-extension bridge: on far-datum (laser)
+   *  beats the rod no longer parks and hands the sight line to a separate
+   *  beam; the drawn rod itself lengthens by this LOCAL amount so the shaft
+   *  runs from the fist to the clipped datum. scenes-figure computes it from
+   *  the beam-clip end (obstacle laws preserved: suppressed/crossing beats
+   *  keep the hidden-rod + beam path). */
+  rodExtend?: number;
 }
 
 export function drawStickman(
@@ -1900,7 +1924,12 @@ export function drawStickman(
     // outline: at 1080p the old cap rendered as a dark BALL on each shoulder
     // (the articulated-mannequin tell, verified on full-res crops) — the torso
     // gradient now carries the shoulder and the cap is only a root blend.
-    sleeveCap(ctx, shX2 + Math.sin(aU * D2R) * 5, shY2 + Math.cos(aU * D2R) * 5, aU, W * 0.96, !near, 0);
+    // U4 (premium review) — at the face-cam rig the deltoid wedge rendered as
+    // two shoulder pads beside the head; above faceScale 1.25 the torso's own
+    // shoulder slope carries the read and the cap steps aside.
+    if ((r.faceScale ?? 1) <= 1.25) {
+      sleeveCap(ctx, shX2 + Math.sin(aU * D2R) * 5, shY2 + Math.cos(aU * D2R) * 5, aU, W * 0.96, !near, 0);
+    }
     // C-08 — sleeved elbow: the forearm starts 2.5px inside the joint and a
     // soft cloth crease replaces the polished sphere
     const eSx = elbow.x - Math.sin(aU * D2R) * 2.5, eSy = elbow.y - Math.cos(aU * D2R) * 2.5;
@@ -1944,87 +1973,68 @@ export function drawStickman(
     // measured 22-27px and took the 4-finger fan, which on a hanging arm read
     // as a downward fork. All rest hands now take the relaxed half-curl
     // branch — a half-fist, never a fork. (Benchmark: 12-principles posing.)
-    drawHand(ctx, wrist.x, wrist.y, handAng, near ? 12.5 : 10.5, near, p.hand ?? 'open', W, inkW, (near ? 12.5 : 10.5) * scale < 34); // U2-3 — 30→34px: below ~34 screen px the four-capsule fan turns into the rubber-glove read (verified 54.2s); the half-curl two-mass branch reads as a hand everywhere
-    // FIX C11 — the presentation pointer is a REAL PROP: a presenter's baton
-    // with an ink shaft 7-9px wide on screen at any rig scale, a gold pommel,
-    // ferrule and tip with a rim-light catch, a 3° carriage droop, and a soft
-    // under-shadow so it carries weight — not a 2.1px needle the eye reads as
-    // an artifact line.
+    // CR-1/U2 (premium review) — rod and hand must agree. The pose solver
+    // aims the rod tip along (aU+aL−5)°; the drawn shaft now uses EXACTLY
+    // that axis (±3° of tip lag), draws UNDER the hand so the index visibly
+    // grips it, and only the ferrule/tip hardware draws over the hand. The
+    // old draw stacked a hand-cock + 3° droop + a vel-lag term on top of the
+    // solved axis, so the drawn rod sat up to ~15° off the solved tip — the
+    // floating-baton read (tlhMechanic t≈578s, review Exhibit 3).
+    let rodG: { rodAng: number; tipP: { x: number; y: number }; buttP: { x: number; y: number }; rodW: number } | null = null;
     if (near && (p.hand ?? 'open') === 'point' && !r.hideRod) {
-      // U1 — the drawn rod length EQUALS the IK-solve rod length (ROD_LEN_LOCAL),
-      // so the solved tip, the drawn tip and the sight-line origin agree.
-      // UP-5.3 (review report) — baton FOLLOW-THROUGH: the tip lags the wrist
-      // by 25% of the forearm's angular velocity (capped ±6°) — the cheapest
-      // "alive" tell on the film's most-drawn prop. rodTipScreen() mirrors
-      // this exact axis so the sight line stays tip-true.
-      const pLen = ROD_LEN_LOCAL;
-      const rodAng = handAng + 3 + clamp((r.vel?.rAL ?? 0) * 0.25, -6, 6); // carriage droop + tip lag
+      const pLen = ROD_LEN_LOCAL + (r.rodExtend ?? 0);
+      const rodAng = aU + aL - 5 + clamp((r.vel?.rAL ?? 0) * 0.08, -3, 3);
       const tipP = pt(wrist.x, wrist.y, rodAng, pLen);
       const buttP = pt(wrist.x, wrist.y, rodAng, -6);
-      const rodW = Math.max(4.2, clamp(8 / scale, 2.6, 5.2)); // F17: 4px width floor — the pointer reads as an instrument, never a scratch line
-      const ux = -Math.cos(rodAng * D2R), uy = Math.sin(rodAng * D2R); // under-edge normal (away from the upper-left key)
+      const rodW = Math.max(4.2, clamp(8 / scale, 2.6, 5.2));
+      rodG = { rodAng, tipP, buttP, rodW };
+      const ux = -Math.cos(rodAng * D2R), uy = Math.sin(rodAng * D2R);
       ctx.lineCap = 'round';
-      // soft under-shadow
       ctx.strokeStyle = 'rgba(5,8,16,0.35)';
       ctx.lineWidth = rodW * 1.15;
       ctx.beginPath();
       ctx.moveTo(wrist.x + ux * rodW * 0.9, wrist.y + uy * rodW * 0.9);
       ctx.lineTo(tipP.x + ux * rodW * 0.9, tipP.y + uy * rodW * 0.9);
       ctx.stroke();
-      // ink shaft — P1-7 (BGA visual review R4): the old INK shaft (rgba
-      // (14,20,38,0.92)) sat ON the navy room and vanished; only the gold tip
-      // registered as a floating dot. The rod is now an ivory instrument: a
-      // light shaft (visible against navy AND gold fills) with a dark core
-      // hairline, 1.25× the old width. (Benchmark: contact-truth law — the
-      // character-to-data pointer must read at phone size.)
       if (r.rodGold) {
-        // U-14 — chart-layer instrument: ink casing + gold gradient core.
         const rodGrad = ctx.createLinearGradient(buttP.x, buttP.y, tipP.x, tipP.y);
         rodGrad.addColorStop(0, rgba(PALETTE.goldDeep, 0.95));
         rodGrad.addColorStop(1, rgba(PALETTE.goldBright, 0.98));
         ctx.strokeStyle = 'rgba(5,8,16,0.55)';
         ctx.lineWidth = rodW * 1.5;
-        ctx.beginPath();
-        ctx.moveTo(buttP.x, buttP.y);
-        ctx.lineTo(tipP.x, tipP.y);
-        ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(buttP.x, buttP.y); ctx.lineTo(tipP.x, tipP.y); ctx.stroke();
         ctx.strokeStyle = rodGrad;
         ctx.lineWidth = rodW * 0.85;
-        ctx.beginPath();
-        ctx.moveTo(buttP.x, buttP.y);
-        ctx.lineTo(tipP.x, tipP.y);
-        ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(buttP.x, buttP.y); ctx.lineTo(tipP.x, tipP.y); ctx.stroke();
       } else {
         ctx.strokeStyle = 'rgba(236,230,214,0.92)';
         ctx.lineWidth = rodW * 1.25;
-        ctx.beginPath();
-        ctx.moveTo(buttP.x, buttP.y);
-        ctx.lineTo(tipP.x, tipP.y);
-        ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(buttP.x, buttP.y); ctx.lineTo(tipP.x, tipP.y); ctx.stroke();
       }
-      // dark core hairline keeps the instrument's weight
       ctx.strokeStyle = 'rgba(10,14,26,0.55)';
       ctx.lineWidth = Math.max(1, rodW * 0.28);
-      ctx.beginPath();
-      ctx.moveTo(buttP.x, buttP.y);
-      ctx.lineTo(tipP.x, tipP.y);
-      ctx.stroke();
-      // lit top edge — one light, upper-left
+      ctx.beginPath(); ctx.moveTo(buttP.x, buttP.y); ctx.lineTo(tipP.x, tipP.y); ctx.stroke();
       ctx.strokeStyle = 'rgba(244,229,191,0.32)';
       ctx.lineWidth = Math.max(0.9, rodW * 0.15);
       ctx.beginPath();
       ctx.moveTo(wrist.x - ux * rodW * 0.3, wrist.y - uy * rodW * 0.3);
       ctx.lineTo(tipP.x - ux * rodW * 0.3, tipP.y - uy * rodW * 0.3);
       ctx.stroke();
-      // gold pommel at the butt
       ctx.fillStyle = PALETTE.goldDeep;
       ctx.beginPath();
       ctx.arc(buttP.x, buttP.y, rodW * 0.8, 0, Math.PI * 2);
       ctx.fill();
-      // gold ferrule + tip ball at the business end
-      const ferS = pt(wrist.x, wrist.y, rodAng, pLen - rodW * 3.0);
+    }
+    drawHand(ctx, wrist.x, wrist.y, handAng, near ? 12.5 : 10.5, near, p.hand ?? 'open', W, inkW, (near ? 12.5 : 10.5) * scale < 34); // U2-3 — 30→34px: below ~34 screen px the four-capsule fan turns into the rubber-glove read (verified 54.2s); the half-curl two-mass branch reads as a hand everywhere
+    // CR-1/U2 — rod hardware OVER the hand: ferrule + gold tip ball, then the
+    // baton tip IS the contact point for pointing hits. (The shaft itself drew
+    // under the hand above; this block only finishes the business end.)
+    if (rodG) {
+      const { rodAng, tipP, rodW } = rodG;
+      const ferS = pt(wrist.x, wrist.y, rodAng, ROD_LEN_LOCAL - rodW * 3.0);
       ctx.strokeStyle = rgba(PALETTE.goldBright, 0.95);
       ctx.lineWidth = rodW * 1.02;
+      ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(ferS.x, ferS.y);
       ctx.lineTo(tipP.x, tipP.y);

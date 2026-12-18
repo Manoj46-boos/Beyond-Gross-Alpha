@@ -269,6 +269,19 @@ export function memoCardScene(g: SceneCtx): void {
   ctx.rotate(-0.012);
   ctx.scale(ent, ent);
   ctx.translate(-(x + cardW / 2), -(y + cardH / 2));
+  // AD-3 (premium review) — the right band is no longer dead track: two
+  // backing sheets trail the memo down-right (a document STACK, the same
+  // device the SEC release carries) and a right-rail annotation column
+  // carries the beat's own vocabulary, so the memo composition fills the
+  // frame instead of stranding a third of it.
+  for (const [off, al] of [[30, 0.05], [15, 0.09]] as const) {
+    ctx.save();
+    ctx.globalAlpha *= al;
+    roundRect(ctx, x + off, y + off * 0.7, cardW, cardH, 10);
+    ctx.fillStyle = 'rgba(224,216,196,0.5)';
+    ctx.fill();
+    ctx.restore();
+  }
   glassCard(ctx, x, y, cardW, cardH, { r: 10, fill: 'rgba(224,216,196,0.10)', border: rgba(PALETTE.inkSoft, 0.28), sheen: true });
   setFont(ctx, 30, 800, FONT_UI);
   try { (ctx as any).letterSpacing = '3px'; } catch { /* noop */ }
@@ -317,6 +330,21 @@ export function memoCardScene(g: SceneCtx): void {
     }
     ctx.restore();
   });
+  // AD-3 — the right-rail column: the beat's own vocabulary rides the memo's
+  // right edge (one chip per beat-third), so the band right of the document
+  // carries the narration's words instead of standing empty.
+  {
+    const railX = x + cardW + 64;
+    const railTerms = ['LOSS AVERSION', 'E&O POLICY', 'THE HUMAN PART'];
+    railTerms.forEach((term, i) => {
+      const ra = clamp01((t - 1400 - i * 2400) / 500);
+      if (ra <= 0) return;
+      ctx.save();
+      ctx.globalAlpha = ra * 0.9;
+      chip(ctx, term, railX, y + 120 + i * 108, { size: 24, gold: (g.sentenceIdx ?? 0) % 3 === i });
+      ctx.restore();
+    });
+  }
   // E&O EXCLUSION stamp (U1.4): scaled to 80%, landed on the document's
   // BOTTOM-RIGHT corner over only the last text line, with a soft shadow —
   // the header, body and signature zones all stay readable.
