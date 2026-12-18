@@ -8,6 +8,7 @@ import { Timeline, beatAt, chapterAt } from './timeline';
 import { BeatSpec } from './script-data';
 import { CaptionLine, drawCaptions, drawSourceChip, drawWatermark, drawBrandLockup, drawProgressBar, CaptionStyle } from './textfx';
 import { PALETTE, rgba, setFont, tagGraphic, glowBlob } from './theme';
+import { LAST_TITLE_RECT } from './charts'; // REVIEW FIX — the measured title rect drives the camera's left-margin guard
 import { clamp01, easeOutCubic, easeInOutSine, drift, window4 } from './easing';
 import { paintStage, paintLedgerDesk, toneOf } from './stage';
 import { restageHotZone, RESTAGE_FALLBACK } from './pacing';
@@ -381,6 +382,16 @@ export function drawFrame(
   if (guardScreen > PILL_TOP) {
     camEff = { ...camEff, dy: camEff.dy - (guardScreen - PILL_TOP) };
   }
+  // REVIEW FIX (gate round 2) — LEFT-MARGIN GUARD: the alternation's close
+  // phase panned the serif title to x=24 on taxManaged (0.5s gate samples
+  // t=945/955s — a headline crossing the 40px frame margin). The camera now
+  // clamps so the measured title rect keeps >=40px of left margin at any
+  // zoom, drift or punch.
+  if (LAST_TITLE_RECT) {
+    const s = camEff.scale * punch;
+    const x0 = W / 2 + camEff.dx + (LAST_TITLE_RECT.x - W / 2) * s;
+    if (x0 < 40) camEff = { ...camEff, dx: camEff.dx + (40 - x0) };
+  }
   setCamState(camEff.dx, camEff.dy, camEff.scale * punch);
   ctx.translate(W / 2 + camEff.dx, H / 2 + camEff.dy);
   ctx.scale(camEff.scale * punch, camEff.scale * punch);
@@ -588,31 +599,13 @@ export function drawFrame(
   ctx.save();
   ctx.scale(W / 1920, H / 1080);
 
-  // U1-r2 (review fix) — the LAST-DRAW contact mark, in SCREEN space: the
-  // figure publishes the camera-mapped datum (markPos) and the director
-  // paints it after the whole scene — a card that renders later can never
-  // occlude the mark on a narrated datum (the decayCurve t≈765s class),
-  // and the close-phase camera cannot push it off the scanned position.
-  // Owned 'ring' class (H2 law).
-  {
-    const mp = POINTER_PROBE.markPos;
-    // during a chapter card the walk-on figure owns the frame — the data
-    // scene's mark yields for the card's 3.6s
-    const inCard = tl.chapterCards.some((c) => t >= c.startMs && t < c.endMs);
-    if (mp && POINTER_PROBE.markA > 0.03 && !inCard) {
-      const mA = POINTER_PROBE.markA;
-      tagGraphic('ring', () => {
-        ctx.beginPath();
-        ctx.arc(mp.x, mp.y, 18, 0, Math.PI * 2);
-        ctx.fillStyle = rgba(PALETTE.gold, 0.22 * mA);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(mp.x, mp.y, 6, 0, Math.PI * 2);
-        ctx.fillStyle = rgba(PALETTE.goldBright, 0.92 * mA);
-        ctx.fill();
-      });
-    }
-  }
+  // REVIEW FIX (MG-4) — the LAST-DRAW contact mark moved BELOW the
+  // vignette/grain pass: the vignette at 0.75 dimmed the gold dot below the
+  // contact-mark gate's detection threshold on left-frame datums (pitchDeck
+  // t=990s: pixel measured (164,141,75) vs the full-strength read — the
+  // repo's own sweep FAILED its gate there). The mark now draws after
+  // vignette/grain at guaranteed strength; see the mark block below the
+  // grain pass.
 
   // F-04/UP-C (visual review) — the CLOSE-UP SPOTLIGHT. The 8s alternation's
   // zoom measured sub-perceptual on wide-bbox scenes (union-clamp capped the
@@ -786,6 +779,28 @@ export function drawFrame(
   // compression banding are indistinguishable there); dark holds grain at
   // 0.07, statement beats keep their 0.15 texture pass, data scenes 0.11.
   drawGrain(ctx, W, H, t, isStatement ? 0.15 : darkHold ? 0.07 : 0.11);
+
+  // REVIEW FIX (MG-4) — the LAST-DRAW contact mark, now AFTER vignette/grain:
+  // a narrated datum is never unmarked, at full strength. Owned 'ring' class.
+  {
+    const mp = POINTER_PROBE.markPos;
+    // during a chapter card the walk-on figure owns the frame — the data
+    // scene's mark yields for the card's 3.6s
+    const inCard = tl.chapterCards.some((c) => t >= c.startMs && t < c.endMs);
+    if (mp && POINTER_PROBE.markA > 0.03 && !inCard) {
+      const mA = POINTER_PROBE.markA;
+      tagGraphic('ring', () => {
+        ctx.beginPath();
+        ctx.arc(mp.x, mp.y, 18, 0, Math.PI * 2);
+        ctx.fillStyle = rgba(PALETTE.gold, 0.22 * mA);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(mp.x, mp.y, 6, 0, Math.PI * 2);
+        ctx.fillStyle = rgba(PALETTE.goldBright, 0.92 * mA);
+        ctx.fill();
+      });
+    }
+  }
 
   // global fades: fade-in from dark (navy, not white) + fade-out
   // U-11 (frame-review P2.6) — the 700ms from-black ramp made frame 1 pure

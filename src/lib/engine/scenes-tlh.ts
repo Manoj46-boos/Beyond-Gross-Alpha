@@ -381,9 +381,13 @@ export function bpsCompareScene(g: SceneCtx): void {
     focal: (si) => (si === 1
       ? { x: x + w * 0.52, y: 430 }
       : { x: x + w * 0.78, y: 610 }),
-    hold: { size: 280, draw: (c, sz) => heroPlate(c, sz, '45+ bps', 'PER YEAR') },
+    hold: { size: 200, draw: (c, sz) => heroPlate(c, sz, '45+ bps', 'PER YEAR') },
     holdWhen: (si) => si >= 2, holdCatchSi: 2,
-    holdRestDy: 180, // the caught plate sits at belly height, clear of the face (the U8 touch-up law)
+    // REVIEW FIX (MG-3) — plate 200px at holdRestDy 90: the old 280px plate's
+    // left edge covered the suit beside his head (verified t≈540-550s). The
+    // smaller plate parks in the figure/chart gutter, clear of torso, bars
+    // and the takeaway line.
+    holdRestDy: 90,
   });
 }
 
@@ -413,7 +417,10 @@ export function tlhMechanicScene(g: SceneCtx): void {
     { label: 'REPLACE, not identical', sub: 'similar exposure — never “substantially identical”', x: W * 0.71, tone: 'up' },
   ];
   stages.forEach((st, i) => {
-    const ent = clamp01((t - 400 - i * 900) / 600);
+    // REVIEW FIX (CA-2) — the stage tiles PRE-ROLL (150ms stagger, was
+    // 400/900): the beat opens with content already entering, so the figure's
+    // rod never extends into bare room (the t≈560s rod-into-void read).
+    const ent = clamp01((t - 150 - i * 500) / 600);
     if (ent <= 0) return;
     ctx.save();
     ctx.globalAlpha = ent;
@@ -422,8 +429,8 @@ export function tlhMechanicScene(g: SceneCtx): void {
     // stage visual — slot 1: centered at y+86
     const cx = x + stepW / 2, cy = y + 86;
     if (i === 0) {
-      // red position falling
-      const fall = easeInOutCubic(clamp01((t - 700) / 900));
+      // red position falling (rides the pre-roll clock, CA-2)
+      const fall = easeInOutCubic(clamp01((t - 450) / 900));
       ctx.save();
       ctx.translate(cx, cy + fall * 20);
       const r = 42;
@@ -444,7 +451,7 @@ export function tlhMechanicScene(g: SceneCtx): void {
     } else if (i === 1) {
       // the gold tax-asset token
       spinToken(ctx, cx, cy, 42, t, PALETTE.goldBright, PALETTE.gold, '$', 1600);
-      const ta = clamp01((t - 1600) / 500);
+      const ta = clamp01((t - 1200) / 500); // CA-2 pre-roll clock
       if (ta > 0) {
         ctx.save();
         ctx.globalAlpha = ta;
@@ -501,7 +508,7 @@ export function tlhMechanicScene(g: SceneCtx): void {
     // connector — rides the visual row
     if (i > 0) {
       ctx.save();
-      ctx.globalAlpha = clamp01((t - 400 - i * 900 + 300) / 300);
+      ctx.globalAlpha = clamp01((t - 150 - i * 500 + 300) / 300); // CA-2 pre-roll clock
       ctx.beginPath();
       ctx.moveTo(st.x - 54, y + 86);
       ctx.lineTo(st.x - 8, y + 86);
@@ -529,10 +536,11 @@ export function tlhMechanicScene(g: SceneCtx): void {
     // and the focal is each card's NEAR EDGE, so the walk stops at the card
     // instead of crossing it.
     beamObstacles: [...stages.map((st) => ({ x: st.x, y: 460, w: stepW, h: 290 })), LAST_TITLE_RECT].filter(Boolean) as Array<{ x: number; y: number; w: number; h: number }>, // UP-V6 — the title rect joins the protect set
-    focal: (si) => {
-      const step = ((si % 3) + 3) % 3;
-      return { x: stages[step].x + 24, y: 546 };
-    },
+    // REVIEW FIX (CA-2) — no rod into bare room: for the first 450ms the
+    // stage tiles are still below readable alpha, so the focal is null and
+    // the figure holds the rest pose; the rod extends only once card 1 has
+    // materially entered.
+    focal: (si) => (si === 0 && t < 450 ? null : (() => { const step = ((si % 3) + 3) % 3; return { x: stages[step].x + 24, y: 546 }; })()),
   });
 }
 

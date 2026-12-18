@@ -6,7 +6,7 @@ Usage (Kaggle notebook):
     !pip install edge-tts huggingface_hub
     !python tools/kaggle_render.py --hf-repo <user>/<dataset-repo> --workers 4
 """
-import argparse, glob, math, os, subprocess, sys
+import argparse, glob, math, os, subprocess, sys, time
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -182,6 +182,23 @@ def main():
     sh(['node', 'tools/offline-mix.mjs', '--manifest', manifest or 'none',
         '--vo', 'tts', '--fps', str(args.fps), '--out', 'mix.wav'])
 
+    # U1 (review Part 3) — AUDIO GATE, render-blocking: the review measured the
+    # shipped mix at 10.0% audible coverage (a collapsing reverb + a 24kHz→
+    # 48kHz write bug, both fixed in tools/offline-mix.mjs). The bed must
+    # cover >=60% of the runtime or the film ships as silence over pictures.
+    import wave as _wave
+    import numpy as _np
+    _wv = _wave.open('mix.wav', 'rb')
+    _n, _ch = _wv.getnframes(), _wv.getnchannels()
+    _x = _np.frombuffer(_wv.readframes(_n), dtype=_np.int16)[::_ch].astype(_np.float32) / 32768
+    _wv.close()
+    _w = 24000  # 0.5s windows at 48kHz
+    _rms = _np.sqrt((_x[:len(_x) // _w * _w].reshape(-1, _w) ** 2).mean(axis=1))
+    _cov = float((_rms > 1e-4).mean())
+    if _cov < 0.60:
+        sys.exit(f'audio gate FAILED: only {_cov:.0%} of mix.wav is audible — fix tools/offline-mix.mjs')
+    print(f'audio gate green: {_cov:.0%} audible coverage')
+
     # B2 fix (frame-review §A2/P0.1) — the old step fed JPGs to the CONCAT
     # demuxer with `-framerate` (an image2-only option): ffmpeg aborts with
     # "Option framerate not found", and without the flag concat gives each JPG
@@ -218,14 +235,30 @@ def main():
     # the thumbnail generators already exist; the pipeline just never ran them.
     sh(['node', 'tools/make-thumbnails.mjs'])
 
-    # 6) Hugging Face upload
+    # 6) Hugging Face upload — with retry (U10, review Part 3): the final
+    # upload is the only step a flaky network can lose after a 7.5-hour render.
     if args.hf_repo:
         from huggingface_hub import HfApi
-        api = HfApi(token=args.hf_token or None)
-        api.upload_file(path_or_fileobj='beyond-gross-alpha-ep3.mp4',
-                        path_in_repo='beyond-gross-alpha-ep3.mp4',
-                        repo_id=args.hf_repo, repo_type='dataset')
-        print(f'uploaded → https://huggingface.co/datasets/{args.hf_repo}')
+        _token = args.hf_token or os.environ.get('HF_TOKEN', '')
+        if not _token:
+            try:
+                from kaggle_secrets import UserSecretsClient
+                _token = UserSecretsClient().get_secret('HF_TOKEN')
+            except Exception:
+                pass
+        api = HfApi(token=_token or None)
+        for _attempt in range(1, 4):
+            try:
+                api.upload_file(path_or_fileobj='beyond-gross-alpha-ep3.mp4',
+                                path_in_repo='beyond-gross-alpha-ep3.mp4',
+                                repo_id=args.hf_repo, repo_type='dataset')
+                print(f'uploaded → https://huggingface.co/datasets/{args.hf_repo}')
+                break
+            except Exception as _e:
+                print(f'upload retry {_attempt}/3 failed: {_e}')
+                if _attempt == 3:
+                    sys.exit('HF upload failed after 3 attempts — MP4 is safe locally')
+                time.sleep(20 * _attempt)
     else:
         print('done: beyond-gross-alpha-ep3.mp4 (no --hf-repo given)')
 

@@ -715,12 +715,17 @@ export function rehookScene(g: SceneCtx): void {
     // instead of five abstract ticks.
     const siR = g.sentenceIdx ?? -1;
     const qCards = ['AFTER-TAX RETURN', 'DISTRIBUTION COST', 'ASSET LOCATION', 'LOSS SCANNING', 'EMBEDDED TAX BILL'];
+    // REVIEW FIX (t≈810s garble) — the five cards drew 20px labels inside a
+    // 158px-wide card; 'AFTER-TAX RETURN' measures ~170px at 20px Manrope, so
+    // every label overflowed its card and the five texts printed over each
+    // other as one unreadable line. Cards widen to the fan pitch (176px), the
+    // label drops to 17px and wraps to two lines inside the card.
     for (let i = 0; i < 5; i++) {
       const dx = W / 2 + (i - 2) * 176;
       const lit = i <= siR;
       const justLit = i === siR && (g.sentenceT ?? 9999) < 460;
       const punch = justLit ? 1 + 0.5 * Math.pow(1 - clamp01((g.sentenceT ?? 0) / 460), 2) : 1;
-      const cardW = 158, cardH = 66;
+      const cardW = 168, cardH = 84;
       ctx.save();
       ctx.translate(dx, H * 0.66);
       ctx.rotate((i - 2) * 0.05);
@@ -729,10 +734,15 @@ export function rehookScene(g: SceneCtx): void {
       setFont(ctx, 22, 700, FONT_UI);
       ctx.fillStyle = lit ? PALETTE.goldBright : PALETTE.inkSoft;
       ctx.textAlign = 'center';
-      ctx.fillText(`Q${i + 1}`, 0, -cardH / 2 + 14);
-      setFont(ctx, 20, 700, FONT_UI); // U6 floor — secondary label at the absolute floor
+      ctx.fillText(`Q${i + 1}`, 0, -cardH / 2 + 16);
+      // REVIEW FIX (gate round 2) — 16px labels on a 26px line pitch (the
+      // gate's own line law) with a 30px Q→label gap: the 17px/21px pitch
+      // self-collided ('AFTER-TAX' × 'RETURN' Δ21px).
+      setFont(ctx, 16, 700, FONT_UI);
       ctx.fillStyle = lit ? PALETTE.ink : PALETTE.inkMuted;
-      ctx.fillText(qCards[i], 0, -cardH / 2 + 42);
+      wrapText(ctx, qCards[i], cardW - 18, 16, 700, FONT_UI).forEach((ln, li) => {
+        ctx.fillText(ln, 0, -cardH / 2 + 46 + li * 26);
+      });
       ctx.textAlign = 'left';
       ctx.restore();
       setFont(ctx, 26, 700, FONT_UI);

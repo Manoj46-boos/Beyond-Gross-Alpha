@@ -157,12 +157,26 @@ function paintStageRoom(
     ctx.save();
     ctx.fillStyle = rgba('#0A1224', mgA);
     // console table (right third, standing on the horizon)
-    ctx.fillRect(W * 0.795, hy - 116, W * 0.16, 116);
+    // REVIEW FIX (BP-2) — the silhouettes gain a hairline edge + a top-light
+    // gradient so they respond to the room's key (the flat slab read as a
+    // dark patch at phone brightness). Edge = the shared glassBorder ink.
+    const consoleY = hy - 116;
+    const cg = ctx.createLinearGradient(0, consoleY, 0, hy);
+    cg.addColorStop(0, rgba('#0A1224', mgA + 0.10));
+    cg.addColorStop(1, rgba('#0A1224', mgA - 0.08));
+    ctx.fillStyle = cg;
+    ctx.fillRect(W * 0.795, consoleY, W * 0.16, 116);
+    ctx.strokeStyle = 'rgba(185,196,216,0.26)';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(W * 0.795, consoleY, W * 0.16, 116);
     // monitor silhouette on the console
+    ctx.fillStyle = rgba('#0A1224', mgA);
     ctx.fillRect(W * 0.828, hy - 206, W * 0.10, 84);
+    ctx.strokeRect(W * 0.828, hy - 206, W * 0.10, 84);
     ctx.fillRect(W * 0.868, hy - 122, 10, 8); // monitor stand
     // shelf with book spines, left of the console
     ctx.fillRect(W * 0.700, hy - 170, W * 0.085, 9);
+    ctx.strokeRect(W * 0.700, hy - 170, W * 0.085, 9);
     for (let i = 0; i < 5; i++) {
       const bw = 9 + hash01(i * 3.3) * 9;
       ctx.fillRect(W * 0.704 + i * 21, hy - 206, bw, 36);
@@ -284,28 +298,44 @@ export function paintLedgerDesk(
   tagGraphic('stage', () => {
     const sx = W * 0.085, sy = y + 58;
     // paper stack: three offset sheets
+    // REVIEW FIX (BP-1/U8) — draw OBJECTS, not washes: three real sheet
+    // values with a dark outline (the report's spec) replace the washed
+    // white rectangles that read as smears at 100% (verified t=150s).
+    const paper = ['#E8E2D4', '#DCD5C4', '#CFC8B6'];
     for (let i = 0; i < 3; i++) {
-      ctx.fillStyle = rgba('#E8E2D4', 0.30 - i * 0.06); // BP-3 — still life lifts out of invisibility (was 0.10−i·0.025: sub-perceptual at phone brightness)
+      ctx.fillStyle = paper[i];
       roundRectLocal(ctx, sx + i * 7, sy + i * 9, 178, 108 - i * 6, 6);
       ctx.fill();
-      ctx.strokeStyle = rgba(PALETTE.goldPale, 0.16);
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = 'rgba(90,80,60,0.55)';
+      ctx.lineWidth = 1.4;
       ctx.stroke();
     }
     // envelope: the statement's delivery — the narrated object
     ctx.save();
     ctx.translate(sx + 250, sy + 66);
     ctx.rotate(-0.05);
-    ctx.fillStyle = 'rgba(232,226,210,0.34)'; // BP-3 — envelope reads as an object, not a rumor
+    ctx.fillStyle = '#DCD5C4';
     roundRectLocal(ctx, -66, -40, 132, 80, 6);
     ctx.fill();
-    ctx.strokeStyle = rgba(PALETTE.gold, 0.30);
+    ctx.strokeStyle = 'rgba(90,80,60,0.55)';
     ctx.lineWidth = 1.4;
     ctx.stroke();
+    // the flap, shaded one value darker + address lines (the report's spec)
+    ctx.fillStyle = '#CFC8B6';
     ctx.beginPath();
     ctx.moveTo(-66, -40);
     ctx.lineTo(0, 8);
     ctx.lineTo(66, -40);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(90,80,60,0.55)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(90,80,60,0.35)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-44, 26); ctx.lineTo(44, 26);
+    ctx.moveTo(-44, 16); ctx.lineTo(20, 16);
     ctx.stroke();
     ctx.restore();
     // fountain pen on the desk edge
@@ -319,6 +349,9 @@ export function paintLedgerDesk(
     ctx.fillStyle = pg;
     roundRectLocal(ctx, -70, -4, 140, 8, 4);
     ctx.fill();
+    ctx.strokeStyle = 'rgba(40,30,10,0.75)'; // the report's 1.4px dark outline — metal, not a gold stick
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
     ctx.fillStyle = '#F6E7BD';
     ctx.beginPath();
     ctx.moveTo(70, -4);
@@ -326,6 +359,9 @@ export function paintLedgerDesk(
     ctx.lineTo(70, 4);
     ctx.closePath();
     ctx.fill();
+    ctx.strokeStyle = 'rgba(40,30,10,0.75)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
     ctx.restore();
   });
 }

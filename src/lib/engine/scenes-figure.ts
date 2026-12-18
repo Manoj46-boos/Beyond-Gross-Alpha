@@ -55,6 +55,7 @@ function convergeRodTip(
 import { PALETTE, rgba, tagGraphic, glassCard, goldFillText, setFont, FONT_DISPLAY, FONT_UI } from './theme';
 import { clamp01, clamp, easeOutCubic } from './easing';
 import { impactRing, camState } from './fx'; // U6-1 landing ring + U1-r2 screen-space mark publish
+import { LAST_TITLE_RECT } from './charts'; // REVIEW FIX — the measured title rect joins every scene's obstacle list
 
 /** U1c (frame-quality audit) — the pointer render-gate probe. dataSceneFigure
  *  publishes the resolved rod tip + focal datum every frame; the QA harness
@@ -148,7 +149,7 @@ export interface FigureOpts {
    *  sentence's onset (holdCatchSi): the prop lands 250ms into that sentence
    *  and stays held for later sentences. The scene draws nothing at the datum
    *  while held — the number is IN his hand, not on the chart. */
-  hold?: { size: number; draw: (ctx: CanvasRenderingContext2D, size: number, enter: number) => void };
+  hold?: { size: number; draw: (ctx: CanvasRenderingContext2D, size: number, enter: number, at?: { x: number; y: number }) => void }; // REVIEW FIX (CA-3) — scenes receive the plate anchor
   holdWhen?: (si: number) => boolean;
   /** U8 touch-up (review) — drop the hold zone lower (px from the default chest anchor) so a caught card never crosses the figure's face */
   holdRestDy?: number;
@@ -277,10 +278,21 @@ export function nearLanding(px: number, tips: number[], lands: number[], now: nu
 export function heroPlate(c: CanvasRenderingContext2D, sz: number, big: string, label: string): void {
   const h = sz * 0.36;
   glassCard(c, -sz / 2, -h / 2, sz, h, { r: 14, goldEdge: true });
-  goldFillText(c, big, -sz / 2 + 26, 6, 44, 800, FONT_DISPLAY);
+  // REVIEW FIX (MG-3 follow-up) — the text scales with the plate: the fixed
+  // 44px value + fixed 22px label self-overlapped once the plates shrank to
+  // 200px (gate: '45+ bps' x 'PER YEAR' at 14px pitch). Both lines now
+  // measure-fit the card and keep >=24px baseline pitch.
+  const maxW = sz - 44;
+  setFont(c, 44, 800, FONT_DISPLAY);
+  const wBig = c.measureText(big).width;
+  const bigSize = Math.max(24, Math.min(44, 44 * maxW / Math.max(1, wBig)));
+  goldFillText(c, big, -sz / 2 + 20, -h / 2 + bigSize * 0.70, Math.round(bigSize), 800, FONT_DISPLAY);
   setFont(c, 22, 700, FONT_UI);
+  const wLab = c.measureText(label).width;
+  const labSize = Math.max(14, Math.min(22, 22 * maxW / Math.max(1, wLab)));
+  setFont(c, labSize, 700, FONT_UI);
   c.fillStyle = PALETTE.inkSoft;
-  c.fillText(label, -sz / 2 + 26, h / 2 - 16);
+  c.fillText(label, -sz / 2 + 20, h / 2 - 12);
 }
 
 /** planning helper — where the figure must STAND so the datum is reachable.
@@ -346,6 +358,14 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   POINTER_PROBE.lead = false;
   POINTER_PROBE.markA = 0; // F-07 — the contact-mark gate reads the engine's own mark alpha
   const basePx = W * 0.108;
+  // REVIEW FIX (rod-vs-title) — panelTitle publishes the drawn title's measured
+  // rect (charts.ts LAST_TITLE_RECT), but only some scenes declared it as a
+  // beam obstacle: characterMatrix t≈360-372s, benchmarkBar t≈1272-1284s and
+  // diDecay rendered the gold rod crossing the serif headline between QA
+  // samples. The title rect now joins EVERY data scene's obstacle list here,
+  // so the misaim/shaft/beam laws protect the headline without per-scene wiring.
+  const obs: Array<{ x: number; y: number; w: number; h: number }> = [...(opts.beamObstacles ?? [])];
+  if (LAST_TITLE_RECT) obs.push(LAST_TITLE_RECT);
   const sid = sentenceId ?? `data-${g.chapterIdx}`;
   // AUDIT R-04 — script-level gestures: beat.gestures[sentenceIdx] (script-data)
   // overrides the sentenceHash pick inside poseAt, so the body tracks MEANING
@@ -468,12 +488,12 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   // tip touches that rect's NEAR BORDER − 26px instead of the digits
   // themselves. A line through "23.8%" reads as strikethrough — the opposite
   // of emphasis; edge contact reads as touching the element.
-  if (opts.mode !== 'present' && focal && opts.beamObstacles?.length) {
+  if (opts.mode !== 'present' && focal && obs.length) {
     // F-45b — strict interior (36px margin): the sibling cards overlap by
     // ~10px, so a snap-gutter datum 26px off card 1's border registered as
     // "inside card 0" and the suppress law killed the beam (tlhMechanic
     // si 1-3 rendered zero pointers on the laser sweep).
-    const hit = opts.beamObstacles.find((o) =>
+    const hit = obs.find((o) =>
       focal.x > o.x + 36 && focal.x < o.x + o.w - 36 && focal.y > o.y + 36 && focal.y < o.y + o.h - 36);
     if (hit) {
       focal = { x: (basePx < hit.x ? hit.x - 26 : hit.x + hit.w + 26), y: focal.y };
@@ -523,8 +543,8 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
       px = pxPrev;
     }
     // A5 — the stand may never put the silhouette over a declared text rect
-    if (opts.beamObstacles?.length && !walking) {
-      px = standClearOfText(px, rigScale, opts.beamObstacles, groundY);
+    if (obs.length && !walking) {
+      px = standClearOfText(px, rigScale, obs, groundY); // REVIEW FIX — scenes with no declared obstacles still respect the title rect (the bpsCompare crash class)
     }
   }
 
@@ -535,7 +555,13 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   const holding = !!(opts.hold && opts.holdWhen?.(si) && !opts.avoid);
   const holdCatch = holding && si === (opts.holdCatchSi ?? si);
   const holdAge = holdCatch ? (sentenceT ?? 0) - 250 : holding ? 1e7 : -1e9;
-  const holdRest = { x: px + 150, y: groundY - 420 + (opts.holdRestDy ?? 0) }; // U8 touch-up (review): scenes may drop the hold zone below the head line
+  // REVIEW FIX (MG-3) — the caught plate's rest anchor clears the FIGURE: the
+  // old flat +150px put a 280-320px plate's left edge over the torso. The
+  // anchor guarantees the plate's near edge sits right of the suit silhouette.
+  const holdRest = {
+    x: Math.max(px + 150, px + 60 + (opts.hold?.size ?? 260) / 2),
+    y: groundY - 420 + (opts.holdRestDy ?? 0),
+  }; // U8 touch-up (review): scenes may drop the hold zone below the head line
 
   // P-1 fix (visual audit) — ONE POINTER: the laser decision is made by the
   // solve itself (companionArm returns { laser }), so the baton can be
@@ -572,7 +598,11 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   } else if (holding) {
     // U7 — the near arm releases the sight line and cups under the drop zone;
     // the eyes stay on the last datum (he caught it, he looks at it).
-    companionArm(pose, px, groundY, rigScale, holdRest, 'present', { instance: `d${g.chapterIdx}`, now: t });
+    // REVIEW FIX (MG-3) — the palm supports the plate's BOTTOM edge (fingers
+    // under the card) instead of aiming at its centre.
+    companionArm(pose, px, groundY, rigScale,
+      { x: holdRest.x, y: holdRest.y + (opts.hold?.size ?? 260) * 0.40 },
+      'present', { instance: `d${g.chapterIdx}`, now: t });
     pose.hand = 'cup';
     pose.lAU = -13 + Math.sin(t / 3400 + 1.9) * 2.4;
     pose.lAL = 11;
@@ -753,8 +783,8 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     // edge into the title band) is a sight line pointing PAST what it
     // narrates — hidden on the same one-pointer law.
     if (!pointerMisaimed && tipMis.y < armFocal.y - 80) pointerMisaimed = true;
-    if (!pointerMisaimed && opts.beamObstacles?.length) {
-      for (const o of opts.beamObstacles) {
+    if (!pointerMisaimed && obs.length) {
+      for (const o of obs) {
         if (tipMis.x > o.x - 8 && tipMis.x < o.x + o.w + 8 && tipMis.y > o.y - 8 && tipMis.y < o.y + o.h + 8) {
           pointerMisaimed = true; // rod tip inside a declared text/hero rect
           break;
@@ -767,12 +797,12 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     // wrist→tip is sampled against the declared rects at a 2px inset so a
     // corner graze never triggers but a real crossing does. One pointer, one
     // law: the instrument either lands clean or the ring carries the mark.
-    if (!pointerMisaimed && opts.beamObstacles?.length) {
+    if (!pointerMisaimed && obs.length) {
       const shaft = rodShaftScreen(pose, px, groundY, rigScale, vel.rAL, tipLenLocal);
       for (let k = 1; k <= 8 && !pointerMisaimed; k++) {
         const sx2 = shaft.wrist.x + (shaft.tip.x - shaft.wrist.x) * k / 8;
         const sy2 = shaft.wrist.y + (shaft.tip.y - shaft.wrist.y) * k / 8;
-        for (const o of opts.beamObstacles) {
+        for (const o of obs) {
           if (sx2 > o.x + 2 && sx2 < o.x + o.w - 2 && sy2 > o.y + 2 && sy2 < o.y + o.h - 2) {
             pointerMisaimed = true; // the drawn rod crosses declared text
             break;
@@ -784,12 +814,12 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     // line (shoulder→datum) crosses a declared text rect (the gapBars row
     // labels from the far stance — panel round 2), the beam suppresses and
     // the steady misaim mark lands ON the true datum instead of a border.
-    if (!pointerMisaimed && laserOn && armFocal && opts.beamObstacles?.length) {
+    if (!pointerMisaimed && laserOn && armFocal && obs.length) {
       const shL = shoulderScreen(pose, px, groundY, rigScale);
       for (let kL = 1; kL <= 8 && !pointerMisaimed; kL++) {
         const sxL = shL.x + (armFocal.x - shL.x) * kL / 8;
         const syL = shL.y + (armFocal.y - shL.y) * kL / 8;
-        for (const o of opts.beamObstacles) {
+        for (const o of obs) {
           if (sxL > o.x + 2 && sxL < o.x + o.w - 2 && syL > o.y + 2 && syL < o.y + o.h - 2) {
             pointerMisaimed = true;
             break;
@@ -867,7 +897,7 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   // the exact datum.
   const tip16Pre = laserOn && armFocal ? rodTipScreen(pose, px, groundY, rigScale, vel.rAL, 'point', 16) : null;
   const beamPre = (laserOn && armFocal && tip16Pre)
-    ? beamDatum(tip16Pre, armFocal, opts.beamObstacles)
+    ? beamDatum(tip16Pre, armFocal, obs)
     : null;
   const rodKept = !!(beamPre && beamPre.suppressed && beamPre.tipInsideRect);
   // U1-3 + U6-1 — when the sight line toward a far datum crosses a DECLARED
@@ -995,7 +1025,10 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   // U7 — the caught element: falls the last 28px into the cupped palm, takes
   // a damped settle bounce, and a contact shadow gathers under it. Paints
   // AFTER the figure so the fingers wrap the prop (the S-01 contact law).
-  if (holding && opts.hold && holdAge > -1e8) {
+  // REVIEW FIX (gate round 3) — the fall waits for the stand: during the
+  // 1.1s walk the palm swung the plate across the chart's row label. The
+  // plate now falls once he has arrived.
+  if (holding && opts.hold && holdAge > -1e8 && !walking) {
     // UP-A — anchor to the SQUASH-TRUE palm: during the catch the body compresses
     // (impactT runs through the same 900ms window), so the un-squashed FK palm
     // floats ~110-130px above the drawn hand — the U7 plate rendered in mid-air
@@ -1035,7 +1068,9 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
       ctx.fill();
       ctx.restore();
     }
-    opts.hold.draw(ctx, opts.hold.size, enter);
+    // REVIEW FIX (CA-3) — the draw fn receives the plate's screen anchor so a
+    // scene can animate the hand-off FROM its on-chart position.
+    opts.hold.draw(ctx, opts.hold.size, enter, { x: palm.x, y: hy });
     ctx.restore();
   }
 
@@ -1085,7 +1120,7 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
         // starts at the rect's exit border. The one-pointer law holds.
         const crossPt = beam.crossing
           ? (() => {
-              const cand = (opts.beamObstacles ?? []).filter((o) => tip.x > o.x && tip.x < o.x + o.w && tip.y > o.y && tip.y < o.y + o.h);
+              const cand = obs.filter((o) => tip.x > o.x && tip.x < o.x + o.w && tip.y > o.y && tip.y < o.y + o.h);
               if (!cand.length) return null;
               const o = cand[0];
               const exX = dx0 >= 0 ? o.x + o.w : o.x;
@@ -1095,7 +1130,7 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
             })()
           : null;
         POINTER_PROBE.beamEnd = { ...end };
-        POINTER_PROBE.beamObstacles = opts.beamObstacles ?? null;
+        POINTER_PROBE.beamObstacles = obs.length ? obs : null;
         POINTER_PROBE.beamSuppressed = suppressed;
         if (!suppressed) {
         ctx.save();

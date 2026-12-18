@@ -50,12 +50,14 @@ export function hostScene(g: SceneCtx): void {
   // 4200ms ≈ 2.6s of empty stage while the VO already talks, verified on the
   // 52.5s walk-on strip). The cosine ease still decelerates into the mark
   // (CA-3) and the arrival fires the contact squash (CR-4).
-  const WALK_ENTER_MS = 2900;
+  const WALK_ENTER_MS = 2400;
   const walking = entrance === 'walk' && t < WALK_ENTER_MS;
   if (walking) {
-    // from -620 the whole silhouette (incl. the swinging arm, U1-shortened)
-    // clears the left edge; the cross starts at t=0 — the room is never empty
-    const w = walkIn(t, -620, px, WALK_ENTER_MS, rigScale, 3);
+    // REVIEW FIX (AN-1/U5) — from -430 the whole silhouette still clears the
+    // left edge, and the shorter travel completes ~0.5s earlier: the figure is
+    // ON his mark inside the beat's first 2.4s (the old 2900/-620 pair left
+    // the stage bare ~1.4-2s into a live sentence — verified 53.4-55.2s).
+    const w = walkIn(t, -430, px, WALK_ENTER_MS, rigScale, 3);
     px = w.x;
     pose = w.pose;
   } else {
@@ -206,7 +208,12 @@ export function hostScene(g: SceneCtx): void {
       // is contact-true and the disc stops reading as stuck on the chest.
       pose.hand = 'cup'; // S-04 — the fingers close under the token
     } else if (comp?.kind === 'statement') {
-      companionArm(pose, px, groundY, rigScale, palmR, 'present', { now: t });
+      // REVIEW FIX (t≈1390s) — the statement card was palm-anchored (+170px)
+      // and rendered OVER the presenter's collar/face, with the far arm drawn
+      // through the glass. It now anchors in the headline column's lower band
+      // — fully right of the figure span, under the headline — and the present
+      // solve aims the open palm at the card's near (left) edge.
+      companionArm(pose, px, groundY, rigScale, { x: headX - 30, y: 560 }, 'present', { now: t });
     } else {
       companionArm(pose, px, groundY, rigScale, pointTip, 'point', { now: t });
     }
@@ -477,12 +484,10 @@ export function hostScene(g: SceneCtx): void {
       const lines: string[] = comp.lines ?? ['answered'];
       const cw = 380, chh = 104 + lines.length * 38;
       const colBottom = 400 + hLines.length * 96 + (sub ? 44 : 0);
-      // F-54 review round 2 — +170px offset clears the raised fist from behind the translucent card
-      const cx = Math.min(palmRS.x + 170, headX - cw / 2 - 48);
-      // F-54 — the colBottom y-guard pushed the card to hip height (the x
-      // clamp already clears the headline column, which starts 48px right
-      // of the card's right edge). Chest band 430..600 with the same clamp.
-      const cy = Math.max(Math.min(palmRS.y - 150 - chh / 2, 600), 430) + floatY(t, 5, 5, 4200);
+      // REVIEW FIX — card anchored in the headline column (clamped inside the
+      // caption guard), never over the figure silhouette.
+      const cx = headX + Math.min(headMaxW, 620) / 2;
+      const cy = Math.max(Math.min(Math.max(430, colBottom + 40), 770 - chh), 430) + floatY(t, 5, 5, 4200);
       glassCard(ctx, cx - cw / 2, cy, cw, chh, { r: 14, goldEdge: true });
       setFont(ctx, 30, 700, FONT_UI);
       try { (ctx as any).letterSpacing = '3px'; } catch { /* noop */ }
@@ -902,6 +907,11 @@ export function hostSceneFace(g: SceneCtx): void {
   // the camera reads the FACE: raise the visible head channel so the brow/mouth
   // strikes register at 1080p (the viseme machinery already exists)
   pose.brow = clamp(pose.brow + 0.15, -0.6, 0.9);
+  // REVIEW FIX (CA-4) — the close-up read weary: 'reveal'/'calm' moods ride
+  // lid 0.10-0.20 and the 6.6x rig multiplied the droop into closed-looking
+  // eyes (verified t=430s). The three emotional inserts now keep composed,
+  // open eyes — the lid channel drops one step at face-cam only.
+  pose.lid = Math.max(0, pose.lid - 0.08);
   const vel = { lean: 0, rootY: 0, rAL: 0, rAU: 0 };
   // vignette-free key pool keeps the face plane bright (U7 law holds here too)
   tagGraphic('figure', () => drawStickman(ctx, W * 0.5, groundY, rigScale, t, {

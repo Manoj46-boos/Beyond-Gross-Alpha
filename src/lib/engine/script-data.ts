@@ -87,20 +87,42 @@ export const SCRIPT: ChapterSpec[] = [
         scene: { type: 'gapBars', sceneKey: 'c0-gap', closeup: { x: 180, y: 300, w: 1680, h: 500 } },
       },
       {
-        vo: 'Today: the four levers that close the gap, the real numbers behind each one, and where the tax-alpha industry is selling you something — because some of it is.',
+        // REVIEW FIX (AN-2/U9) — the 12.8s single-sentence hold splits: same
+        // words, punctuation becomes the beat boundary, VO length unchanged.
+        vo: 'Today: the four levers that close the gap.',
         pauseAfter: 320,
         voStyle: 'neutral',
         scene: { type: 'host', sceneKey: 'c0-intro', headline: 'Four levers. Real numbers. Both sides.', kicker: 'Episode 3 · After-Tax Returns', gesture: 'present', entrance: 'walk', walkMs: 4200, companion: { kind: 'coin' } },
+      },
+      {
+        vo: 'The real numbers behind each one, and where the tax-alpha industry is selling you something.',
+        pauseAfter: 320,
+        voStyle: 'neutral',
+        scene: { type: 'host', sceneKey: 'c0-intro-a', headline: 'Four levers. Real numbers. Both sides.', kicker: 'Episode 3 · After-Tax Returns', gesture: 'count', companion: { kind: 'coin' } },
+      },
+      {
+        vo: 'Because some of it is.',
+        pauseAfter: 320,
+        voStyle: 'reveal',
+        scene: { type: 'host', sceneKey: 'c0-intro-b', headline: 'Four levers. Real numbers. Both sides.', kicker: 'Episode 3 · After-Tax Returns', gesture: 'present', companion: { kind: 'coin' } },
       },
       {
         // UP-6 (report): mid-beat sceneKey split — the intro becomes TWO
         // compositions (the levers, then the stay-to-the-end contract) with a
         // hard group cut between them. Same words, same total runtime — the
         // 24.9s single-layout hold the pacing gate flagged is gone.
-        vo: 'Stay to the end for five questions to ask whoever manages your money, and the one case where the best tax strategy is to do nothing at all.',
-        pauseAfter: 420,
+        // REVIEW FIX (AN-2/U9) — the stay-to-the-end contract splits at its
+        // comma: promise sentence, then the no-case sentence.
+        vo: 'Stay to the end for five questions to ask whoever manages your money.',
+        pauseAfter: 320,
         voStyle: 'neutral',
         scene: { type: 'host', sceneKey: 'c0-intro2', headline: 'Five questions. One honest test.', kicker: 'Episode 3 · After-Tax Returns', gesture: 'count' },
+      },
+      {
+        vo: 'And the one case where the best tax strategy is to do nothing at all.',
+        pauseAfter: 420,
+        voStyle: 'reveal',
+        scene: { type: 'host', sceneKey: 'c0-intro2b', headline: 'Five questions. One honest test.', kicker: 'Episode 3 · After-Tax Returns', gesture: 'count' },
       },
     ],
   },
@@ -183,11 +205,28 @@ export const SCRIPT: ChapterSpec[] = [
     title: 'The Anatomy of Tax Drag',
     beats: [
       {
-        vo: "Schwab's Center for Financial Research modeled a portfolio earning six percent in capital gains, held thirty years, taxed at top federal rates — forty point eight percent on short-term gains, twenty-three point eight on long-term. That's the thirty-seven percent top bracket plus the three-point-eight investment-income surtax.",
+        // REVIEW FIX (AN-2/U9) — the 11.7s/state pair splits at the sentence
+        // boundary AND the long model sentence splits at its own clauses
+        // (same words; punctuation becomes the beat boundary).
+        vo: "Schwab's Center for Financial Research modeled a portfolio earning six percent in capital gains, held thirty years.",
         pauseAfter: 320,
         voStyle: 'calm',
         source: S3,
         scene: { type: 'taxRates', sceneKey: 'c3-rates', closeup: { x: 140, y: 290, w: 1640, h: 560 } },
+      },
+      {
+        vo: 'Taxed at top federal rates: forty point eight percent on short-term gains, twenty-three point eight on long-term.',
+        pauseAfter: 320,
+        voStyle: 'calm',
+        source: S3,
+        scene: { type: 'taxRates', sceneKey: 'c3-rates-a', closeup: { x: 140, y: 290, w: 1640, h: 560 } },
+      },
+      {
+        vo: "That's the thirty-seven percent top bracket plus the three-point-eight investment-income surtax.",
+        pauseAfter: 320,
+        voStyle: 'calm',
+        source: S3,
+        scene: { type: 'taxRates', sceneKey: 'c3-rates-b', closeup: { x: 140, y: 290, w: 1640, h: 560 } },
       },
       {
         // UP-6 (report): the California sentence becomes its own composition —
@@ -485,12 +524,22 @@ export const SCRIPT: ChapterSpec[] = [
         // full ink, stage 0) and the verdict sentence (c7-ls2b — verdict-full
         // composition from sentence 0 via phaseLS/stageLS). Same words; the
         // em-dash becomes the beat boundary, so VO length is unchanged.
-        vo: 'The engineering is real: a peer-reviewed 2020 study in the Financial Analysts Journal found the structure more tax-efficient than comparable long-only active strategies.',
-        pauseAfter: 380,
+        // REVIEW FIX (AN-2/U9) — the 12.1s single-sentence hold splits at the
+        // colon: the claim, then the study sentence (same words).
+        vo: 'The engineering is real.',
+        pauseAfter: 320,
         voStyle: 'reveal',
         source: S21,
         gestures: { 0: 'sweep' },
-        scene: { type: 'longShort', sceneKey: 'c7-ls2', closeup: { x: 90, y: 300, w: 1760, h: 480 }, editMap: [1] },
+        scene: { type: 'longShort', sceneKey: 'c7-ls2', closeup: { x: 90, y: 300, w: 1760, h: 480 } },
+      },
+      {
+        vo: 'A peer-reviewed 2020 study in the Financial Analysts Journal found the structure more tax-efficient than comparable long-only active strategies.',
+        pauseAfter: 380,
+        voStyle: 'reveal',
+        source: S21,
+        gestures: { 0: 'explain' },
+        scene: { type: 'longShort', sceneKey: 'c7-ls2-a', closeup: { x: 90, y: 300, w: 1760, h: 480 }, editMap: [1] },
       },
       {
         vo: 'And later simulations found the tax benefit can be worth more than double the pre-tax return it sacrifices.',
@@ -504,18 +553,45 @@ export const SCRIPT: ChapterSpec[] = [
         // U8-2 (visual review Part 3) — the 13.9s/state hold splits: the setup
         // sentence keeps the panel beat, and the base-case verdict sentence
         // gets its own cut with the verdict stage (panel + coin) from si 0.
-        vo: 'But in April 2026, Elm Wealth — the quant firm founded by Victor Haghani of Long-Term Capital Management fame — ran the numbers on the typical pitch.',
+        // REVIEW FIX (AN-2/U9) — the 12.0s single-sentence hold splits at the
+        // first em-dash (same words; the dash becomes the beat boundary).
+        vo: 'But in April 2026, Elm Wealth.',
         pauseAfter: 320,
         voStyle: 'reveal',
         source: S19,
         scene: { type: 'elmVerdict', sceneKey: 'c7-elm', editMap: [2] },
       },
       {
-        vo: 'Base case: fees consumed more than half the tax benefit, and the investor ended with a lower after-tax expected return than if she had just sold the stock, paid the tax, and bought an index fund.',
+        vo: 'The quant firm founded by Victor Haghani of Long-Term Capital Management fame ran the numbers on the typical pitch.',
         pauseAfter: 320,
         voStyle: 'reveal',
         source: S19,
-        scene: { type: 'elmVerdict', sceneKey: 'c7-elm-b', stageElm: 2, editMap: [0] }, // U8-2 — verdict panel + coin from sentence 0
+        gestures: { 0: 'explain' },
+        scene: { type: 'elmVerdict', sceneKey: 'c7-elm-a', editMap: [2] },
+      },
+      {
+        // REVIEW FIX (AN-2/U9) — the 15.8s/state worst case splits at the
+        // report's own split point ('...than if she had just sold the stock,'):
+        // same words; the comma becomes the beat boundary, VO length unchanged.
+        vo: 'Base case: fees consumed more than half the tax benefit.',
+        pauseAfter: 320,
+        voStyle: 'reveal',
+        source: S19,
+        scene: { type: 'elmVerdict', sceneKey: 'c7-elm-b', stageElm: 2, editMap: [0] },
+      },
+      {
+        vo: 'And the investor ended with a lower after-tax expected return than if she had just sold the stock.',
+        pauseAfter: 320,
+        voStyle: 'reveal',
+        source: S19,
+        scene: { type: 'elmVerdict', sceneKey: 'c7-elm-b1', stageElm: 2, editMap: [0] },
+      },
+      {
+        vo: 'Paid the tax, and bought an index fund.',
+        pauseAfter: 320,
+        voStyle: 'reveal',
+        source: S19,
+        scene: { type: 'elmVerdict', sceneKey: 'c7-elm-b2', stageElm: 2, editMap: [0] },
       },
       {
         // UP-6 (report): the coin-flip payoff sentence is its own cut — the

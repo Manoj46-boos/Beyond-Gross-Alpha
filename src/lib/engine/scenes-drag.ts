@@ -1003,8 +1003,18 @@ export function signatureCurveScene(g: SceneCtx): void {
     // and stays held through the closing sentences.
     hold: {
       size: 300,
-      draw: (c, sz) => {
+      draw: (c, sz, enter2, at) => {
         const h = sz * 0.36;
+        // REVIEW FIX (CA-3) — the plate FLIES from the chart badge's position
+        // to the palm: the old hand-off faded the badge in place and popped
+        // the plate at the figure, so the film's hero number teleported
+        // between alternation samples (verified t≈410→420s).
+        if (enter2 < 1 && at) {
+          const ease = easeOutCubic(clamp01(enter2));
+          const bx0 = chartX + chartW - 260 + 165, by0 = chartY + 60 + 55; // the chart badge's centre
+          c.translate((bx0 - at.x) * (1 - ease), (by0 - at.y) * (1 - ease));
+          c.globalAlpha *= 0.25 + 0.75 * ease;
+        }
         glassCard(c, -sz / 2, -h / 2, sz, h, { r: 14, goldEdge: true });
         goldFillText(c, '$5.1M', -sz / 2 + 26, 6, 44, 800, FONT_DISPLAY);
         setFont(c, 22, 700, FONT_UI);
@@ -1081,8 +1091,12 @@ export function benchmarkBarScene(g: SceneCtx): void {
     ctx.fillStyle = hotZone === 1 ? PALETTE.goldBright : PALETTE.ink;
     ctx.fillText('Most pitches can’t.', x + 8, 610);
     ctx.restore();
-    // R-02 — the verdict is the hot zone from sentence 3: fresh gold edge
-    if (hotZone === 1) {
+    // R-02 — the verdict is the hot zone from sentence 3: fresh gold edge.
+    // REVIEW FIX (MG-5) — the ring/ping/sweep wait for the verdict card to
+    // be fully entered (compA >= 1): the old gate fired the gold ring at
+    // its left edge while the card was still fading in — a ring marking
+    // empty space (verified t≈1290s on the shipped sweep).
+    if (hotZone === 1 && compA >= 1) {
       ctx.save();
       ctx.globalAlpha = 0.22 + 0.5 * fresh;
       ctx.strokeStyle = PALETTE.goldBright;
@@ -1109,7 +1123,7 @@ export function benchmarkBarScene(g: SceneCtx): void {
     seed: 44,
     mood: 'neutral',
     mode: 'point',
-    hold: { size: 280, draw: (c, sz, enter2) => {
+    hold: { size: 200, draw: (c, sz, enter2) => { // REVIEW FIX (MG-3) — 200px plate clears the figure
       const h = sz * 0.36;
       glassCard(c, -sz / 2, -h / 2, sz, h, { r: 14, goldEdge: true });
       goldFillText(c, '0.3%/yr', -sz / 2 + 26, 6, 44, 800, FONT_DISPLAY);
@@ -1120,7 +1134,7 @@ export function benchmarkBarScene(g: SceneCtx): void {
     } },
     holdWhen: (si2) => si2 >= 3,
     holdCatchSi: 3,
-    holdRestDy: 130, // U8 touch-up (review) — the caught card sits at chest height, clear of the face
+    holdRestDy: 60, // REVIEW FIX (MG-3) — with the figure-clear anchor the plate parks in the gutter, clear of row labels and the takeaway
     impactNear: (pxs: number) => nearLanding(pxs, [x + w * 0.60], [1250], t),
     // S3 (frame-quality audit) — both bar rows are DECLARED obstacles: the
     // gold laser sliced horizontally through the benchmark fill with the

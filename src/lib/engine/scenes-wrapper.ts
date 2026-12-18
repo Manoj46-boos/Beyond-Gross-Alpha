@@ -428,13 +428,19 @@ export function distribBarsScene(g: SceneCtx): void {
         const near = Math.min(Math.abs(px + ROD_PX - tipMut), Math.abs(px + ROD_PX - tipE)) < 140;
         return near ? (t >= 2250 ? 2250 : t >= 1250 ? 1250 : undefined) : undefined;
       },
-      focal: (si) => (si <= 1 ? { x: x + w - 70, y: si === 0 ? 460 : 650 } : { x: tipEtf + 150, y: 640 }),
+      // REVIEW FIX (MG-3) — the verdict sentences need no pointer: the plate
+      // IS the datum (caught, in-hand). A null focal keeps the stance in the
+      // left gutter so the caught plate never reaches the row labels.
+      focal: (si) => (si <= 1 ? { x: x + w - 70, y: si === 0 ? 460 : 650 } : null),
       // U6 (frame-quality audit) — the scoreboard's hero pair is CAUGHT: at
       // the "structural moat" sentence (si 3) the 57% vs 6% plate falls into
       // the cupped palm and holds for the rest of the beat.
-      hold: { size: 320, draw: (c, sz) => heroPlate(c, sz, '57% vs 6%', 'DISTRIBUTIONS, 2025') },
+      hold: { size: 200, draw: (c, sz) => heroPlate(c, sz, '57% vs 6%', 'DISTRIBUTIONS, 2025') },
       holdWhen: (si) => si >= 3, holdCatchSi: 3,
-      holdRestDy: 180, // the caught plate sits at belly height, clear of the face (the U8 touch-up law)
+      // REVIEW FIX (MG-3) — plate 200px at hip height: the old 320px plate
+      // rendered ON the presenter's chest (verified t≈920s). The smaller
+      // plate clears torso, both bar rows and the verdict card.
+      holdRestDy: 150,
     });
   }
 }

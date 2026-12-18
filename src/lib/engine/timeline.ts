@@ -174,9 +174,14 @@ export function buildTimeline(manifest: AudioManifest, fps: number): Timeline {
   // SD-4 (premium review) — the glass ping fires at the sentence that carries
   // the number (first digit-bearing sentence, +80ms), not at a fixed beat
   // offset that can miss the visual landing by ~1s.
+  // U6 (review Part 3) — EVERY chart-bearing scene joins the ping schedule:
+  // the mix's measured SFX density was ~7 transients/min while the eye gets a
+  // visual event every 2-5s; the ear now keys the same cadence.
+  const DING_SCENES = ['gapBars', 'growthCurves', 'signatureCurve', 'distribBars', 'eraBars', 'waterfall', 'statCards',
+    'taxRates', 'turnoverBars', 'bpsCompare', 'vendorCompare', 'decayCurve', 'diDecay', 'heartbeat', 'characterMatrix'];
   const dataDingTimes: number[] = [];
   for (const b of beats) {
-    if (['gapBars', 'growthCurves', 'signatureCurve', 'distribBars', 'eraBars', 'waterfall', 'statCards'].includes(b.beat.scene.type)) {
+    if (DING_SCENES.includes(b.beat.scene.type)) {
       let dingAt = b.startMs + 1400;
       for (const sen of b.sentences) {
         const hasNum = sen.words.some((w) => /\d|\$|percent|million|billion|thousand/i.test(w.w));

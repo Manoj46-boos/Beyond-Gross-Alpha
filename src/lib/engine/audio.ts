@@ -245,7 +245,11 @@ function normalizeLufs(L: Float32Array, R: Float32Array, sr: number, targetLufs 
   const meanSq = sum / Math.max(1, count);
   const lufs = -0.691 + 10 * Math.log10(Math.max(1e-9, meanSq));
   let gainDb = Math.min(12, Math.max(-12, targetLufs - lufs));
-  const gain = Math.pow(10, gainDb / 10);
+  // REVIEW FIX (SD-2) — amplitude gain uses the 20*log10 convention: the old
+  // `gainDb / 10` exponent squared the intended gain (a +6 dB correction
+  // applied x3.98 instead of x2.0), then the peak clamp re-normalized, so
+  // delivered loudness drifted off the -14 LUFS target run to run.
+  const gain = Math.pow(10, gainDb / 20);
   let peak = 0;
   for (let i = 0; i < L.length; i++) {
     L[i] *= gain; R[i] *= gain;

@@ -988,7 +988,7 @@ function drawFace(
     // sclera rendered as CLOSED eyes on all three emotional inserts. At the
     // close-up rig the lid floor drops to 0.06, the aperture reopens to
     // 0.096R, and the sclera becomes a true off-white — open, composed eyes.
-    const lidEff = Math.max(lid, faceScale > 1.25 ? 0.06 : 0.10);
+    const lidEff = Math.max(lid, faceScale > 1.25 ? 0.03 : 0.10); // REVIEW FIX (CA-4) — face-cam lid floor 0.06→0.03 kills the weary-read class
     const openH = R * (lo ? 0.070 : (faceScale > 1.25 ? 0.096 : 0.078)) * (1 - lidEff * 0.92) * (1 + surprise * 0.5);
     ctx.beginPath();
     ctx.ellipse(ex, eyeY, R * 0.165, Math.max(0.6, openH), 0, 0, Math.PI * 2);
@@ -2166,7 +2166,11 @@ function drawHand(
   }
   // suit value (0.42→0.55): a bright cream blob beside a dark torso read as
   // a rubber glove; now it stays subordinate to the near hand.
-  const fk = hexLerp(SKIN.lit, SKIN.dark, near ? 0.45 : 0.66); // HAND VALUE FIX (BGA frame review): cream-on-dark-suit read as rubber gloves at every scale; shaded skin keeps the hands subordinate to the face
+  // REVIEW FIX (CD-1/U7) — hand value pass: at scene rigs (~26-34px hands)
+  // the old fk 0.45/0.66 read as a pale rubber-glove fin on the navy sleeve
+  // (verified t=70s and t=540s at 100% pixels). Shaded values keep the hands
+  // subordinate to the suit while the two-tone fingers still separate volumes.
+  const fk = hexLerp(SKIN.lit, SKIN.dark, near ? 0.62 : 0.78);
   ctx.lineCap = 'round';
   // FIX C4 — two-value finger separation: every capsule is drawn twice, a
   // warm shadow pass under a lit pass, so adjacent fingers read as separate
@@ -2223,7 +2227,9 @@ function drawHand(
       twoTone(-size * 0.05, size * 0.26, size * 0.30, size * 0.02, size * 0.58, size * 0.20, size * 0.34);
       // knuckle mass where the curl meets the palm — one value step darker so
       // the half-curl reads as a hand shadow, not a ping-pong ball
-      ctx.fillStyle = hexLerp(fk, SKIN.deep, 0.35);
+      // REVIEW FIX (CD-1/U7) — knuckle mass 0.35→0.5: at data rigs the paler
+      // mass read as the ping-pong-ball half of the glove blob (t=70s crop).
+      ctx.fillStyle = hexLerp(fk, SKIN.deep, 0.5);
       ctx.beginPath();
       ctx.ellipse(size * 0.10, size * 0.06, size * 0.36, size * 0.30, 0, 0, Math.PI * 2);
       ctx.fill();

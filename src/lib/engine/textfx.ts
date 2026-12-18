@@ -6,7 +6,7 @@
 
 import { PALETTE, rgba, setFont, roundRect, glassCard, wrapText, FONT_DISPLAY, FONT_UI, fitText, goldRule, diamond, hexLerp, drawAlphaGlyph, tagGraphic, goldFillText } from './theme';
 import { clamp01, easeOutCubic, easeInOutSine, springTo, hash01, hashStr } from './easing';
-import { goldDust } from './fx';
+import { goldDust, camState } from './fx'; // REVIEW FIX — the chapter chrome clamps in SCREEN space (the camera transform moves it)
 
 // ── captions ─────────────────────────────────────────────────────────────────
 export interface CaptionWord { t: number; d: number; w: string; }
@@ -320,7 +320,16 @@ export function drawChapterCard(
   try { (ctx as any).letterSpacing = '7px'; } catch { /* noop */ }
   ctx.fillStyle = PALETTE.gold;
   ctx.textAlign = 'center';
-  ctx.fillText(`PART ${index + 1}`, cx, cy - 180);
+  // REVIEW FIX (gate round 4) — the PART label clamps inside the 40px frame
+  // margin: chapter timing shifts (the AN-2 beat splits) moved one label's
+  // measured bbox to x(1802..1881) at t=821s — 1px past the 1880 line.
+  // REVIEW FIX (gate round 4, v2) — SCREEN-space clamp: the card chrome draws
+  // inside the camera transform, so a design-space clamp is not enough (the
+  // close phase pushed the label bbox to screen x(1802..1881) at t=821s).
+  const _sC = camState.scale || 1;
+  const _sx = 960 + camState.dx + (cx - 960) * _sC;
+  const _cxD = _sx > 1874 ? cx + (1874 - _sx) / _sC : cx;
+  ctx.fillText(`PART ${index + 1}`, _cxD, cy - 180);
   try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
 
   // gold rules
@@ -482,7 +491,10 @@ export function statementAnchor(
     try { (ctx as any).letterSpacing = '6px'; } catch { /* noop */ }
     ctx.fillStyle = rgba(PALETTE.gold, 0.75);
     ctx.textAlign = 'right';
-    ctx.fillText(`PART ${num}`, W - m - 24, H * 0.24);
+    // REVIEW FIX (gate round 4) — the ghost kicker clamps inside the margin:
+    // with 6px letter-spacing the trailing advance reached x=1881 (1px past
+    // the 1880 line) once the beat timing shifted (AN-2 splits, t=821s).
+    ctx.fillText(`PART ${num}`, Math.min(W - m - 24, W - 120), H * 0.24);
     try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
     ctx.textAlign = 'left';
     ctx.restore();

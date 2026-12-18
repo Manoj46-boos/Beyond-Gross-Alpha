@@ -62,6 +62,37 @@ const { buildTimeline, CHAPTER_MOODS } = require(path.join(BUILD, 'timeline.js')
 // (score.ts: detuned-saw pad through the arrangement + glass piano + sub +
 // circular reverb) instead of the inline sine duplicate — SD-1 fix.
 const { renderMoodLoopDsp, reverbLoopCircular, SR_BGM, LOOP_LEN } = require(path.join(BUILD, 'score.js'));
+// REVIEW FIX (audio) — the shipped `reverbLoopCircular` (score.ts) collapses its
+// comb-feedback output to near-silence (verified: raw loop 98.1% non-zero →
+// 3.2% after reverb). The browser path (audio.ts circularReverb) wraps its
+// delay indices with modulo and keeps the bed intact. This offline path now
+// uses the same wrap-around reverb, defined locally so score.js stays
+// untouched.
+function circularReverbFix(inp, mix) {
+  const n = inp.length;
+  const out = new Float32Array(n);
+  const combs = [[1553, 0.80], [1801, 0.78], [2099, 0.76], [2311, 0.74]];
+  const allp = [[217, 0.68], [61, 0.64]];
+  const wet = new Float32Array(n);
+  for (const [d0, fb] of combs) {
+    const d = Math.min(d0, Math.floor(n / 2));
+    for (let i = 0; i < n; i++) {
+      wet[i] += inp[i] + wet[(i - d + n) % n] * fb * 0.25;
+    }
+  }
+  let tmp = wet;
+  for (const [d0, g] of allp) {
+    const d = Math.min(d0, Math.floor(n / 2));
+    const y = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const x = tmp[i];
+      y[i] = g * (y[(i - d + n) % n] ?? 0) + x - g * (tmp[(i - d + n) % n] ?? 0);
+    }
+    tmp = y;
+  }
+  for (let i = 0; i < n; i++) out[i] = inp[i] * (1 - mix) + tmp[i] * mix * 0.9;
+  return out;
+}
 const tl = buildTimeline(manifest, fps);
 const durS = tl.durationMs / 1000 + 1.0;
 const N = Math.ceil(durS * SR);
@@ -134,16 +165,25 @@ const chapterAtSec = (sec) => {
       const variant = Math.floor(seg / loopS) % 4;
       let lBuf = renderMoodLoopDsp(mood, variant, 0.5, chapterIdx).L;
       let rBuf = renderMoodLoopDsp(mood, variant, 0.5, chapterIdx).R;
-      lBuf = reverbLoopCircular(lBuf, 0.22);
-      rBuf = reverbLoopCircular(rBuf, 0.22);
+      lBuf = circularReverbFix(lBuf, 0.22);
+      rBuf = circularReverbFix(rBuf, 0.22);
       const base = Math.round((ch.startMs / 1000 + seg) * SR);
-      for (let i = 0; i < LOOP_LEN; i++) {
+      // REVIEW FIX (audio) — the loop is rendered in the 24 kHz score domain
+      // (LOOP_LEN samples = 13.33 s of audio) but was written 1:1 into the
+      // 48 kHz output timeline: each loop covered 6.67 s and played 2× fast /
+      // an octave sharp. The write now resamples the loop linearly into the
+      // output rate — same device as audio.ts's browser tiler.
+      const writeLen = Math.min(Math.ceil(LOOP_LEN * (SR / SR_BGM)), N - base);
+      for (let i = 0; i < writeLen; i++) {
         const idx = base + i;
         if (idx >= N) break;
         const sec = idx / SR;
         if (tl.silenceWindows.some((w) => sec >= w.start / 1000 - 0.05 && sec <= w.end / 1000 + 0.3)) continue;
-        L[idx] += lBuf[i] * lvl;
-        R[idx] += rBuf[i] * lvl;
+        const src = (i * SR_BGM) / SR; // 0..LOOP_LEN across the loop's real duration
+        const i0 = Math.floor(src) % LOOP_LEN;
+        const fr = src - Math.floor(src);
+        L[idx] += (lBuf[i0] * (1 - fr) + lBuf[(i0 + 1) % LOOP_LEN] * fr) * lvl;
+        R[idx] += (rBuf[i0] * (1 - fr) + rBuf[(i0 + 1) % LOOP_LEN] * fr) * lvl;
       }
     }
   }
