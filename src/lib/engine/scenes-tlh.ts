@@ -316,7 +316,7 @@ export function iraSplitScene(g: SceneCtx): void {
 // ── location value (30 vs 45+ bps) ───────────────────────────────────────────
 export function bpsCompareScene(g: SceneCtx): void {
   const { ctx, W, t } = g;
-  paintStage(ctx, W, g.H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 } }); // U5 (audit) — gold key pool so the figure separates from the room
+  paintStage(ctx, W, g.H, t, { furnitureDim: true, keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'Real money — but modest, and capped', W * 0.10, 220, W * 0.8, t / 2400, { kickerText: 'Lever 1 · What it’s worth' });
   // AUDIT §3.2 — D17 sentence-cadence wiring: sentence 1 walks the Vanguard
   // bar, 2 the Goldman bar, 3+ the capped-note — the listening element lifts,
@@ -1118,7 +1118,7 @@ export function wealthfrontCaseScene(g: SceneCtx): void {
 // ── decay curve (tax alpha decays) ───────────────────────────────────────────
 export function decayCurveScene(g: SceneCtx): void {
   const { ctx, W, t } = g;
-  paintStage(ctx, W, g.H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 } }); // U5 (audit) — gold key pool so the figure separates from the room
+  paintStage(ctx, W, g.H, t, { furnitureDim: true, keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 } }); // U5 (audit) — gold key pool so the figure separates from the room
   panelTitle(ctx, 'Tax alpha decays — deferral, not forgiveness', W * 0.10, 220, W * 0.8, t / 2400, { kickerText: 'Lever 2 · The catch' });
   // AUDIT R-02 — D17 sentence-cadence wiring, full walk: sentence 0 owns the
   // ~8% annotation, sentences 1-2 walk the decay curve itself (the ping

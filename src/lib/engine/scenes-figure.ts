@@ -113,6 +113,8 @@ export function resetPointerProbe(): void {
 }
 
 export interface FigureOpts {
+  /** UP-V9 (F-SB2) — per-scene rim-light gain override (0..1). */
+  rimBoost?: number;
   /** focal target per playing sentence (screen coords); null = idle stance */
   focal: (sentenceIdx: number) => { x: number; y: number } | null;
   mode?: 'point' | 'present';
@@ -985,13 +987,22 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   const datumMoved = !!(prevFocal && focal && Math.hypot(focal.x - prevFocal.x, focal.y - prevFocal.y) > 40);
   const inTransit = datumMoved && (sentenceT ?? 1e9) < LOOK_LEAD_MS;
   const hideRodNow = (laserOn && !beamClean && !rodKept) || rodCrossesObstacle || rodUnsafe || pointerMisaimed || inTransit;
+  // UP-V9 (premium pack) — PARKED ROD: when the laser owns the sight line and
+  // the beam actually renders, the hand keeps a short parked baton (18 local)
+  // instead of an empty pointing paddle. Misaim/unsafe/transit classes keep the
+  // full hide (an instrument aimed at nothing is the worse defect).
+  // UP-V9 r2 (F-CR3) — transit parks the baton too: a short 18-unit baton at
+  // the hand crosses no text, so the hand never reads empty mid-travel (the
+  // rod-aims-at-sky sweep, turnoverBars t≈310.3s).
+  const rodParked = (hideRodNow && laserOn && beamClean && !pointerMisaimed && !rodUnsafe) || inTransit;
   tagGraphic('figure', () => drawStickman(ctx, px, groundY, rigScale, t, {
     pose: walking ? walking.pose : pose,
     faceScale: 1.55, // U2-2 data-rig face floor 1.45 → UP-D (visual review) 1.55: glasses+hair must survive 320px thumbnails on the ~70% of runtime the figure spends at this rig; still far from the chibi read
     reflection: true,
-    rimBoost: 0.26, // U2-1 (visual review Part 3) — rim raise 0.12→0.26 completes the suit value lift: the figure becomes the brightest saturated object in data frames
+    rimBoost: opts.rimBoost ?? 0.26, // U2-1 (visual review Part 3) — rim raise 0.12→0.26 completes the suit value lift; UP-V9: scenes may raise it (the cold-open hook lights its presenter harder)
     vel,
     hideRod: hideRodNow, // P-1 one-pointer + U1-3 title protection + U6-1 off-frame guard + UP-V1 misaim law
+    rodParked, // UP-V9 — the hand never reads empty while the beam carries the line
     rodGold: true, // U-14 — data scenes carry the gold chart-layer instrument; the ivory baton stays the chapter-card prop
     rodExtend: rodExtendLocal, // CR-1/U2 — the rod bridges the wrist→datum gap itself
     impactT: holding && holdAge >= 0 && holdAge < 900

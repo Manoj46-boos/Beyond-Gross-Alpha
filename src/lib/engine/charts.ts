@@ -6,7 +6,7 @@
 
 import {
   PALETTE, rgba, setFont, wrapText, glassCard, goldFillText, chip, roundRect, fitText, FONT_DISPLAY, FONT_UI,
-} from './theme';
+, HEADLINE_RECTS } from './theme';
 import { clamp01, easeOutCubic, easeOutBack, easeInOutCubic, fmtMoney, fmtComma, hash01 } from './easing';
 import { glowLine, impactRing, impactPuff } from './fx';
 
@@ -49,6 +49,9 @@ export function panelTitle(
   const lines = wrapText(ctx, text, maxW, size, 700, FONT_DISPLAY);
   // [REVIEW-HARNESS compat] publish the measured title rect (main's beam/margin
   // laws read it); null-able — scenes without a title keep it null.
+  // UP-V9 r2 (F-CP1/U-06) — the SAME rect now feeds the headline registry so
+  // the camera guard covers panelTitle scenes during close phases too.
+  HEADLINE_RECTS.cur.push(LAST_TITLE_RECT);
   {
     setFont(ctx, size, 700, FONT_DISPLAY);
     let wmax = 0;
@@ -274,7 +277,7 @@ export function lineChart(ctx: CanvasRenderingContext2D, o: LineChartOpts): void
       ctx.moveTo(ax, ay - 10);
       ctx.lineTo(clampNum(ax, bx + 8, bx + bw - 8), by + bh + (by > ay ? -4 : 4) * -1);
       ctx.strokeStyle = rgba(TONE_HEX[a.tone || 'gold'], 0.6);
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 2.0; // UP-V9 (F-AR2) — annotation connector carries data
       ctx.stroke();
       ctx.restore();
       ctx.textAlign = 'left';
@@ -538,7 +541,7 @@ export function waterfall(
       ctx.lineTo(cx + stepW - bw / 2 - 6, yTop);
       ctx.strokeStyle = rgba(PALETTE.inkSoft, 0.3);
       ctx.setLineDash([4, 5]);
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 2.0; // UP-V9 (F-AR2)
       ctx.stroke();
       ctx.setLineDash([]);
     }
@@ -615,7 +618,7 @@ export function dotGrid(
       ctx.beginPath();
       ctx.arc(cx, cy, r * 2.5, 0, Math.PI * 2);
       ctx.strokeStyle = rgba(PALETTE.gold, 0.4 * appear);
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 2.0; // UP-V9 (F-AR2)
       ctx.stroke();
     } else {
       ctx.beginPath();

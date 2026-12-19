@@ -255,6 +255,15 @@ export function gradientFill(ctx: CanvasRenderingContext2D, x: number, y: number
 /** gold text with a subtle vertical sheen (for hero numerals) */
 export function goldFillText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, weight = 700, family = FONT_DISPLAY, align: CanvasTextAlign = 'left'): void {
   setFont(ctx, size, weight, family);
+  // UP-V9 r2 (F-CP1/U-06) — display-size gold text joins the headline registry:
+  // the camera guard then holds its LEFT and TOP margins at any zoom (the
+  // fiveQuestions headline "Ask whoever manages your money." was clipped at
+  // the frame edge during close phases because this path never registered).
+  if (size >= 44) {
+    const wG = ctx.measureText(text).width;
+    const xG = align === 'center' ? x - wG / 2 : align === 'right' ? x - wG : x;
+    HEADLINE_RECTS.cur.push({ x: Math.max(8, xG - 6), y: Math.max(8, y - size), w: wG + 12, h: size * 1.2 + 8 });
+  }
   ctx.textAlign = align;
   const g = ctx.createLinearGradient(0, y - size * 0.8, 0, y + size * 0.15);
   g.addColorStop(0, PALETTE.goldPale);
@@ -356,6 +365,14 @@ export function kicker(ctx: CanvasRenderingContext2D, text: string, x: number, y
   ctx.save();
   ctx.globalAlpha = alpha;
   setFont(ctx, size, 700, FONT_UI);
+  // UP-V9 r2 (F-CP1/U-06) — kickers register as well: the t≈365s top clip cut
+  // "ACT II · MECHANICS" mid-word because the camera guard never saw this rect.
+  {
+    try { (ctx as any).letterSpacing = '6px'; } catch { /* noop */ }
+    const wK = ctx.measureText(text.toUpperCase()).width + text.length * 6;
+    try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
+    HEADLINE_RECTS.cur.push({ x: Math.max(8, x - 6), y: Math.max(8, y - size), w: wK + 12, h: size * 1.25 + 8 });
+  }
   try { (ctx as any).letterSpacing = '6px'; } catch { /* not supported */ }
   ctx.fillStyle = PALETTE.goldBright; // [B5 fix] kickers move gold → goldBright: #D4AF37 at 26-28px on the navy room measured ≈4:1 (below the AA small-text bar the film otherwise respects); #E9C766 measures ≈7:1 — the label survives phone brightness (benchmark: all text readable on a phone)
   ctx.fillText(text.toUpperCase(), x, y);
@@ -393,12 +410,23 @@ export function takeaway(
   ctx.restore();
 }
 
+// UP-V9 (premium pack) — headline rect registry: every serif headline records
+// its design-space rect each frame; the director's camera guard keeps the
+// leftmost/topmost registered text inside the frame margin at any zoom. (The
+// t≈365 "ACT II" top clip and the t≈1305 "Ask" left clip were this class.)
+export const HEADLINE_RECTS = { prev: [] as ContentBox[], cur: [] as ContentBox[] };
+
 /** serif scene headline (the AURUM editorial headline) */
 export function headline(
   ctx: CanvasRenderingContext2D, text: string, x: number, y: number,
   maxW: number, size: number, alpha: number, color = PALETTE.ink, weight = 700, family = FONT_DISPLAY
 ): number {
   const lines = wrapText(ctx, text, maxW, size, weight, family);
+  if (alpha > 0.3) {
+    setFont(ctx, size, weight, family);
+    const wMax = Math.max(...lines.map((ln) => ctx.measureText(ln).width));
+    HEADLINE_RECTS.cur.push({ x: Math.max(8, x - 6), y: Math.max(8, y - size), w: wMax + 12, h: lines.length * size * 1.18 + 8 });
+  }
   ctx.save();
   ctx.globalAlpha = alpha;
   setFont(ctx, size, weight, family);

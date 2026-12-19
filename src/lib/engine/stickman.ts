@@ -195,7 +195,12 @@ export function armIk(
   const cosA = clamp((lenU * lenU + d * d - lenL * lenL) / (2 * lenU * d), -1, 1);
   const a1 = Math.acos(cosA) / D2R;
   const cosElbow = clamp((lenU * lenU + lenL * lenL - d * d) / (2 * lenU * lenL), -1, 1);
-  const elbowInterior = Math.acos(cosElbow) / D2R;   // interior elbow angle
+  let elbowInterior = Math.acos(cosElbow) / D2R;   // interior elbow angle
+  // UP-V9 (premium pack) — BEND FLOOR: near full extension the solve produced
+  // interior angles up to ~178°, which drew the classic board-straight pointing
+  // rod (turnoverBars t≈310s). The elbow keeps >=25° of bend on every pose the
+  // carriage solve makes; only deliberate fullExtend beats straighten past it.
+  if (!fullExtend) elbowInterior = Math.min(elbowInterior, 155);
   const aU = base - a1 * bend;
   const aL = (180 - elbowInterior) * bend;           // relative forearm bend — closes the triangle
   return { aU, aL };
@@ -818,7 +823,7 @@ function drawFace(
   ridge.addColorStop(1, 'rgba(92,72,52,0.05)');
   ctx.fillStyle = ridge;
   ctx.fillRect(-R * 0.66, eyeY - 14 * k, R * 1.32, 11 * k);
-  if (true) { // [REVIEW FIX F-20/U4] the brow highlight joins the 'lo' gate's kept channels — brows keep full gain below 52px heads (the report's cheapest-expression-channel law)
+  if (faceScale <= 1.25) { // UP-V9 (premium pack) — the brow-highlight arc only carries architecture at data rigs; at face-cam scale it rendered as two pale caterpillars floating ABOVE the glasses (t≈410s crop) — the close-up drops it and the real brows own the ridge.
     // [E2 fix] the highlight joins the HAIR family (was warm skin-tone 232,208,178 — it rendered as the pale yellow arcs floating above the glasses on the face-cam, review Exhibit 2). Hair-family tint at half alpha = architecture, not a second brow.
     ctx.strokeStyle = 'rgba(142,153,172,0.20)';
     ctx.lineWidth = sw(1.1 * k);
@@ -975,14 +980,19 @@ function drawFace(
   // brows — U5/C-1 fix + FACE CALM PASS: the tapered two-pass strokes keep
   // their shape, but the lift gain drops 4.6k → 3.2k so the resting face
   // stops reading as a permanent worried arch.
-  const browLift = p.brow * 3.2 * k;
+  // UP-V9 r4 (F-CD1) — BROW SEAT, corrected: the lens top sits at
+  // eyeY - (0.01 + 0.155)R ≈ eyeY - 3.5k, so the natural brow line at
+  // eyeY - 7.4k floats 4k above the rims — the "two caterpillars above the
+  // glasses" read on every close-up. At face-cam scale the brow base moves
+  // DOWN +4.3k to rest ON the rim line (the drawn rims then overlap the brow
+  // strokes' underside, exactly like spectacles worn at the brow), and the
+  // expressive lift gain halves so even a surprised brow stays on the frame.
+  const browLift = p.brow * (faceScale > 1.25 ? 1.7 : 3.2) * k;
   ctx.lineCap = 'round';
   for (const s of [-1, 1]) {
-    const liftS = browLift + (s === 1 ? (p.browAsym ?? 0) * 4.6 * k : 0);
+    const liftS = browLift + (s === 1 ? (p.browAsym ?? 0) * (faceScale > 1.25 ? 2.4 : 4.6) * k : 0);
     const bx = s * eyeX;
-    // U5/C2 (review fix) — at face-cam scale the brows sit 1.6k lower: the
-    // close-ups read composed, not startled (the floating-wedge crop, t≈1415s)
-    const browBase = faceScale > 1.25 ? -2.6 * k : 0; // C2-r2 — deepened: the close-up rest reads composed
+    const browBase = faceScale > 1.25 ? 4.3 * k : 0; // r4 — +4.3k (down) seats the brow on the rim; the earlier -9k moved it AWAY (sign error, caught by the after-render)
     const by = eyeY - 7.4 * k - liftS + browBase + (p.brow < 0 ? p.brow * 2.2 * k : 0);
     // tail pass — outer half, thin
     // U4 (premium review) — brows join the HAIR family (#8E99AC warm
@@ -1068,26 +1078,29 @@ function drawFace(
   // nose — PROFILE FORM (shadow plane away from the key, lit plane toward it,
   // ball tip). Nostril hints only at detail 'hi' (they smudge at 'lo').
   const noseY = eyeY + 3 * k;
+  // UP-V9 — the nose planes drop ~half their alpha: at face-cam scale the two
+  // hard-edged wedges + ball rendered as a cardboard fold down the face's
+  // centre. A whisper of plane shading keeps the form without the fold.
   ctx.beginPath();
   ctx.moveTo(0.6 * k, noseY);
   ctx.quadraticCurveTo(R * 0.10, noseY + 6 * k, R * 0.082, noseY + 11 * k);
   ctx.quadraticCurveTo(0.25 * k, noseY + 12.6 * k, 0, noseY + 12.8 * k);
   ctx.closePath();
-  ctx.fillStyle = 'rgba(116,90,66,0.32)';
+  ctx.fillStyle = 'rgba(116,90,66,0.16)';
   ctx.fill();
   ctx.beginPath();
   ctx.moveTo(-0.4 * k, noseY);
   ctx.quadraticCurveTo(-R * 0.082, noseY + 6 * k, -R * 0.068, noseY + 11 * k);
   ctx.quadraticCurveTo(-0.3 * k, noseY + 13.2 * k, 0, noseY + 13.2 * k);
   ctx.closePath();
-  ctx.fillStyle = 'rgba(228,206,180,0.30)';
+  ctx.fillStyle = 'rgba(228,206,180,0.15)';
   ctx.fill();
   ctx.beginPath();
   ctx.ellipse(0, noseY + 11.2 * k, R * 0.082, R * 0.06, 0, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(150,116,86,0.36)';
+  ctx.fillStyle = 'rgba(150,116,86,0.20)';
   ctx.fill();
   if (!lo) {
-    ctx.fillStyle = 'rgba(74,56,40,0.5)';
+    ctx.fillStyle = 'rgba(74,56,40,0.30)';
     ctx.beginPath(); ctx.ellipse(-R * 0.052, noseY + 12.4 * k, R * 0.023, R * 0.016, 0.3, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.ellipse(R * 0.052, noseY + 12.4 * k, R * 0.023, R * 0.016, -0.3, 0, Math.PI * 2); ctx.fill();
   }
@@ -1172,8 +1185,8 @@ function drawFace(
   // small vocabulary of states, review E3).
   if (!p.noGlasses) {
   const lensW = R * 0.20, lensH = R * 0.155;
-  ctx.strokeStyle = 'rgba(14,20,38,0.88)';
-  ctx.lineWidth = sw(1.9 * k);
+  ctx.strokeStyle = 'rgba(14,20,38,0.78)';
+  ctx.lineWidth = sw(1.15 * k); // UP-V9 — the goggle read came from the 1.9k dark rim; real spectacles carry a hairline rim at every scale
   for (const s of [-1, 1]) {
     const ex = s * eyeX + gaze * 0.6;
     ctx.beginPath();
@@ -1197,8 +1210,12 @@ function drawFace(
   // must survive the 'lo' detail gate and the 320px thumbnail test (the
   // CHARACTER LAW's own acceptance) — at data-scene scale the old rim sat
   // at the visibility edge and the face lost its identity read.
-  ctx.strokeStyle = 'rgba(233,196,106,1.0)'; // [REVIEW FIX F-19/U4] rims 0.75 → 1.0 alpha
-  ctx.lineWidth = sw(1.6 * k); // [REVIEW FIX F-19/U4] 1.2k → 1.6k — the one gold accent registers at the data rig and survives the 320px thumbnail test
+  // UP-V9 r2 — the gold rim accent stays the signature at data rigs (thumb test)
+  // but at face-cam scale 1.6k at full alpha read as gold eyeshadow on the lens
+  // tops: the close-up draws it half as wide and 35% quieter.
+  const goldW = sw(faceScale > 1.25 ? 0.9 * k : 1.6 * k);
+  ctx.strokeStyle = `rgba(233,196,106,${faceScale > 1.25 ? 0.65 : 1.0})`;
+  ctx.lineWidth = goldW;
   for (const s of [-1, 1]) {
     const ex = s * eyeX + gaze * 0.6;
     ctx.beginPath();
@@ -1352,6 +1369,12 @@ export interface RenderOpts {
    *  scenes-figure passes hideRod:true on exactly those frames; the hand
    *  keeps its pointing pose so the wrist geometry is unchanged. */
   hideRod?: boolean;
+  /** UP-V9 (premium pack) — PARKED ROD: on laser beats where the beam carries
+   *  the sight line, the drawn instrument parks at 18 local units instead of
+   *  vanishing — the hand always holds SOMETHING (the paddle-hand read at
+   *  turnoverBars t≈310s came from hideRod with no beam). Only misaim/unsafe
+   *  classes keep the full hide. */
+  rodParked?: boolean;
   /** U-14 (audit report Part 3 upgrade b) — the pointer restyles as part of the
    *  DATA layer on chart scenes: ink casing + gold core, so contact reads as
    *  the chart's own marker. The ivory baton stays the chapter-card prop. */
@@ -2026,14 +2049,14 @@ export function drawStickman(
     // old draw stacked a hand-cock + 3° droop + a vel-lag term on top of the
     // solved axis, so the drawn rod sat up to ~15° off the solved tip — the
     // floating-baton read (tlhMechanic t≈578s, review Exhibit 3).
-    let rodG: { rodAng: number; tipP: { x: number; y: number }; buttP: { x: number; y: number }; rodW: number } | null = null;
-    if (near && (p.hand ?? 'open') === 'point' && !r.hideRod) {
-      const pLen = ROD_LEN_LOCAL + (r.rodExtend ?? 0);
+    let rodG: { rodAng: number; tipP: { x: number; y: number }; buttP: { x: number; y: number }; rodW: number; pLen: number } | null = null;
+    if (near && (p.hand ?? 'open') === 'point' && (!r.hideRod || r.rodParked)) {
+      const pLen = r.rodParked ? 18 : ROD_LEN_LOCAL + (r.rodExtend ?? 0);
       const rodAng = aU + aL - 5 + clamp((r.vel?.rAL ?? 0) * 0.08, -3, 3);
       const tipP = pt(wrist.x, wrist.y, rodAng, pLen);
       const buttP = pt(wrist.x, wrist.y, rodAng, -6);
       const rodW = Math.max(4.2, clamp(8 / scale, 2.6, 5.2));
-      rodG = { rodAng, tipP, buttP, rodW };
+      rodG = { rodAng, tipP, buttP, rodW, pLen };
       const ux = -Math.cos(rodAng * D2R), uy = Math.sin(rodAng * D2R);
       ctx.lineCap = 'round';
       ctx.strokeStyle = 'rgba(5,8,16,0.35)';
@@ -2087,7 +2110,7 @@ export function drawStickman(
     // under the hand above; this block only finishes the business end.)
     if (rodG) {
       const { rodAng, tipP, rodW } = rodG;
-      const ferS = pt(wrist.x, wrist.y, rodAng, ROD_LEN_LOCAL - rodW * 3.0);
+      const ferS = pt(wrist.x, wrist.y, rodAng, rodG.pLen - rodW * 3.0);
       ctx.strokeStyle = rgba(PALETTE.goldBright, 0.95);
       ctx.lineWidth = rodW * 1.02;
       ctx.lineCap = 'round';
@@ -2180,7 +2203,14 @@ function drawHand(
 ): void {
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate((angDeg + 90) * D2R); // local +x = along the arm axis
+  // UP-V9 r2 (F-CR2 hand frame) — ORIENTATION FIX: pt() (the rig's FK/rod
+  // convention) measures angles compass-style, 0°=down, 90°=right, so a hand
+  // angled `angDeg` must map local +x to screen (sin a, cos a) — that is
+  // rotate(90° − a), NOT rotate(a + 90°). The old +90 mirrored the palm on
+  // every raised arm: at a≈150° (present gestures, feeChips t≈180s) the palm
+  // jutted ~65° backwards off the wrist and read as a broken hand. Hanging
+  // arms (a≈0) masked the bug for years.
+  ctx.rotate((90 - angDeg) * D2R); // local +x = along the arm axis (pt() convention)
   // (FIX C6 — the cuff moved OUT of the hand transform into armDraw: it is
   // parented to the forearm end now, so follow-through can't detach it.)
   const g = ctx.createLinearGradient(-size * 0.5, 0, size * 0.8, 0);
@@ -2226,7 +2256,11 @@ function drawHand(
   // the old fk 0.45/0.66 read as a pale rubber-glove fin on the navy sleeve
   // (verified t=70s and t=540s at 100% pixels). Shaded values keep the hands
   // subordinate to the suit while the two-tone fingers still separate volumes.
-  const fk = hexLerp(SKIN.lit, SKIN.dark, near ? 0.62 : 0.78);
+  // UP-V9 (premium pack) — hand value pass 2: at scene rigs the previous 0.62/0.78
+  // mix still read as a pale rubber-glove paddle against the navy sleeve. The
+  // hand sinks one more value step toward SKIN.deep so it stays subordinate to
+  // the suit while the two-tone fingers keep their separation.
+  const fk = hexLerp(SKIN.lit, SKIN.deep, near ? 0.74 : 0.85);
   ctx.lineCap = 'round';
   // FIX C4 — two-value finger separation: every capsule is drawn twice, a
   // warm shadow pass under a lit pass, so adjacent fingers read as separate

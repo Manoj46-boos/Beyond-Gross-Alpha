@@ -159,7 +159,12 @@ function paintStageRoom(
     // 43,000 frames and returned nothing. The silhouettes now draw at 0.55
     // with a 1.8px edge — visible at one-third scale (the phone proxy),
     // still behind the horizon hairline and every scene content.
-    const mgA = 0.55;
+    // UP-V9 (F-MG1) — furnitureDim: scenes whose side panels occupy the right
+    // third pass furnitureDim so the console/rack silhouettes drop to 0.30 —
+    // the depth hint survives, the LED-dot box no longer eats the panel text
+    // (decayCurve t≈710s, longShort t≈1090s: the rack crossed "stepped up at
+    // death" / "pre-tax return it sacrifices"). Readability beats decoration.
+    const mgA = opts.furnitureDim ? 0.30 : 0.55;
     ctx.save();
     ctx.fillStyle = rgba('#0A1224', mgA);
     // console table (right third, standing on the horizon)

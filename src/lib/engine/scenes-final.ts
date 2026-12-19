@@ -41,7 +41,14 @@ export function stepUpScene(g: SceneCtx): void {
     ctx.fillStyle = PALETTE.inkMuted;
     ctx.fillText('HELD UNTIL DEATH (TAXABLE ACCOUNT)', W * 0.24 + 40, 540);
     // embedded gains row → struck through
+    // UP-V9 r2 (round-2 review, t≈1185s) — the struck gray word "wiped" and the
+    // red WIPED stamp rendered at full alpha on the SAME pixels (a garble). The
+    // word now fades to 15% as the stamp lands: the stamp replaces the word —
+    // the physical wipe, not a double render.
+    const wipeWord = 1 - 0.85 * clamp01((t - 1900) / 260);
     setFont(ctx, 40, 700, FONT_DISPLAY);
+    ctx.save();
+    ctx.globalAlpha = wipeWord;
     ctx.fillStyle = PALETTE.inkSoft;
     ctx.fillText('every embedded gain — wiped', W * 0.24 + 40, 620);
     ctx.strokeStyle = rgba(PALETTE.up, 0.9);
@@ -50,6 +57,7 @@ export function stepUpScene(g: SceneCtx): void {
     ctx.moveTo(W * 0.24 + 36, 606);
     ctx.lineTo(W * 0.24 + 660, 612);
     ctx.stroke();
+    ctx.restore();
     // [C1b fix — THE PHYSICAL METAPHOR] the wipe is a STAMP, not a line: a red
     // "WIPED" stamp slams over the embedded-gains row (shake + impact ring),
     // then "STEPPED-UP" lands in gold under it — the finance idea becomes a
@@ -287,7 +295,13 @@ export function fiveQuestionsScene(g: SceneCtx): void {
     mode: 'present',
     focal: (si) => {
       const q = si - 2;
-      if (q < 0 || q > 4) return null;
+      // UP-V9 (premium pack) — the intro sentences (si 0-1) present the
+      // HEADLINE BLOCK instead of returning null: a null focal left the poseAt
+      // pool gesture (pointcount on "the five questions") raising the arm into
+      // a full point silhouette at EMPTY space for the first ~6s of the beat
+      // (t≈1295s). Presenting the headline is a real target and a real meaning.
+      if (q < 0) return { x: W * 0.24 + 70, y: 268 };
+      if (q > 4) return null;
       return { x: W * 0.24 + 70, y: 300 + q * 92 + 42 };
     },
   });

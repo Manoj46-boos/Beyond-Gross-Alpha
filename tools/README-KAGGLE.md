@@ -23,8 +23,9 @@ cp -r /kaggle/input/render-assets/.render-assets .
 node tools/render-video.mjs --fps 30 --out /kaggle/working/episode.mp4
 ```
 
-- Measured CPU cost (audit sandbox): ~2–4 fps at 1920×1080 → the 24.4-min
-  episode (≈44k frames) is 3–4 h on one session — inside the 12 h CPU limit.
+- Measured CPU cost (audit sandbox): ~2–4 fps at 1920×1080 → the 22.8-min
+  episode (41,063 frames at 30fps, measured from buildTimeline) is 3–4 h on one
+  session — inside the 12 h CPU limit.
 - Split across 2–4 notebook workers with `--from N --to M` (frame indices),
   then `ffmpeg -f concat -i list.txt -c copy episode.mp4`.
 - The same QA gates that run in the audit run during the render

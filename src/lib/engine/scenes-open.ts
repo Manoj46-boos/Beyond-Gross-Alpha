@@ -459,6 +459,7 @@ export function coldOpenScene(g: SceneCtx): void {
   dataSceneFigure(g, 2.1, {
     seed: 30,
     mood: 'reveal',
+    rimBoost: 0.42, // UP-V9 (F-SB2) — the hook's presenter measures 79 mean luma in his region (dark suit on dark room); the rim gain rises so the brand character reads in the first 3 seconds (benchmark: the 3-second decision window)
     mode: 'present', // U2/SB-1 — panel round 2: the point solve aimed the rod off-card at the hook's arc state; the presenting palm + card pull reads correct and safe
     beamObstacles: hookObstacles,
     focal: (si: number) => hookCardEdge(si >= 2 ? H * 0.64 : H * 0.40),
@@ -859,7 +860,7 @@ export function quietBeatScene(g: SceneCtx): void {
   // quietBeat-only vignette floor (0.36): navy reads as navy, and the frame
   // climbs out of the stalled-stream band. Verified by the dark-frame probe.
   ctx.save();
-  ctx.fillStyle = rgba('#1B2742', 0.80); // UP-V2r3 (AF-12) — one more lift step: the veil was reading near-black at cell scale on the render sweep; 0.80 keeps navy as navy and clears the phone floor with margin
+  ctx.fillStyle = rgba('#1B2742', 0.55); // UP-V9 r2 (F-AR1) — 0.80 stacked with the family veils measured bg luma ~105 (washed); 0.55 lets the midnight navy read as navy while the family veil carries the floor
   ctx.fillRect(0, 0, W, H);
   ctx.restore();
   // P0-2 (BGA visual review L3) — keep the silence in the AUDIO, not the
@@ -870,14 +871,28 @@ export function quietBeatScene(g: SceneCtx): void {
   // emotional peak). (Benchmark: contrast floor on held beats.)
   const a = clamp01(t / 250) * clamp01((g.d - t) / 500);
   const w = Math.min(1180, W * 0.66);
+  // UP-V9 (F-AA1) — the hold MOVES: the card breathes (±5px sine) and a slow
+  // gold rule draws under the line, so sound-off feeds read a living frame
+  // instead of a stalled stream (benchmark: visible change every 3-5s).
+  const breatheY = Math.sin(t / 1600) * 5;
   ctx.save();
   ctx.globalAlpha = a;
-  glassCard(ctx, (W - w) / 2, H * 0.40, w, 150, { r: 18, goldEdge: true, fill: 'rgba(30,42,72,0.92)' }); // UP-V2r3 (AF-12) — the held-silence payload card steps up again: at 0.88 on the lifted room the card still merged; 0.92 on a lighter navy gives the line its own plate
+  glassCard(ctx, (W - w) / 2, H * 0.40 + breatheY, w, 150, { r: 18, goldEdge: true, fill: 'rgba(30,42,72,0.92)' }); // UP-V2r3 (AF-12) — the held-silence payload card steps up again: at 0.88 on the lifted room the card still merged; 0.92 on a lighter navy gives the line its own plate
   setFont(ctx, 56, 600, FONT_DISPLAY);
   ctx.fillStyle = PALETTE.ink;
   ctx.textAlign = 'center';
-  ctx.fillText(s.label ?? '', W / 2, H * 0.40 + 92);
+  ctx.fillText(s.label ?? '', W / 2, H * 0.40 + 92 + breatheY);
   ctx.textAlign = 'left';
+  const ruleE = clamp01((t - 600) / 1400);
+  if (ruleE > 0.01) {
+    const rw = w * 0.5 * easeOutCubic(ruleE);
+    const rg = ctx.createLinearGradient(W / 2 - rw, 0, W / 2 + rw, 0);
+    rg.addColorStop(0, rgba(PALETTE.gold, 0));
+    rg.addColorStop(0.5, rgba(PALETTE.goldBright, 0.75));
+    rg.addColorStop(1, rgba(PALETTE.gold, 0));
+    ctx.fillStyle = rg;
+    ctx.fillRect(W / 2 - rw, H * 0.40 + 128 + breatheY, rw * 2, 2.4);
+  }
   ctx.restore();
 }
 
@@ -944,22 +959,32 @@ export function finalLinesScene(g: SceneCtx): void {
   // guard (786) and 20px clear of the caption pill top (796).
   const barP = clamp01((t - 2600) / 700);
   if (barP > 0) {
-    const bw = 560, bx = (W - bw) / 2, by = H * 0.30 + 3 * 118 + 60;
+    const bw = 640, bx = (W - bw) / 2, by = H * 0.30 + 3 * 118 + 52;
     ctx.save();
     ctx.globalAlpha = barP;
-    // F32 (report): 14px/24px → 22px/28px + full ink — the film's last visual
-    // thought must survive phone size (benchmark: mobile type floor 28px)
-    roundRect(ctx, bx, by, bw * 0.72, 22, 11);
-    ctx.fillStyle = rgba(PALETTE.inkSoft, 0.35);
+    // UP-V9 (F-MG3) — the thesis bar becomes a proper mini-chart: 34px
+    // segments with the words INSIDE them (26px ink on the platinum segment,
+    // navy-deep on the gold segment) + a gold cap tick on the kept side. The
+    // film's last visual thought now reads at phone size as a chart, not a
+    // 22px strip (benchmark: mobile type floor 28px; one focal point).
+    roundRect(ctx, bx, by, bw * 0.72, 34, 17);
+    ctx.fillStyle = rgba(PALETTE.inkSoft, 0.50);
     ctx.fill();
-    roundRect(ctx, bx + bw * 0.72, by, bw * 0.28, 22, 11);
+    ctx.strokeStyle = rgba(PALETTE.ink, 0.35);
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    roundRect(ctx, bx + bw * 0.72, by, bw * 0.28, 34, 17);
     ctx.fillStyle = PALETTE.goldBright;
     ctx.fill();
-    setFont(ctx, 28, 700, FONT_UI);
+    roundRect(ctx, bx + bw * 0.72 + bw * 0.28 - 7, by - 5, 7, 44, 3);
+    ctx.fillStyle = PALETTE.goldPale;
+    ctx.fill();
+    setFont(ctx, 26, 800, FONT_UI);
     ctx.fillStyle = PALETTE.ink;
-    ctx.fillText('earned', bx, by + 40);
+    ctx.fillText('earned', bx + 22, by + 25);
+    ctx.fillStyle = '#14243F';
     ctx.textAlign = 'right';
-    ctx.fillText('kept', bx + bw, by + 40);
+    ctx.fillText('kept', bx + bw * 0.72 + bw * 0.28 - 20, by + 25);
     ctx.textAlign = 'left';
     ctx.restore();
   }

@@ -127,7 +127,10 @@ export function brokerageStatementScene(g: SceneCtx): void {
 export function feeChipsScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
   paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 } }); // U5 (audit) — gold key pool so the figure separates from the room
-  panelTitle(ctx, 'When the fee compresses, the tax work disappears', W * 0.10, 220, W * 0.8, t / 2400, {
+  // UP-V9 r2 (round-2 review) — title y 220 → 170: the presenter's head+hair
+  // (top ≈ y175 at basePx 0.108W, rig 2.1) covered the headline's first words
+  // ("When the"). The title band lifts 50px and clears the silhouette.
+  panelTitle(ctx, 'When the fee compresses, the tax work disappears', W * 0.10, 170, W * 0.8, t / 2400, {
     kickerText: 'Act I · Incentives',
   });
   // AUDIT R-02 — D17 sentence-cadence wiring: the narration walks
@@ -150,7 +153,7 @@ export function feeChipsScene(g: SceneCtx): void {
     // [REVIEW FIX F-25] when the chart sentences play (hotIdx===1) the plate
     // recedes by geometry too — 0.9 scale + deeper x — so the layout mass
     // MOVES with the narration (the film's 5-second recomposition law).
-    x: W * 0.165 + (hotIdx === 1 ? 44 : 0), y: hotIdx === 1 ? 372 : 350, w: hotIdx === 1 ? 500 : 560, h: hotIdx === 1 ? 342 : 380,
+    x: W * 0.205 + (hotIdx === 1 ? 44 : 0), y: hotIdx === 1 ? 372 : 350, w: hotIdx === 1 ? 500 : 560, h: hotIdx === 1 ? 342 : 380,
     big: '83%', label: 'advisors charging <1% on $5M+ clients by 2026', sub: 'average fees → two-thirds of a point (Cerulli)', p: clamp01((t - 40) / 420), tone: 'gold', bigSize: 96,
     alpha: hotIdx >= 0 && hotIdx !== 0 ? RECEDE.cardGlass : 1,
   });
@@ -158,14 +161,20 @@ export function feeChipsScene(g: SceneCtx): void {
   // NOT the card centre: the old (W·0.165+280, 540) centre drew its expanding
   // ring straight across the 83% numeral glyphs (verified 153.0s — read as a
   // glass crack over the number). Same anchor convention as restageHotZone.
-  if (hotIdx === 0) pingAtFocal(ctx, { x: W * 0.165 + 56, y: 322 }, g.sentenceT, 52); // G1 — ring clears the label glyphs (was y372 r96, crossed 'ADVISORS CHARGING…' t≈150s)
+  if (hotIdx === 0) pingAtFocal(ctx, { x: W * 0.205 + 56, y: 322 }, g.sentenceT, 52); // G1 — ring clears the label glyphs (was y372 r96, crossed 'ADVISORS CHARGING…' t≈150s)
   // the squeeze visual: fee arrow down, tax work fading
   // [REVIEW FIX F-16/U8] the beat's only real chart grows to the report's
   // 760×300 plot inside a 900×460 card (was 560×230 in 700×360): the claim's
   // carrier gets the frame's visual weight. The card lifts to y=300 so the
   // deeper plot keeps the S4 law — its baseline (~670) + one-line 26px foot
   // at 712 stay clear of the takeaway at 742.
-  const x2 = W * 0.475, y2 = 300;
+  // UP-V9 (F-AD1) — GEOMETRIC recomposition, not just recede: on the chart's
+  // own sentences the squeeze card slides to center-stage and widens (the
+  // layout mass actually moves — the beat's 50s hold previously differed only
+  // by plate alphas, which read as one static layout at phone size).
+  const x2 = hotIdx === 1 ? W * 0.295 : W * 0.475;
+  const chartW = hotIdx === 1 ? 1064 : 900;
+  const y2 = 300;
   // L6 (panel round 2) — the squeeze card rides the SAME early gate as the
   // plate (leaves at t−40, 360ms ramp): both sides of the frame arrive at the
   // cut together.
@@ -177,13 +186,13 @@ export function feeChipsScene(g: SceneCtx): void {
     // review fix #19 + SB-2 fix (visual audit) — the squeeze visual grows to
     // 700×360 with a 560×250 chart: the beat's only real chart was 470×200
     // inside a 640×340 card — under-scale for 1080p at phone size.
-    glassCard(ctx, x2, y2, 900, 460, { r: 18, alpha: dimSqueeze ? RECEDE.cardGlass : 1 });
+    glassCard(ctx, x2, y2, chartW, 460, { r: 18, alpha: dimSqueeze ? RECEDE.cardGlass : 1 });
     // UP-4.2 (review report) — the empty hairline becomes the DIVERGENCE CHART
     // the claim actually makes: advisory fees fall (gold) while tax-management
     // hours fall FASTER (violet, dashed) — two crossing series, grid + axes.
     const squeezePts: [number, number][] = [[0, 100], [25, 88], [50, 76], [75, 70], [100, 66]];
     lineChart(ctx, {
-      x: x2 + 70, y: y2 + 70, w: 760, h: 300, // [REVIEW FIX F-16/U8] 560×230 → 760×300
+      x: x2 + 70, y: y2 + 70, w: chartW - 140, h: 300, // [REVIEW FIX F-16/U8] 560×230 → 760×300; UP-V9: tracks the recomposed card width
       // S4-class fix (frame-quality audit) — the chart height drops 250 → 230:
       // the bottom gridline's y-label ("59") sat at baseline ~728, inside 24px
       // of the takeaway at 742 — a text-collision violation on the sweep
@@ -228,7 +237,10 @@ export function feeChipsScene(g: SceneCtx): void {
     // GATE FIX (round 2) — the enlarged chart's end-dot occupies the card's
     // right foot (x≈1711-1798), so the long chip moves UP into the clear band
     // between the panel title and the card top (y 322..376, clear of both).
-    chip(ctx, 'tax management — expensive to deliver, invisible when done', x2 + 60, 268, { size: 28, gold: true, maxW: W - (x2 + 60) - 52, alpha: hotIdx === 1 || hotIdx < 0 ? RECEDE.cardGlass : 1 }); // [REVIEW FIX F-16/U8] chip rides above the taller card (card top 300, chip 268 — between the title underline and the card)
+    // UP-V9 (F-AD1) — on the chip's own sentences the pill CENTERS as the
+    // frame's focus band (the third recomposition state); receded otherwise.
+    const chipX = hotIdx === 2 ? W * 0.5 : x2 + 60;
+    chip(ctx, 'tax management — expensive to deliver, invisible when done', chipX, 268, { size: hotIdx === 2 ? 32 : 28, gold: true, maxW: W - (hotIdx === 2 ? 200 : x2 + 60) - 52, center: hotIdx === 2, alpha: hotIdx === 1 || hotIdx < 0 ? RECEDE.cardGlass : 1 }); // [REVIEW FIX F-16/U8] chip rides above the taller card (card top 300, chip 268 — between the title underline and the card)
     ctx.restore();
     if (hotIdx === 1) pingAtFocal(ctx, { x: x2 + 380, y: y2 + 150 }, g.sentenceT, 60); // G1 — above the caption band
     if (hotIdx === 2) pingAtFocal(ctx, { x: x2 + 350, y: 322 }, g.sentenceT, 44); // G1 — the chip pill's own band
@@ -239,7 +251,7 @@ export function feeChipsScene(g: SceneCtx): void {
   // (review fix #19 — 34px: the old 28px inkMuted line left the bottom-left
   // quadrant reading empty at a glance)
   // R6 — clearOf keeps the line right of the figure span (S9 class).
-  takeaway(ctx, W * 0.165, 742, W * 0.80, 'The fee you can see is not the fee you pay.', clamp01((t - 2400) / 600), 34, { clearOf: FIGURE_SPAN_PX });
+  takeaway(ctx, W * 0.205, 742, W * 0.80, 'The fee you can see is not the fee you pay.', clamp01((t - 2400) / 600), 34, { clearOf: FIGURE_SPAN_PX });
 
   // UP-3 (review report) — the Principal presents the beat: palm at the 83%
   // plate's near edge, squeeze chart narrated by the laser when it is hot.
@@ -251,11 +263,11 @@ export function feeChipsScene(g: SceneCtx): void {
     mood: 'calm',
     mode: 'present',
     beamObstacles: [
-      { x: W * 0.165, y: 350, w: 560, h: 380 },
+      { x: W * 0.205, y: 350, w: 560, h: 380 },
       { x: W * 0.58, y: 380, w: 700, h: 360 },
     ],
     focal: (si) => (si <= 0
-      ? { x: W * 0.165 - 6, y: 540 }
+      ? { x: W * 0.205 - 6, y: 540 }
       : si === 1
         ? { x: W * 0.58 - 6, y: 550 }
         : { x: x2 + 350, y: 300 }), // Q3 — sentence 4+ aims at the chip zone (capped hot map)

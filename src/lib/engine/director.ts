@@ -7,7 +7,7 @@
 import { Timeline, beatAt, chapterAt } from './timeline';
 import { BeatSpec } from './script-data';
 import { CaptionLine, drawCaptions, drawSourceChip, drawWatermark, drawBrandLockup, drawProgressBar, CaptionStyle } from './textfx';
-import { PALETTE, rgba, setFont, tagGraphic, glowBlob } from './theme';
+import { PALETTE, rgba, setFont, tagGraphic, glowBlob, HEADLINE_RECTS } from './theme';
 import { LAST_TITLE_RECT } from './charts'; // REVIEW FIX — the measured title rect drives the camera's left-margin guard
 import { clamp01, easeOutCubic, easeInOutSine, drift, window4 } from './easing';
 import { paintStage, paintLedgerDesk, toneOf } from './stage';
@@ -206,6 +206,11 @@ export function drawFrame(
   // is bit-identical (scale 1.0).
   const cw = (ctx.canvas && ctx.canvas.width) || W;
   const chh = (ctx.canvas && ctx.canvas.height) || H;
+
+  // UP-V9 — rotate the headline registry: the camera guard below clamps on the
+  // PREVIOUS frame's measured rects (the scene draws after the camera here).
+  HEADLINE_RECTS.prev = HEADLINE_RECTS.cur;
+  HEADLINE_RECTS.cur = [];
 
   ctx.save();
   ctx.clearRect(0, 0, cw, chh);
@@ -408,10 +413,19 @@ export function drawFrame(
   // t=945/955s — a headline crossing the 40px frame margin). The camera now
   // clamps so the measured title rect keeps >=40px of left margin at any
   // zoom, drift or punch.
-  if (LAST_TITLE_RECT) {
-    const s = camEff.scale * punch;
-    const x0 = W / 2 + camEff.dx + (LAST_TITLE_RECT.x - W / 2) * s;
-    if (x0 < 40) camEff = { ...camEff, dx: camEff.dx + (40 - x0) };
+  // UP-V9 — generalized text-margin guard: the tracked title rect joins every
+  // registered headline rect; BOTH the left and the TOP margin are guarded at
+  // any zoom, drift or punch (kills the mid-word headline clips at the frame
+  // edges — characterMatrix t≈365s, fiveQuestions t≈1305s).
+  {
+    const sG = camEff.scale * punch;
+    const rectsG = [LAST_TITLE_RECT, ...HEADLINE_RECTS.prev].filter(Boolean);
+    if (rectsG.length) {
+      const x0min = Math.min(...rectsG.map((r) => W / 2 + camEff.dx + (r.x - W / 2) * sG));
+      if (x0min < 40) camEff = { ...camEff, dx: camEff.dx + (40 - x0min) };
+      const y0min = Math.min(...rectsG.map((r) => H / 2 + camEff.dy + (r.y - H / 2) * sG));
+      if (y0min < 46) camEff = { ...camEff, dy: camEff.dy + (46 - y0min) };
+    }
   }
   setCamState(camEff.dx, camEff.dy, camEff.scale * punch);
   ctx.translate(W / 2 + camEff.dx, H / 2 + camEff.dy);
@@ -792,7 +806,12 @@ export function drawFrame(
   // "the frames that carry the script's best lines stop reading as a stalled
   // stream on phones").
   if (isStatement) {
-    ctx.fillStyle = 'rgba(178,196,222,0.30)';
+    // UP-V9 r2 (F-AR1) — measured wash fix: with the 0.19 base veil the
+    // statement family measured bg-median 102-111 (matte gray, not midnight).
+    // The second veil drops 0.30 -> 0.12: the room lands at ~65 mean luma
+    // (inside the film's chart-frame navy band), the dimmest payoff frame
+    // still clears the 45 floor, and platinum ink keeps >8:1 contrast.
+    ctx.fillStyle = 'rgba(178,196,222,0.12)';
     ctx.fillRect(0, 0, W, H);
   }
 

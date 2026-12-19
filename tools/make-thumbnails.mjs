@@ -32,6 +32,12 @@ const tl = buildTimeline(manifest, 30);
 const OPTS = { captions: 'off', channelName: 'Beyond Gross Alpha', nextVideoTitle: 'Episode 4: The Next Hidden Number', watermark: false, progressBar: false };
 
 const picks = [
+  // UP-V9 (F-CD3) — the FACE key: the character is the channel's CTR asset and
+  // none of the four poster keys carried a readable face. The face-cam insert
+  // frame (closest to the eyebrow-raise beat) becomes the fifth A/B candidate
+  // (benchmark: CTR 6-10% suggested-feed norm; face+number keys are the
+  // finance-explainer standard).
+  ['poster-face', (() => { const b = tl.beats.find((x) => x.beat.scene.type === 'hostFace'); return b ? b.startMs + 1600 : 410000; })()],
   ['poster-hook-numerals', 2500],
   ['poster-host', (() => { const b = tl.beats.find((x) => x.beat.scene.type === 'host'); return b ? b.startMs + 5000 : 60000; })()],
   ['poster-hero-chart', (() => { const b = tl.beats.find((x) => x.beat.scene.type === 'signatureCurve'); return b ? b.startMs + 17000 : 400000; })()],
@@ -49,4 +55,4 @@ for (const [name, tMs] of picks) {
   fs.writeFileSync(path.join(outDir, name + '.jpg'), small.toBuffer('image/jpeg', 88));
   console.log('thumbnail:', name);
 }
-console.log('thumbnails → thumbnails/ (4 poster keys)');
+console.log('thumbnails → thumbnails/ (5 poster keys)');

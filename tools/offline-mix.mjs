@@ -238,6 +238,32 @@ const chapterAtSec = (sec) => {
   for (let i = 0; i < cL.length && atEnd + i < N; i++) { L[atEnd + i] += cL[i] * 0.9; R[atEnd + i] += cR[i] * 0.9; }
   void mk; void THEME_S;
 }
+// ── 2.8) [UP-V9 premium pack — LICENSED MUSIC SLOT] optional real-music bed:
+//   node tools/offline-mix.mjs --manifest manifest.json --vo tts --music <file> --music-gain 0.5
+// The file (an arbitrary CC0/licensed stereo track, e.g. from the YouTube Audio
+// Library) is decoded via ffmpeg, loop-trimmed to the timeline, rides the SAME
+// duck envelope as the synthesized bed (so VO wins automatically) and obeys the
+// script's music-drop windows. The DSP score stays the default.
+{
+  const musicPath = arg('music', '');
+  if (musicPath && fs.existsSync(musicPath)) {
+    const mGain = Number(arg('music-gain', 0.5));
+    const raw = path.join(fs.mkdtempSync('/tmp/mu-'), 'm.raw');
+    execSync(`ffmpeg -y -v quiet -i ${musicPath} -f f32le -acodec pcm_f32le -ac 2 -ar ${SR} ${raw}`);
+    const buf = fs.readFileSync(raw);
+    const mSamples = new Float32Array(buf.buffer, buf.byteOffset, Math.floor(buf.length / 8));
+    const mLen = Math.floor(mSamples.length / 2);
+    console.log(`music slot: ${(mLen / SR).toFixed(1)}s loaded, gain ${mGain}`);
+    for (let i = 0; i < N; i++) {
+      const sec = i / SR;
+      if (tl.silenceWindows.some((w) => sec >= w.start / 1000 - 0.05 && sec <= w.end / 1000 + 0.3)) continue;
+      const j = (i % mLen) * 2;
+      L[i] += mSamples[j] * mGain;
+      R[i] += mSamples[j + 1] * mGain;
+    }
+  }
+}
+
 // design at all; the browser mix had it, the Kaggle path did not). Ports the
 // browser grammar: sheen at hard cuts, paper tick at source chips, glass ping
 // + woody knock at data settlements, footstep thumps under walk-ons, booms at
@@ -317,12 +343,18 @@ function rand0(_t) {
   _nSeed.s = (_nSeed.s * 1103515245 + 12345) & 0x7fffffff;
   return _nSeed.s / 0x7fffffff * 2 - 1;
 }
-const addKnockSfx = (startSec, gain) => {
+// UP-V9 (F-SD2) — MATERIAL VARIETY: every data settlement previously knocked
+// at one fixed 172 Hz timbre, so 40+ landings sounded identical. The knock now
+// alternates wood (172 Hz) and glass-settlement (214 Hz, brighter partial) by
+// event index — landings differ by material, not just level (benchmark: sound
+// texture as a hidden premium layer; review K4/F-SD2).
+const addKnockSfx = (startSec, gain, glassy = false) => {
   const start = Math.floor(startSec * SR);
+  const f0 = glassy ? 214 : 172;
   for (let i = 0; i < 0.16 * SR; i++) {
     const t = i / SR;
-    const env = Math.exp(-t * 42) * Math.min(1, t / 0.003);
-    const v = (Math.sin(2 * Math.PI * 172 * t) * 0.62 + Math.sin(2 * Math.PI * 348 * t) * 0.22) * env * gain * 0.30;
+    const env = Math.exp(-t * (glassy ? 34 : 42)) * Math.min(1, t / 0.003);
+    const v = (Math.sin(2 * Math.PI * f0 * t) * 0.62 + Math.sin(2 * Math.PI * f0 * 2 * t) * (glassy ? 0.30 : 0.22)) * env * gain * 0.30;
     const at = start + i;
     if (at >= 0 && at < N) { L[at] += v; R[at] += v; }
   }
@@ -373,7 +405,7 @@ const sfxDuck = (sec, g) => g * (voSpeakingOff(sec) ? 0.55 : 1);
 let dingI = 0;
 for (const dt of tl.dataDingTimes) {
   addPingSfx(dt / 1000, sfxDuck(dt / 1000, 0.55), PING_Dm[dingI++ % 2]);
-  addKnockSfx(dt / 1000 + 0.012, 0.9);
+  addKnockSfx(dt / 1000 + 0.012, 0.9, dingI % 2 === 1); // UP-V9 — alternating wood/glass settlements
 }
 for (const c of tl.chapterCards) {
   for (let s = 0; s < 4; s++) addFootstepSfx((c.startMs + 160 + s * 360) / 1000, 0.8 - s * 0.1);

@@ -90,6 +90,18 @@ export function hostScene(g: SceneCtx): void {
       pose.rAU = 46; pose.rAL = 30; pose.hand = 'cup';
       pose.brow += 0.25; pose.lean += 2;
     }
+    // UP-V9 (F-CA1) — GESTURE CYCLE: the pool's hash pick can repeat on
+    // consecutive sentences, which reads as one long hold (c0-intro strip
+    // 56-62s: near-identical silhouettes across 6s while the VO moves).
+    // When the script names NO gesture for this sentence, the host cycles
+    // three DISTINCT stances by sentence index — a visible recomposition at
+    // every sentence boundary (benchmark: a new visual element every 3-5s,
+    // directai faceless-video cadence law; 40-60% AVD long-form norm).
+    if (!s.gesture && !walking) {
+      const gIdx = (g.sentenceIdx ?? 0) % 3;
+      if (gIdx === 1) { pose.rAU += 12; pose.rAL += 8; pose.torsoTilt += 1.5; pose.brow += 0.06; }
+      if (gIdx === 2) { pose.rAU += 4; pose.rAL += 6; pose.lAU -= 16; pose.lAL -= 10; pose.headTilt -= 2; }
+    }
     // gaze toward the headline when it first appears
     if (t < 2400) pose.look = Math.min(0.5, (2400 - t) / 2400);
   }
@@ -251,6 +263,32 @@ export function hostScene(g: SceneCtx): void {
   godRays(ctx, W, H, t, { alpha: 0.4, x: W * 0.20 });
   bokehField(ctx, W, H, t, 4, true, 0.8);
   goldDust(ctx, W, H, t, 11, 0.8);
+
+  // UP-V9 (F-BG1) — the right half is never a void: two glass wall panels and
+  // a framed chapter numeral hang in the mid-ground between the figure and
+  // the headline column (below the headline's measured band, above the caption
+  // zone), in the shared style — the host beats previously left y 480-760 on
+  // the right two-thirds as bare navy for the whole beat.
+  {
+    const propA = 0.16 + 0.05 * Math.sin(t / 3400);
+    ctx.save();
+    ctx.globalAlpha = propA;
+    glassCard(ctx, W * 0.565, 505, 210, 132, { r: 12, shadow: false });
+    glassCard(ctx, W * 0.805, 545, 168, 108, { r: 12, shadow: false });
+    ctx.strokeStyle = rgba(PALETTE.gold, 0.5);
+    ctx.lineWidth = 1.6;
+    ctx.strokeRect(W * 0.565, 505, 210, 132);
+    ctx.strokeRect(W * 0.805, 545, 168, 108);
+    setFont(ctx, 64, 700, FONT_DISPLAY);
+    ctx.fillStyle = rgba(PALETTE.goldPale, 0.75);
+    ctx.textAlign = 'center';
+    ctx.fillText(`0${(g.chapterIdx ?? 0) + 1}`, W * 0.565 + 105, 505 + 88);
+    setFont(ctx, 22, 600, FONT_UI);
+    ctx.fillStyle = rgba(PALETTE.inkSoft, 0.8);
+    ctx.fillText('AFTER-TAX RETURNS', W * 0.805 + 84, 545 + 62);
+    ctx.textAlign = 'left';
+    ctx.restore();
+  }
 
   // ── headline column (right two-thirds) ──
   // R2/U-03 — the headline PRE-ROLLS: the old (t−220)/420 left the right
@@ -824,7 +862,10 @@ export function drawChapterWalkOn(
     // INSIDE that radius — the 3-pass solve oscillated and the arm pointed at
     // the ceiling (verified 799.6s). The carriage-bend solve lands the tip ON
     // the glyph at any distance — contact truth beats pose preference.
-    companionArm(pose, homeX, groundY, rigScale, titleTarget, 'point', { tipLen: ROD_LEN_LOCAL });
+    // UP-V9 (F-AD2) — the rehearsed beat alternates by chapter: odd chapters
+    // PRESENT the title with the open palm, even chapters POINT it with the
+    // baton — eight cards stop reading as one stamped repeat.
+    companionArm(pose, homeX, groundY, rigScale, titleTarget, (index % 2 === 1 ? 'present' : 'point') as 'point' | 'present', { tipLen: ROD_LEN_LOCAL });
     // FIX C10 — the walk-on OWNS both arms: the near hand points at the title
     // (companionArm above), the far arm takes a deliberate quiet rest instead
     // of whatever gesture poseAt hashed for this sentence id (the old hash

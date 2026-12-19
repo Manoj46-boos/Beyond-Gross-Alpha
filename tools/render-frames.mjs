@@ -58,17 +58,42 @@ function meanLuma() {
   return acc / n;
 }
 
-let flashed = 0, underFloor = 0;
+let flashed = 0, underFloor = 0, borderInk = 0;
 const lumas = [];
+const borderHits = [];
+// UP-V9 (F-QC1) — BORDER-TEXT GATE: bright ink pixels inside the 8px frame
+// band mean text/graphics are clipped by the frame edge (the class the 5s
+// sweep missed). Pure pixel measurement — no camera state needed.
+function borderInkCount() {
+  const band = 8, W = 1920, H = 1080;
+  const d = ctx.getImageData(0, 0, W, H).data;
+  let hits = 0;
+  const test = (x, y) => {
+    const i = (y * W + x) * 4;
+    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    if (lum > 190) hits++;
+  };
+  // calibration (UP-V9): the bottom 10px carry the designed progress bar and
+  // the caption pill's underline — designed furniture, not clipped content;
+  // slide-in entrances cross the edge transiently (~0.5s), static clipped text
+  // persists across the hold. Threshold 150 = sustained clipping.
+  for (let x = 0; x < W; x += 2) { for (let y = 0; y < band; y++) test(x, y); for (let y = H - band; y < H - 10; y++) test(x, y); }
+  for (let y = 0; y < H; y += 2) { for (let x = 0; x < band; x++) test(x, y); for (let x = W - band; x < W; x++) test(x, y); }
+  return hits;
+}
 for (const s of times) {
   drawFrame(ctx, tl, Math.round(s * 1000), OPTS);
   const l = meanLuma();
   lumas.push([s, l]);
   if (l > 200) { flashed++; console.error(`FLASH at t=${s}s (mean ${l.toFixed(0)})`); }
   if (l < 40) underFloor++;
+  const bi = borderInkCount();
+  if (bi > 150) { borderInk++; borderHits.push([s, bi]); }
   fs.writeFileSync(path.join(outDir, `t${String(Math.round(s)).padStart(5, '0')}.jpg`), canvas.toBuffer('image/jpeg', 82));
 }
+if (borderInk > 0) console.error(`BORDER-TEXT: ${borderInk} frames with clipped-edge ink: ${borderHits.slice(0, 8).map(([s, n]) => `t=${s}s(${n})`).join(', ')}`);
 console.log(`sweep: ${times.length} frames @ ${step}s → ${outDir}`);
+console.log(`sweep gates: flashed=${flashed} underFloor=${underFloor} borderInk=${borderInk}`);
 
 // [U4] the 320px CHARACTER-LAW artifact: one host frame + one data frame
 if (args.includes('--check-thumb')) {

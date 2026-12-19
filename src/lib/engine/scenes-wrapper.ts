@@ -1124,7 +1124,7 @@ export function exchangeFundScene(g: SceneCtx): void {
 // ── tax-aware long-short ─────────────────────────────────────────────────────
 export function longShortScene(g: SceneCtx): void {
   const { ctx, W, t } = g;
-  paintStage(ctx, W, g.H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 } }); // U5 (audit) — gold key pool so the figure separates from the room
+  paintStage(ctx, W, g.H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 }, furnitureDim: true }); // U5 + UP-V9 (F-MG1) — key pool; furniture dims under the side panel
   panelTitle(ctx, 'Tax-aware long-short: harvest from both sides', W * 0.10, 220, W * 0.8, t / 2400, { kickerText: 'Lever 4 · The exotic one' });
   // A5/U-10 — the chart clears the figure silhouette
   const x = W * 0.30, w = W * 0.42;
