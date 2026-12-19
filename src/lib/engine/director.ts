@@ -7,9 +7,10 @@
 import { Timeline, beatAt, chapterAt } from './timeline';
 import { BeatSpec } from './script-data';
 import { CaptionLine, drawCaptions, drawSourceChip, drawWatermark, drawBrandLockup, drawProgressBar, CaptionStyle } from './textfx';
-import { PALETTE, rgba, setFont, tagGraphic, glowBlob, HEADLINE_RECTS } from './theme';
+import { PALETTE, rgba, setFont, tagGraphic, glowBlob, HEADLINE_RECTS, resetFrameBoxes, FOCAL_STATE, setActiveCtx } from './theme';
+import { setChapterIdx } from './roompresets'; // U-5 act rooms
 import { LAST_TITLE_RECT } from './charts'; // REVIEW FIX — the measured title rect drives the camera's left-margin guard
-import { clamp01, easeOutCubic, easeInOutSine, drift, window4 } from './easing';
+import { clamp01, easeOutCubic, easeInOutSine, drift, window4, hash01 } from './easing';
 import { paintStage, paintLedgerDesk, toneOf } from './stage';
 import { restageHotZone, RESTAGE_FALLBACK } from './pacing';
 import { setCamState, goldDust, bokehField, drawGrain, vignette, dofPass, lightBlade, scalePunch, softBloom, godRays } from './fx';
@@ -137,8 +138,13 @@ function cameraFor(group: Group, gt: number, d: number, chapterIdx: number): Cam
   const driftBase = type.startsWith('statement') || type === 'finalLines' ? 0.12 : type === 'coldOpen' ? 0.35 : 0.6;
   // FIX M3 — camera drift raised ×1.5 (34→51, 15→22, layered 46→69, 26→39):
   // the drift is a life signal and now registers at viewing distance.
-  const dx = drift(gt, 1) * (layered ? 69 * driftBase : 96); // [A1 fix] flat drift 60 → 96px: ~18px/s of camera life over the hook and data holds — the review's 0.5s strips showed near-identical frames in the first 15 s; the amplitude must read at phone distance (benchmark: felt change every 3-8 s)
-  const dy = drift(gt, 7) * (layered ? 39 : 38); // [A1 fix] 26 → 38px
+  // CE-2 (review) — drift amplitudes halve: with the U-2 recomposition swaps
+  // and the per-sentence punches now carrying the felt changes, the ambient
+  // sine was motion-without-information (the wobble read on static holds).
+  // 96→56 / 69→44 / 38→26 / 39→22 keeps camera life inside the informative
+  // layer instead of competing with it.
+  const dx = drift(gt, 1) * (layered ? 44 * driftBase : 56);
+  const dy = drift(gt, 7) * (layered ? 22 : 26);
   // entry whip only where there is a subject to track (host/chapter cards)
   const whip = gt < 340 && layered ? (1 - easeOutCubic(gt / 340)) * 26 : 0;
   const dir = (group.beatIdx % 2 === 0 ? 1 : -1);
@@ -223,9 +229,13 @@ export function drawFrame(
   // so the QA gates audit only frames that actually publish (the ~40
   // stale-probe contact-mark violations in the shipped sweep were this class).
   resetPointerProbe();
+  resetFrameBoxes(); // BUG-1 — the frame's panel registry restarts every frame (feeds scenes-figure auto-obstacles)
+  FOCAL_STATE.spot = false; // MG-3 — per-frame spotlight state
+  setActiveCtx(ctx); // BUG-1 — recordBox maps through the live transform
 
   const beat = beatAt(tl, t);
   const chapterIdx = beat ? beat.chapter : chapterAt(tl, t);
+  setChapterIdx(chapterIdx); // U-5 — scene-level paintStage calls inherit the act room
   const groups = computeGroups(tl);
   const group = groupAt(groups, t);
   const gt = group ? t - group.startMs : 0;
@@ -255,14 +265,15 @@ export function drawFrame(
       // did not change with it (8s law: a felt motion change every 3-5s is the
       // retention benchmark — closer together reads as jitter).
       let lastPunchBl = -4000;
+      let punchParity = 0;
       for (const sen of beat.sentences) {
         const bl = sen.startMs - group.startMs;
         if (bl > 0 && bl - lastPunchBl >= 4000) {
-          // P3 (frame-quality audit) — the reveal punch rises 2% → 3.6%, the
-          // amplitude the repo itself measured as the perception floor
-          // (FIX M3 raised the cut punches to 3.6-3.8% but left the reveal
-          // at the sub-perceptual 2%).
-          revealPunch = Math.max(revealPunch, scalePunch(gt - bl, 160, 0.05)); // UP-6/F35 (report): 0.036 → 0.05 — the per-sentence motion change must read at phone distance (benchmark: felt change every 3-8s)
+          // AD-2 — the reveal amplitude alternates 0.05 / 0.034 by parity: the
+          // per-sentence punctuation gains a strong/weak rhythm instead of one
+          // uniform tick (rubric AD-2; benchmark: punctuation by register).
+          revealPunch = Math.max(revealPunch, scalePunch(gt - bl, 160, punchParity % 2 === 0 ? 0.05 : 0.034));
+          punchParity++;
           lastPunchBl = bl;
         }
       }
@@ -355,6 +366,11 @@ export function drawFrame(
         // cut-to (punch + lateral move), never a wobble. The union clamp
         // below still bounds the pan to the 40px margin.
         if (s < 1.15) cdx += (cu.x + cu.w / 2 >= W / 2 ? 1 : -1) * 24; // [REVIEW FIX F-27] the 70px lateral read as drift on long holds (iraSplit t≈490s); 24px keeps the cut-to feel inside the film's own drift band (±22px)
+        // U-2 OWNER FLIP — every second close phase mirrors the composition:
+        // the payoff shifts toward the opposite third, so long scenes alternate
+        // close-centre / close-opposite / wide instead of a two-step metronome
+        // (the union clamp below bounds the flip inside the 40px margins).
+        if (k % 4 === 3) cdx -= (cu.x + cu.w / 2 >= W / 2 ? 1 : -1) * 150;
         // union clamp — the whole union rect stays ≥40px inside the frame
         // even at the drift extremes (headroom above); the U2 caption-guard
         // clamp runs after the branch
@@ -391,10 +407,33 @@ export function drawFrame(
   // hit harder (0.05), data beats keep the standard 0.036 (benchmark: the
   // score's drops must feel structurally different from a bar landing).
   const famType = beat ? beat.beat.scene.type : 'host';
-  const entranceAmp = ['statement', 'finalLines', 'turnCard', 'policyRisk', 'quietBeat'].includes(famType)
+  // AD-2 (review) — the entrance punch stops being a metronome: the base amp
+  // carries a deterministic per-group variation (±35%) and the reveal punches
+  // alternate 0.05 / 0.034 by sentence parity, so the film's punctuation
+  // breathes instead of ticking uniformly (rubric AD-2).
+  const groupSeed = group ? group.startMs : 0;
+  const groupVar = 0.8 + 0.45 * hash01(Math.floor(groupSeed / 1000));
+  const entranceAmp = (['statement', 'finalLines', 'turnCard', 'policyRisk', 'quietBeat'].includes(famType)
     ? 0.012
-    : (famType === 'secCase' || famType === 'elmVerdict') ? 0.05 : 0.036;
+    : (famType === 'secCase' || famType === 'elmVerdict') ? 0.05 : 0.036) * groupVar;
   const punch = scalePunch(punchAge, 240, entranceAmp) * cutPunch * revealPunch;
+  // AN-4 (review) — the styled pauses earn a camera move: inside any sentence
+  // gap ≥1200ms the frame push-ins 1.4% across the hold, so the film's rests
+  // breathe instead of stalling (benchmark: a rest is a beat, not a freeze).
+  let gapPush = 1;
+  if (beat && beat.sentences.length > 1) {
+    let gPrevEnd = -1;
+    for (const sen of beat.sentences) {
+      const s0 = sen.startMs - beat.startMs;
+      const s1 = s0 + sen.audioDurMs;
+      if (bt >= gPrevEnd && bt < s0 && s0 - gPrevEnd >= 1200 && gPrevEnd >= 0) {
+        const k = easeInOutSine(clamp01((bt - gPrevEnd) / (s0 - gPrevEnd)));
+        gapPush = 1 + 0.014 * k;
+      }
+      gPrevEnd = s1;
+    }
+  }
+  if (gapPush !== 1) camEff = { ...camEff, scale: camEff.scale * gapPush };
   // U2/S1 (frame-quality audit) — the caption guard is CAMERA-AWARE.
   // CAPTION_SAFE_TOP (786) is design-space, but scenes render inside this
   // camera transform: scale up to 1.10 (+punches) plus ±22px of drift maps
@@ -467,6 +506,8 @@ export function drawFrame(
       grid: 1,
       floor: !isFullCard && type !== 'secCase',
       sheen: 0.8, // U4.2 — the sheen sweep stays on through the statement family
+      chapterIdx,
+      room: !isFullCard && type !== 'titleCard' && type !== 'endScreen',
     });
   }
   // A2 (review fix) — the statement brightness floor is ONE lift, not three
@@ -483,6 +524,7 @@ export function drawFrame(
   if (dataRoom) {
     glowBlob(ctx, W * 0.62, H * 0.44, W * 0.36, '#2A4470', 0.07);
   }
+
 
   // ── scene drawer ──
   if (beat && group) {
@@ -655,6 +697,7 @@ export function drawFrame(
     const half2 = Math.min(4000, Math.max(2400, Math.floor(gdur / 3)));
     const k2 = Math.floor(gt / half2);
     if (!live2 && k2 % 2 === 1) {
+      FOCAL_STATE.spot = true; // MG-3 — data scenes suppress their landing ring while the spotlight owns the datum
       const cu2 = beat.beat.scene.closeup as { x: number; y: number; w: number; h: number };
       const S = camEff.scale * punch;
       const map = (x: number, y: number): [number, number] =>
@@ -722,7 +765,11 @@ export function drawFrame(
   // a sound-off feed viewer they were near-black frames with NO text (the
   // review's accessibility finding). Only true full-card scenes keep captions
   // off (benchmark: sound-off viewing is a large share of feed traffic).
-  const textScenes = ['titleCard', 'coldOpen', 'rehook', 'quietBeat'];
+  // AN-1 (review) — captions restore on the hook, the re-hook and the held
+  // silence: those beats carry the film's cliff sentences and sound-off feed
+  // viewers were losing exactly them. Only the title card keeps captions off
+  // (3.6s of pure typography needs no subtitle).
+  const textScenes = ['titleCard'];
   const capStyle: CaptionStyle = { mode: beat && textScenes.includes(type) ? 'off' : opts.captions, maxRows: 1, maxWords: 5 }; // MG-1/U6 (premium review) — single-row, 5-word captions: the bottom band keeps one owner and the pill stops crowding the takeaway/chip devices
   drawCaptions(ctx, W, H, t, tl.captionLines, capStyle);
 
@@ -861,7 +908,35 @@ export function drawFrame(
         ctx.fill();
       });
     }
+  }  // SB-3 (review) — the LEAK CALLBACK: the film's antagonist ($5.1M) returns
+  // as a small red chip on the beats that reference it (hook, signature curve,
+  // host bridge, final lines). A recurring through-line token is the cheapest
+  // retention device in the format; the script already wrote one and the
+  // frames never carried it. Bottom-right, clear of the centred caption pill
+  // (pill right edge ≤1574; chip at 1660+) and the progress bar (y≥1066).
+  {
+    const LEAK_WINDOWS: Array<[number, number]> = [
+      [8000, 31000], [395000, 408000], [1155000, 1176000], [1350000, 1361500],
+    ];
+    const inLeak = LEAK_WINDOWS.some(([a, b]) => t >= a && t < b);
+    if (inLeak && type !== 'endScreen') {
+      const aIn = clamp01((t - Math.max(...LEAK_WINDOWS.filter(([a, b]) => t >= a && t < b).map(([a]) => a))) / 300);
+      ctx.save();
+      ctx.globalAlpha = 0.9 * aIn;
+      ctx.font = '700 26px Manrope, Arial, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillStyle = PALETTE.inkSoft;
+      ctx.fillText('THE $5.1M LEAK', W - 132, 1000);
+      ctx.beginPath();
+      ctx.arc(W - 108, 992, 7, 0, Math.PI * 2);
+      ctx.fillStyle = PALETTE.down;
+      ctx.fill();
+      ctx.textAlign = 'left';
+      ctx.restore();
+    }
   }
+
+
 
   // global fades: fade-in from dark (navy, not white) + fade-out
   // U-11 (frame-review P2.6) — the 700ms from-black ramp made frame 1 pure

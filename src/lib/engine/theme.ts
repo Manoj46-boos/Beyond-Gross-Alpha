@@ -22,8 +22,23 @@ export const GRAPHIC_PROBE = { tag: 'none' };
 export interface ContentBox { x: number; y: number; w: number; h: number; }
 export const FRAME_BOXES: ContentBox[] = [];
 export function resetFrameBoxes(): void { FRAME_BOXES.length = 0; }
+// BUG-1 fix — the ACTIVE canvas context, set once per frame by the director;
+// recordBox maps rects through the live transform so panels drawn under
+// translate/scale (coldOpen restage, secCase card, elm verdict) land in the
+// registry at their TRUE design-space position instead of raw local coords.
+let ACTIVE_CTX: CanvasRenderingContext2D | null = null;
+export function setActiveCtx(ctx: CanvasRenderingContext2D | null): void { ACTIVE_CTX = ctx; }
 export function recordBox(x: number, y: number, w: number, h: number): void {
-  if (w > 4 && h > 4) FRAME_BOXES.push({ x, y, w, h });
+  if (w <= 4 || h <= 4) return;
+  let bx = x, by = y, bw = w, bh = h;
+  const m = ACTIVE_CTX?.getTransform?.();
+  if (m && (m.a !== 1 || m.b !== 0 || m.c !== 0 || m.d !== 1 || m.e !== 0 || m.f !== 0)) {
+    const x0 = m.a * x + m.c * y + m.e, y0 = m.b * x + m.d * y + m.f;
+    const x1 = m.a * (x + w) + m.c * (y + h) + m.e, y1 = m.b * (x + w) + m.d * (y + h) + m.f;
+    bx = Math.min(x0, x1); by = Math.min(y0, y1);
+    bw = Math.abs(x1 - x0); bh = Math.abs(y1 - y0);
+  }
+  FRAME_BOXES.push({ x: bx, y: by, w: bw, h: bh });
 }
 export function tagGraphic<T>(tag: string, fn: () => T): T {
   const prev = GRAPHIC_PROBE.tag;
@@ -439,7 +454,12 @@ export function headline(
 // [REVIEW-HARNESS compat] recede-state law constants referenced by main's
 // scene files (values from the audit comments: "the law's floor is 0.82",
 // receded graphics at 0.5) and the figure-span clearance constant.
-export const RECEDE = { cardGlass: 0.82, graphic: 0.5 } as const;
+export const RECEDE = { cardGlass: 0.82, graphic: 0.62 } as const; // MG-2 - dimmed values stay readable under the spotlight (was 0.5)
+
+/** MG-3 - per-frame focal-device arbitration: when the director's spotlight
+ *  owns the datum, data scenes suppress their own landing ring, so the frame
+ *  carries ONE attention instruction instead of three competing ones. */
+export const FOCAL_STATE = { spot: false };
 export const FIGURE_SPAN_PX = 440;
 
 /** diamond marker (progress bar / list bullets) */

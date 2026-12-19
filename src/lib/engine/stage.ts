@@ -6,6 +6,7 @@
  * band that drifts across like light off polished marble.
  */
 
+import { drawRoomIdentity, ACT_ROOMS, getChapterState } from './roompresets';
 import { PALETTE, rgba, glowBlob, tagGraphic } from './theme';
 import { clamp01, easeInOutSine, hash01, drift } from './easing';
 
@@ -20,6 +21,10 @@ export interface StageOpts {
   /** large soft key-light pool behind the figure (D13) — separates the
    *  character from the room so the frame never reads as figures on a void */
   keyLight?: { x: number; y: number; r: number };
+  /** U-5 — the chapter index keys the act room (library/market/stage). */
+  chapterIdx?: number;
+  /** U-5 — set false to keep a clean slab (title cards). */
+  room?: boolean;
   /** UP-4 (report) — the light floor: a measured navy lift so held statement
    *  beats keep ≥45/255 mean luma on phones (the veil-stacking law is
    *  exhausted; the room itself gets brighter, text contrast untouched). */
@@ -41,6 +46,7 @@ function paintStageRoom(
   opts: StageOpts = {}
 ): void {
   const { tone = 'neutral', grid = 1, floor = true, sheen = 0.8 } = opts;
+
 
   // 1. vertical navy gradient — the "never pure black" base
   const base = ctx.createLinearGradient(0, 0, 0, H);
@@ -273,6 +279,14 @@ function paintStageRoom(
     ctx.fillStyle = sg;
     ctx.fillRect(0, 0, W, H);
     ctx.restore();
+  }
+  // U-5 (review AR-2/BG-3) — the act-room identity paints LAST inside the
+  // stage (above the gradient/floor, below everything the scene draws), so
+  // scenes that re-paint their own stage still carry the act room.
+  if (opts.room !== false && floor !== false) {
+    const chapterIdx = opts.chapterIdx ?? getChapterState();
+    const room = ACT_ROOMS[((chapterIdx % ACT_ROOMS.length) + ACT_ROOMS.length) % ACT_ROOMS.length];
+    drawRoomIdentity(ctx, W, H, t, room);
   }
 }
 

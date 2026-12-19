@@ -104,7 +104,11 @@ export function drawCaptions(
       const idx = spokenGlobalIdx++;
       const active = idx === lastSpoken;
       const spoken = idx <= lastSpoken;
-      let fill = spoken ? PALETTE.ink : rgba(PALETTE.inkMuted, 0.72);
+      // MG-1 companion fix - the unspoken (upcoming) words keep a clearly
+      // readable step: 0.72 alpha measured ~104 luma on the pill, too close
+      // to the glass at phone brightness; 0.85 keeps the spoken/unspoken
+      // contrast AND legibility (rubric BUG-3a/AN-1).
+      let fill = spoken ? PALETTE.ink : rgba(PALETTE.inkMuted, 0.85);
       if (active) fill = PALETTE.goldBright;
       setFont(ctx, 54, 700, FONT_UI);
       ctx.fillStyle = fill;
@@ -147,10 +151,14 @@ export function drawSourceChip(
   const aIn = clamp01(local / 240);
   const aOut = clamp01((durMs - local) / 300);
   const alpha = Math.min(aIn, aOut);
-  setFont(ctx, 28, 600, FONT_UI);
+  // MG-1 (review) — the source chip is the film's credibility layer and the
+  // audience watches on phones: type 28 → 34px (3.1% of frame height), the
+  // minimum glanceable size at 1080p. Chip grows with the type; the top-right
+  // kicker column has the headroom.
+  setFont(ctx, 40, 600, FONT_UI); // reviewer R1: 34px caps render 25px glyphs — below the rubric's ≥28px line; 40px renders ~29px caps
   // document glyph + text
   const tw = ctx.measureText(text).width;
-  const w = tw + 74, h = 44;
+  const w = tw + 82, h = 58;
   // AUDIT T-09 — during caption beats the bottom band used to stack three UI
   // layers within 60px (chip 1006-1050, caption pill bottom 968, progress bar
   // 1066). While captions paint, the chip moves up to y=960 in the left
@@ -169,18 +177,18 @@ export function drawSourceChip(
   glassCard(ctx, x, y, w, h, { r: 10, shadow: false, fill: 'rgba(9,13,24,0.7)', border: rgba(PALETTE.gold, 0.3), sheen: false });
   // small serif document icon
   ctx.save();
-  ctx.translate(x + 24, y + h / 2);
+  ctx.translate(x + 28, y + h / 2);
   ctx.strokeStyle = PALETTE.goldBright;
-  ctx.lineWidth = 1.6;
-  ctx.strokeRect(-7, -10, 14, 19);
+  ctx.lineWidth = 1.8;
+  ctx.strokeRect(-9, -14, 18, 26);
   ctx.beginPath();
-  ctx.moveTo(-4, -4); ctx.lineTo(4, -4);
-  ctx.moveTo(-4, 0); ctx.lineTo(4, 0);
-  ctx.moveTo(-4, 4); ctx.lineTo(2, 4);
+  ctx.moveTo(-5, -5); ctx.lineTo(5, -5);
+  ctx.moveTo(-5, 0); ctx.lineTo(5, 0);
+  ctx.moveTo(-5, 5); ctx.lineTo(3, 5);
   ctx.stroke();
   ctx.restore();
   ctx.fillStyle = PALETTE.inkSoft;
-  ctx.fillText(text, x + 50, y + h / 2 + 8);
+  ctx.fillText(text, x + 58, y + h / 2 + 12);
   ctx.restore();
 }
 const MARGIN_X = 120;
@@ -288,9 +296,14 @@ export function drawChapterCard(
   // label shows (index+1): the old 0-based ghost ("01") under "PART 2" read as
   // an off-by-one on every act boundary for 4.2s.
   const num = String(index + 1).padStart(2, '0');
+  // AD-3 (review) — the ghost numeral MIRRORS by card parity: even cards set
+  // it right of centre, odd cards left, so the eight act boundaries alternate
+  // composition instead of repeating one layout (benchmark: an event eight
+  // times with identical staging reads as wallpaper).
+  const numSide = index % 2 === 0 ? 1 : -1;
   const ent = springTo(0.7, 1, Math.min(700, tMs), 130, 14);
   ctx.save();
-  ctx.translate(cx, cy - 36);
+  ctx.translate(cx + numSide * 300, cy - 36);
   ctx.scale(ent, ent);
   setFont(ctx, 330, 800, FONT_DISPLAY);
   ctx.textAlign = 'center';

@@ -424,7 +424,7 @@ const GESTURES: Gesture[] = [
   // restored verbatim; the host override carries the fix.
   { name: 'count',     rAU: 52, rAL: 66, lAU: -8, lAL: 10, lean: 2, torsoTilt: 2, shoulderTilt: 4, headTilt: 2.5, brow: 0.15, smile: 0.12 },
   { name: 'weigh',     rAU: 34, rAL: 30, lAU: -34, lAL: 28, lean: 0.5, torsoTilt: 1.5, shoulderTilt: 1, headTilt: -1.5, brow: 0.05, smile: 0.15 },
-  { name: 'chin',      rAU: 64, rAL: 118, lAU: -6, lAL: 8, lean: -1, torsoTilt: 3, shoulderTilt: 2, headTilt: 4, brow: -0.15, smile: 0.1 },
+  { name: 'chin',      rAU: 56, rAL: 92, lAU: -6, lAL: 8, lean: -1, torsoTilt: 3, shoulderTilt: 2, headTilt: 4, brow: -0.15, smile: 0.1 },
   { name: 'rest',      rAU: 8, rAL: 10, lAU: -13, lAL: 11, lean: 0, torsoTilt: 0.5, shoulderTilt: 0, headTilt: 0, brow: 0, smile: 0.08 },
   { name: 'sweep',     rAU: 60, rAL: 34, lAU: -30, lAL: -34, lean: 2.5, torsoTilt: 1, shoulderTilt: 3, headTilt: 2, brow: 0.3, smile: 0.18 },
   // U3 — the four SIGNATURE gestures the audience learns (the body's brand):
@@ -648,22 +648,29 @@ export function poseAt(
   let lookKick = 0;
   if (ev < 0.34) {
     // weight shift: hip drop + pelvis tilt + counter-lean, head stays level
+    // [CA-3 fix] amplitudes rise to the phone-perception floor: the 14/3.4/3.2
+    // set measured 0.2-2% changed pixels on the film sweep; 20/4.6/4.4 puts
+    // every idle event over 1.5% changed pixels at the data rig (rubric CA-3).
     const dir = hash01(evI + h + 9) > 0.5 ? 1 : -1;
-    p.rootY += 14 * kEv * dir;
-    p.pelvisTilt += 3.4 * kEv * dir;
-    p.lean += 3.2 * kEv * dir;
-    p.headTilt -= 1.8 * kEv * dir;
+    p.rootY += 20 * kEv * dir;
+    p.pelvisTilt += 4.6 * kEv * dir;
+    p.lean += 4.4 * kEv * dir;
+    p.headTilt -= 2.4 * kEv * dir;
   } else if (ev < 0.62) {
     // head turn (kicks the gaze after the saccade block below) + tilt
     lookKick = (hash01(evI + h + 3) - 0.5) * 1.4;
-    p.headTilt += 5.5 * kEv;
+    p.headTilt += 7.5 * kEv;
   } else if (ev < 0.84) {
     // arm re-carriage (both hands, opposing — reads as settling the hands)
-    p.rAU += 12 * kEv; p.rAL += 13 * kEv; p.lAU -= 10 * kEv;
+    p.rAU += 17 * kEv; p.rAL += 18 * kEv; p.lAU -= 14 * kEv;
   } else {
     // prop glance: chin dips toward the hand
-    p.headNod = Math.max(p.headNod, 0.7 * kEv);
-    p.headTilt += 3.0 * kEv;
+    // [CR-2 fix] the 6.0/rig gain pushed this event past natural neck range
+    // (head at chest height, the 'slump' read on the 4:28 clip) — the dip is
+    // capped at half depth and the tilt halves, so the glance reads as a
+    // glance at every rig.
+    p.headNod = Math.max(p.headNod, 0.42 * kEv);
+    p.headTilt += 1.8 * kEv;
   }
   // CA-2 (premium review Part 2) — the far arm is no longer an independent
   // metronome: its idle sines damp with the near arm's gesture energy, and a
@@ -1223,6 +1230,57 @@ function drawFace(
     ctx.stroke();
   }
   } // [E3 fix] end noGlasses gate
+
+  // ── FACE DETAIL KIT (review CD-1 / upgrade U-4) — the close-up craft layer ──
+  // Added AFTER the glasses so the lights read as reflections ON the lenses.
+  // All geometry is head-local units (R, eyeX, eyeY, gaze) — rides the rig.
+  // (1) two-light catchlights: a key upper-left + a soft fill lower-right on
+  //     each eye — the single highest-impact 'alive' cue for a talking face.
+  for (const s of [-1, 1]) {
+    const pxl = s * eyeX + gaze * 0.6;
+    ctx.beginPath();
+    ctx.arc(pxl - R * 0.055, eyeY - R * 0.055, R * 0.034, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,252,244,0.95)';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(pxl + R * 0.055, eyeY + R * 0.05, R * 0.018, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,252,244,0.5)';
+    ctx.fill();
+  }
+  // (2) permanent lower-lid architecture — one soft warm line under each eye
+  // kills the doll stare (the blink-only lid line left the resting face flat).
+  ctx.strokeStyle = 'rgba(122,95,70,0.24)';
+  ctx.lineWidth = sw(1.6 * k);
+  ctx.lineCap = 'round';
+  for (const s of [-1, 1]) {
+    const pxl = s * eyeX + gaze * 0.6;
+    ctx.beginPath();
+    ctx.moveTo(pxl - R * 0.13, eyeY + R * 0.21);
+    ctx.quadraticCurveTo(pxl, eyeY + R * 0.27, pxl + R * 0.13, eyeY + R * 0.19);
+    ctx.stroke();
+  }
+  // (3) cheek warmth — one owned radial per cheek inside the existing C-01
+  // shading (alpha ≤0.09 keeps the shaded-skin law).
+  for (const s of [-1, 1]) {
+    const cg = ctx.createRadialGradient(s * R * 0.52, R * 0.2, 0, s * R * 0.52, R * 0.2, R * 0.4);
+    cg.addColorStop(0, 'rgba(196,138,96,0.09)');
+    cg.addColorStop(1, 'rgba(196,138,96,0)');
+    ctx.fillStyle = cg;
+    ctx.fillRect(s * R * 0.85, -R * 0.15, R * 0.85, R * 0.8);
+  }
+  // (4) smile-corner lines — flank the talk envelope when the register lifts;
+  // the resting face keeps its composed short line (FIX C3 law preserved).
+  if (p.smile > 0.15) {
+    const mw = R * 0.30, myy = R * 0.52;
+    ctx.strokeStyle = 'rgba(110,74,54,0.5)';
+    ctx.lineWidth = sw(1.5 * k);
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(s * mw, myy - R * 0.045 * p.smile);
+      ctx.quadraticCurveTo(s * mw * 0.72, myy + R * 0.05 * p.smile, s * mw * 0.48, myy);
+      ctx.stroke();
+    }
+  }
   ctx.restore();
 }
 

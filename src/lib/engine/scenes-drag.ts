@@ -598,7 +598,10 @@ export function turnoverBarsScene(g: SceneCtx): void {
     ctx.globalAlpha = ma;
     setFont(ctx, 44, 800, FONT_DISPLAY);
     ctx.fillStyle = PALETTE.goldBright;
-    ctx.fillText('≈ 3× the drag', x + 8, 724);
+    // QC-3 (review) - the verdict clears the second bar's sub-label by >=26px
+    // (the 11px channel measured at 5:03 read as a collision at phone size)
+    // and clamps inside the 40px margin law.
+    ctx.fillText('≈ 3× the drag', Math.max(44, x + 8), 736);
     ctx.restore();
   }
   // U6 — the Principal presents the drag pair; the hand points at the bar

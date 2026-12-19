@@ -57,7 +57,10 @@ export function hostScene(g: SceneCtx): void {
     // left edge, and the shorter travel completes ~0.5s earlier: the figure is
     // ON his mark inside the beat's first 2.4s (the old 2900/-620 pair left
     // the stage bare ~1.4-2s into a live sentence — verified 53.4-55.2s).
-    const w = walkIn(t, -430, px, WALK_ENTER_MS, rigScale, 3);
+    // AN-2 (review) - the walk starts one stride in (-260, was -430): the
+    // silhouette's leading edge is visible inside ~0.15s instead of ~1s,
+    // killing the bare-room opening on every host beat (rubric AN-2).
+    const w = walkIn(t, -260, px, WALK_ENTER_MS, rigScale, 3);
     px = w.x;
     pose = w.pose;
   } else {
@@ -101,6 +104,17 @@ export function hostScene(g: SceneCtx): void {
       const gIdx = (g.sentenceIdx ?? 0) % 3;
       if (gIdx === 1) { pose.rAU += 12; pose.rAL += 8; pose.torsoTilt += 1.5; pose.brow += 0.06; }
       if (gIdx === 2) { pose.rAU += 4; pose.rAL += 6; pose.lAU -= 16; pose.lAL -= 10; pose.headTilt -= 2; }
+    }
+    // CA-1 (review) - ACCENT ALTERNATION: when the script's gesture locks the
+    // arm channels for a multi-second sentence, a slow phase-opposed sine
+    // breathes the two arms (+/-9 deg, 2.6s period) so the body keeps visible
+    // pose changes through locked holds (rubric CA-1: >=10 deg change twice
+    // per 6.5s sentence; benchmark: the body must mean the sentence, not
+    // freeze under it).
+    if (s.gesture && !walking) {
+      pose.rAU += Math.sin(t / 2600) * 9;
+      pose.rAL += Math.sin(t / 2600 + 1.1) * 7;
+      pose.lAU -= Math.sin(t / 2900 + 0.4) * 6;
     }
     // gaze toward the headline when it first appears
     if (t < 2400) pose.look = Math.min(0.5, (2400 - t) / 2400);
@@ -973,6 +987,11 @@ export function hostSceneFace(g: SceneCtx): void {
   // off — the character's quietest register. The two earlier peaks keep the
   // signature eyewear.
   pose.noGlasses = g.chapterIdx === 8;
+  // QC-4 (review) - the insert never ends mid-viseme: in the last 600ms of
+  // the beat the talk envelope closes, so the film's final human frames
+  // hold a composed mouth into the cut (the frozen gasp at 22:38 was the
+  // last frame the end screen inherited).
+  if (g.beatP != null && g.beatP > 0.93) pose.mouth = 0;
   // the camera reads the FACE: raise the visible head channel so the brow/mouth
   // strikes register at 1080p (the viseme machinery already exists)
   pose.brow = clamp(pose.brow + 0.15, -0.6, 0.9);

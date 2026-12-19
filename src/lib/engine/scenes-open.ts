@@ -21,7 +21,12 @@ function splitStatement(
   const cardW = mode === 'full' ? 660 : 560;
   const cardH = 330;
   const gap = 90;
-  const x0 = (W - cardW * 2 - gap) / 2;
+  // BUG-1 (user report) — in 'full' mode the centred layout put card one's
+  // left edge at x=255, INSIDE the presenter's standing zone (body spans
+  // ~25-400): the film's opening seconds rendered him standing on the
+  // statement. 'full' shifts right of the figure zone (x0 = 460); 'compact'
+  // (the figure-less finale) keeps the centred composition.
+  const x0 = mode === 'full' ? Math.max((W - cardW * 2 - gap) / 2, 460) : (W - cardW * 2 - gap) / 2;
   const y0 = mode === 'full' ? 300 : 330;
   const e = easeOutCubic(clamp01(t / 900));
   ctx.save();
@@ -283,10 +288,16 @@ export function coldOpenScene(g: SceneCtx): void {
       // mood must not tax phone viewers in the hook window.)
       ctx.fillStyle = `rgba(5,8,15,${0.22 * restage})`;
       ctx.fillRect(0, 0, W, H);
-      ctx.translate(W / 2, H * 0.52);
+      // BUG-1 (user report) - the compression was anchored at SCREEN centre,
+      // so scaling pulled the numeral cards LEFT over the presenter (the gold
+      // card's left edge reached x=128 at deep restage - figure-on-text in the
+      // film's most-watched window). Anchored at the CARD BLOCK's centre
+      // (W*0.615): the cards compress toward themselves and never cross the
+      // figure zone (x<460).
+      ctx.translate(W * 0.615, H * 0.52);
       const sc = (1 - 0.10 * restage) * scalePunch(restage * 600, 200, 0.05);
       ctx.scale(sc, sc);
-      ctx.translate(-W / 2, -H * 0.52);
+      ctx.translate(-W * 0.615, -H * 0.52);
     }
     ctx.textAlign = 'center';
     // FLAW B6 (BGA visual review) — the two numerals floated in bare navy
@@ -328,6 +339,38 @@ export function coldOpenScene(g: SceneCtx): void {
       ctx.strokeStyle = rgba(PALETTE.goldBright, 0.32 * a2);
       ctx.lineWidth = 2.4;
       ctx.strokeText('$8,600,000', W / 2, H * 0.64 + 12 * settle);
+
+    // SB-1 (review) — the hook's SECOND beat differentiates itself: a delta
+    // device drops in on the empty right rail (gold link line + '−$5.1M' red
+    // pill), so the 16s beat boundary delivers a NEW composition instead of
+    // replaying beat one's staging for another 15 seconds (rubric SB-1;
+    // benchmark: the 0-30s window is the film's steepest retention cliff).
+    if (g.t >= 16000) {
+      const dA = easeOutBack(clamp01((beatT - 700) / 700));
+      if (dA > 0) {
+        ctx.save();
+        ctx.globalAlpha = dA;
+        // link line from the gold card's right edge to the delta pill
+        ctx.strokeStyle = rgba(PALETTE.gold, 0.5 * dA);
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(W / 2 + 380, H * 0.40 + 6);
+        ctx.lineTo(W * 0.855, H * 0.52);
+        ctx.stroke();
+        ctx.font = '800 44px "Playfair Display", Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = PALETTE.down;
+        ctx.fillText('−$5.1M', W * 0.895, H * 0.52 + 14 * dA);
+        ctx.font = '700 22px Manrope, Arial, sans-serif';
+        ctx.fillStyle = PALETTE.inkMuted;
+        ctx.fillText('TO THE TAX LINE', W * 0.895, H * 0.52 + 52);
+        ctx.beginPath();
+        ctx.arc(W * 0.895 - 118, H * 0.52 + 8, 7, 0, Math.PI * 2);
+        ctx.fillStyle = PALETTE.down;
+        ctx.fill();
+        ctx.restore();
+      }
+    }
       ctx.fillStyle = g2;
       ctx.fillText('$8,600,000', W / 2, H * 0.64 + 12 * settle);
       if (settle > 0.05 && (g.sentenceIdx ?? 0) === 3 && (g.sentenceT ?? 0) < 460) {

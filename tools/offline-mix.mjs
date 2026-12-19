@@ -114,11 +114,17 @@ for (const beat of tl.beats) {
       const buf = fs.readFileSync(raw);
       const samples = new Float32Array(buf.buffer, buf.byteOffset, Math.floor(buf.length / 8) * 2);
       const startS = Math.round((sen.startMs / 1000) * SR);
+      // SD-4 (review) - the narration ACTS: reveal/urgent lines sit +1.3 dB,
+      // calm lines -0.6 dB, so the film's emotional registers are audible in
+      // the voice itself (rubric SD-4; benchmark: voStyle maps to audio).
+      const voGain = beat.voStyle === 'reveal' || beat.voStyle === 'urgent' ? 1.16
+        : beat.voStyle === 'quote' ? 1.06
+        : beat.voStyle === 'calm' ? 0.94 : 1.0;
       for (let i = 0; i < samples.length / 2; i++) {
         const idx = startS + i;
         if (idx >= N) break;
-        VO_L[idx] += samples[i * 2] * 1.0;
-        VO_R[idx] += samples[i * 2 + 1] * 1.0;
+        VO_L[idx] += samples[i * 2] * voGain;
+        VO_R[idx] += samples[i * 2 + 1] * voGain;
       }
     } catch (e) {
       console.error(`vo decode failed: ${sen.lineId}`);
@@ -389,6 +395,51 @@ const addBoomSfx = (startSec, gain) => {
     if (at >= 0 && at < N) { L[at] += v; R[at] += v; }
   }
 };
+
+// [U-1 SOUND PACK] - two procedural layers the shipped mix lacked:
+// WHOOSH: a band-passed noise sweep (1.2k->3.2k, 260ms) on every hard cut -
+// the ear gets the same event rate the eye gets (69 cuts were sheen-only).
+// Both layers write the bed buffers (L/R) so the duck owns them like the
+// rest of the SFX family; deterministic seeds (the A8 re-render law).
+const addWhooshSfx = (startSec, gain, seed = 7) => {
+  const dur = 0.26, n = Math.floor(dur * SR);
+  const start = Math.round(startSec * SR);
+  let st = (seed * 9301 + 49297) % 233280;
+  const rnd = () => { st = (st * 9301 + 49297) % 233280; return st / 233280 * 2 - 1; };
+  let lp = 0, lp2 = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    const f = 1200 + 2000 * (t / dur);
+    const alpha = Math.min(1, 2 * Math.PI * f * 0.35 / SR);
+    const x = rnd();
+    lp += alpha * (x - lp); lp2 += alpha * (lp - lp2);
+    const env = Math.pow(Math.sin(Math.PI * t / dur), 2.2);
+    const v = (lp * 0.7 + lp2 * 0.5) * env * gain * 0.16;
+    const w = Math.sin(2 * Math.PI * (t / dur)) * 0.12;
+    const at = start + i;
+    if (at >= 0 && at < N) { L[at] += v * (0.9 + w * 0.2); R[at] += v * (0.9 - w * 0.2); }
+  }
+};
+// RISER: a rising band + rising amplitude 700ms before each music-drop
+// payoff - the ear is TOLD the payoff is coming (13 drop windows had none).
+const addRiserSfx = (startSec, gain) => {
+  const dur = 0.7, n = Math.floor(dur * SR);
+  const start = Math.round(startSec * SR);
+  let st = 777;
+  const rnd = () => { st = (st * 1103515245 + 12345) & 0x7fffffff; return st / 0x7fffffff * 2 - 1; };
+  let lp = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    const f = 300 + 2100 * Math.pow(t / dur, 2);
+    const alpha = Math.min(1, 2 * Math.PI * f * 0.4 / SR);
+    lp += alpha * (rnd() - lp);
+    const env = Math.pow(t / dur, 2);
+    const v = lp * env * gain * 0.11;
+    const at = start + i;
+    if (at >= 0 && at < N) { L[at] += v; R[at] += v * 0.9; }
+  }
+};
+
 // schedule (same tiering as the browser mix)
 for (const ct of tl.cutTimes) {
   const isCard = tl.chapterCards.some((c) => Math.abs(c.startMs - ct) < 1);
@@ -404,12 +455,31 @@ const voSpeakingOff = (sec) => tl.voIntervals.some((v) => sec >= v.start / 1000 
 const sfxDuck = (sec, g) => g * (voSpeakingOff(sec) ? 0.55 : 1);
 let dingI = 0;
 for (const dt of tl.dataDingTimes) {
-  addPingSfx(dt / 1000, sfxDuck(dt / 1000, 0.55), PING_Dm[dingI++ % 2]);
+  // SD-5 - all three pentatonic pitches rotate (the shipped mixer used 2 of 3)
+  addPingSfx(dt / 1000, sfxDuck(dt / 1000, 0.55), PING_Dm[dingI++ % 3]);
   addKnockSfx(dt / 1000 + 0.012, 0.9, dingI % 2 === 1); // UP-V9 — alternating wood/glass settlements
 }
 for (const c of tl.chapterCards) {
   for (let s = 0; s < 4; s++) addFootstepSfx((c.startMs + 160 + s * 360) / 1000, 0.8 - s * 0.1);
 }
+// SD-2/U-1 - footstep foley under the HOST walk-on entrance too (the 4.2s
+// walk was silent); the walk window = host beats with entrance:'walk'.
+for (const b of tl.beats) {
+  if (b.beat.scene.type === 'host' && b.beat.scene.entrance === 'walk') {
+    for (let k = 0; k < 8; k++) addFootstepSfx((b.startMs + 200 + k * 480) / 1000, 0.62 - k * 0.045);
+  }
+}
+// SD-2/U-1 - whoosh on every hard cut (layered with the sheen: the sheen is
+// the shimmer tail, the whoosh is the body) + riser before each payoff drop.
+for (const ct of tl.cutTimes) {
+  addWhooshSfx(ct / 1000 - 0.13, 0.9, Math.round(ct) % 97);
+}
+for (const sw of tl.silenceWindows) {
+  addRiserSfx(sw.start / 1000 - 0.7, 1.0);
+}
+// SD-2/U-1 - a quiet tick on every sentence onset: 240 micro-events keep the
+// ear locked to the karaoke cadence at ~-30 dB under the voice.
+for (const ln of tl.captionLines) addTickSfx(ln.start / 1000, 0.35);
 for (const b of tl.beats) {
   const type = b.beat.scene.type;
   if (type === 'secCase') {

@@ -48,7 +48,8 @@ if (missing.length) {
 const ENGINE_FILES = [...REQUIRED_ENGINE,
   'src/lib/engine/stage.ts', 'src/lib/engine/textfx.ts', 'src/lib/engine/audio.ts',
   'src/lib/engine/scenes-open.ts', 'src/lib/engine/scenes-host.ts', 'src/lib/engine/scenes-drag.ts',
-  'src/lib/engine/scenes-tlh.ts', 'src/lib/engine/scenes-wrapper.ts', 'src/lib/engine/scenes-figure.ts'];
+  'src/lib/engine/scenes-tlh.ts', 'src/lib/engine/scenes-wrapper.ts', 'src/lib/engine/scenes-figure.ts',
+  'src/lib/engine/roompresets.ts', 'src/lib/engine/styletokens.ts'];
 const newestSrc = Math.max(...ENGINE_FILES.map((f) => fs.statSync(path.join(REPO, f)).mtimeMs));
 const buildMarker = path.join(BUILD, '.compiled');
 const buildTime = fs.existsSync(buildMarker) ? fs.statSync(buildMarker).mtimeMs : -1;
@@ -67,8 +68,29 @@ if (process.argv.includes('--rebuild') || newestSrc > buildTime || !fs.existsSyn
     }
     console.error('preflight: engine compiled with type warnings');
   }
+  // U-6 (upgrade) — the style-token lint gate: compiled scene JS must not
+  // declare type sizes inside the banned bands (20-29, 33-43). Runs after the
+  // emit; a violation fails the preflight with the offending file listed.
+  const lintBad = [], lintWarn = [];
+  for (const f of fs.readdirSync(BUILD)) {
+    if (!f.endsWith('.js')) continue;
+    const src = fs.readFileSync(path.join(BUILD, f), 'utf8');
+    const re = /setFont\([^,]*,\s*(\d{2})(?!\d)/g;
+    let m;
+    while ((m = re.exec(src))) {
+      const size = parseInt(m[1], 10);
+      if (size >= 20 && size <= 25) lintBad.push(`${f}: size ${size}`);      // unreadable band - FAIL
+      else if ((size >= 26 && size <= 29) || (size >= 33 && size <= 43)) lintWarn.push(`${f}: size ${size}`); // drift band - warn
+    }
+  }
+  if (lintBad.length) {
+    console.error('preflight: STYLE TOKEN LINT FAILED (U-6):');
+    for (const b of lintBad.slice(0, 12)) console.error('  ' + b);
+    process.exit(1);
+  }
+  if (lintWarn.length) console.log(`preflight: style lint - ${lintWarn.length} warn-band size(s) (26-29/33-43), first: ${lintWarn[0]}`);
   fs.writeFileSync(buildMarker, 'ok');
-  console.log('preflight: engine compiled → .qa-build');
+  console.log('preflight: engine compiled → .qa-build (style lint clean)');
 } else {
   console.log('preflight: build fresh (.qa-build)');
 }

@@ -48,10 +48,14 @@ export function plumbingScene(g: SceneCtx): void {
     ctx.fillText('MUTUAL FUND', x + 200, y + 56);
     try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
     // flow boxes
+    // BUG-1 (user report) - the first flow box sat at x+60, INSIDE the
+    // presenter's standing zone (body spans ~25-400 at rig 2.1): he rendered
+    // standing on the 'You redeem' tile for the whole beat. All three boxes
+    // now start right of the figure zone (x+280 = 472+).
     const boxes = [
-      { label: 'You redeem', x: x + 60 },
-      { label: 'Manager sells holdings', x: x + w * 0.38 },
-      { label: 'Gains sprayed to ALL holders', x: x + w * 0.66 },
+      { label: 'You redeem', x: x + 280 },
+      { label: 'Manager sells holdings', x: x + w * 0.46 },
+      { label: 'Gains sprayed to ALL holders', x: x + w * 0.72 },
     ];
     boxes.forEach((b, i) => {
       // UP-V2r3 (AF-13) — the flow boxes land inside the first second

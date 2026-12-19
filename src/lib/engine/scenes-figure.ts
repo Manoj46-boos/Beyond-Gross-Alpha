@@ -52,7 +52,7 @@ function convergeRodTip(
     if (hl > 1) pose.rAU = pose.rAU + Math.max(-12, Math.min(12, ((dx * hx + dy * hy) / hl) * 7));
   }
 }
-import { PALETTE, rgba, tagGraphic, glassCard, goldFillText, setFont, FONT_DISPLAY, FONT_UI } from './theme';
+import { PALETTE, rgba, tagGraphic, glassCard, goldFillText, setFont, FONT_DISPLAY, FONT_UI, FRAME_BOXES, FOCAL_STATE } from './theme';
 import { clamp01, clamp, easeOutCubic } from './easing';
 import { impactRing, camState } from './fx'; // U6-1 landing ring + U1-r2 screen-space mark publish
 import { LAST_TITLE_RECT } from './charts'; // REVIEW FIX — the measured title rect joins every scene's obstacle list
@@ -90,6 +90,13 @@ export const POINTER_PROBE: {
   aim: { x: number; y: number } | null;
 } = { tip: null, datum: null, stance: null, beamEnd: null, beamObstacles: null, beamSuppressed: false, laserOn: false, pointMode: true, lead: false, markA: 0, markPos: null, aim: null };
 
+/** BUG-1 (user report: "the stickman sits on the text") — the figure's
+ *  design-space silhouette rect, published every data-scene frame. The QA
+ *  harness intersects it with the frame's published content boxes
+ *  (FRAME_BOXES) and FAILS on any overlap, so figure-on-text becomes a
+ *  measured gate instead of an eyeball claim. Zero cost in the browser. */
+export const FIGURE_PROBE: { box: { x: number; y: number; w: number; h: number } | null } = { box: null };
+
 /** U1/Q2 (review fix) — per-frame probe reset, called by director.drawFrame
  *  BEFORE the scene dispatch. Scenes that never run dataSceneFigure (host,
  *  face-cam, chapter cards, statement beats) previously inherited the LAST
@@ -102,6 +109,7 @@ export function resetPointerProbe(): void {
   POINTER_PROBE.datum = null;
   POINTER_PROBE.stance = null;
   POINTER_PROBE.beamEnd = null;
+  FIGURE_PROBE.box = null;
   POINTER_PROBE.beamObstacles = null;
   POINTER_PROBE.beamSuppressed = false;
   POINTER_PROBE.laserOn = false;
@@ -368,6 +376,16 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   // so the misaim/shaft/beam laws protect the headline without per-scene wiring.
   const obs: Array<{ x: number; y: number; w: number; h: number }> = [...(opts.beamObstacles ?? [])];
   if (LAST_TITLE_RECT) obs.push(LAST_TITLE_RECT);
+  // BUG-1 (user report) — AUTO-DECLARE: every glass panel/plate published this
+  // frame (theme.recordBox via glassCard/statCard) joins the obstacle list, so
+  // the stand-clearance and pointer-border laws protect ALL on-screen text
+  // without per-scene wiring. Deduped by origin+size; boxes under 90px wide or
+  // 40px tall are decoration chips the rod may legitimately graze.
+  for (const b of FRAME_BOXES) {
+    if (b.w < 90 || b.h < 40) continue;
+    if (obs.some((o) => o.x === b.x && o.y === b.y && o.w === b.w && o.h === b.h)) continue;
+    obs.push({ x: b.x, y: b.y, w: b.w, h: b.h });
+  }
   const sid = sentenceId ?? `data-${g.chapterIdx}`;
   // AUDIT R-04 — script-level gestures: beat.gestures[sentenceIdx] (script-data)
   // overrides the sentenceHash pick inside poseAt, so the body tracks MEANING
@@ -639,17 +657,30 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     // rides the same lead via vel's head-lag channel)
     const lookTgt = clamp((focal.x - px) / 520, -1, 1);
     pose.look = pose.look + (lookTgt - pose.look) * easeOutCubic(clamp01((sentenceT ?? t) / 80));
+    // U-3 CONTACT STATES — the presenter's relationship to the datum cycles
+    // touch → point → present by sentence group (si%3): sentence 2 of every
+    // group OPENS the palm at the datum (present solve, PAD-64 border law
+    // still applies), so the body alternates pointing and showing instead of
+    // locking one vocabulary for 40s (rubric U-3/CA-1; benchmark: gestures
+    // carry meaning — a repeated identical stance reads as wallpaper).
+    const presentTurn = (si % 3 === 2)
+      && (opts.mode ?? 'point') === 'point'
+      && !opts.weigh && !opts.avoid && !holding
+      && focal != null && Math.abs(focal.x - px) < 460; // the palm must REACH the datum (F-24 near-distance law); far datums keep the rod+laser pointer
+    const effectiveMode: 'point' | 'present' = presentTurn ? 'present' : ((opts.mode ?? 'point') as 'point' | 'present');
     // A8 — the arc chase now carries the scene-group timestamp so stale arc
     // state from another render pass expires (deterministic re-renders)
-    const aim = companionArm(pose, px, groundY, rigScale, armFocal, opts.mode ?? 'point', { tipLen: tipLenLocal, instance: `d${g.chapterIdx}`, now: t });
-    laserOn = aim.laser; // ONE decision, made by the solve itself (U1 law)
+    const aim = companionArm(pose, px, groundY, rigScale, armFocal, effectiveMode, { tipLen: tipLenLocal, instance: `d${g.chapterIdx}`, now: t });
+    laserOn = aim.laser && effectiveMode === 'point'; // ONE decision, made by the solve itself (U1 law)
     // UPG-7 — close the solve→draw gap before the body paints: the rendered
     // tip must land ON the datum (or the laser takes over — the one-pointer law).
-    if (!laserOn && (opts.mode ?? 'point') === 'point') {
+    if (!laserOn && effectiveMode === 'point') {
       convergeRodTip(pose, px, groundY, rigScale, armFocal, 0, tipLenLocal);
       const tipNow = rodTipScreen(pose, px, groundY, rigScale, 0, 'point', tipLenLocal);
       if (Math.hypot(tipNow.x - armFocal.x, tipNow.y - armFocal.y) > 92) laserOn = true;
     }
+    POINTER_PROBE.pointMode = effectiveMode === 'point'; // U-3 probe reflects the sentence's contact state
+    if (presentTurn) { pose.hand = 'open'; pose.brow += 0.18; }
     if (opts.weigh) {
       // UP-1.4 / A3 (review report) — the far palm presents the NEIGHBOURING
       // element at a clean target (90px under its cap), never a clamp-mangled
@@ -1010,12 +1041,23 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
       : (opts.impactNear ? opts.impactNear(px) : opts.impactT),
   }, opts.seed ?? 11));
 
+  // BUG-1 — publish the figure's design-space silhouette for the QA gate
+  // (same span math as standClearOfText: body half-width + presentation rod).
+  {
+    // body-only silhouette (the presentation ROD overlaps panels BY DESIGN —
+    // pointing at the datum — and is audited by the pointer gates; the
+    // figure-on-text bug is the BODY covering text).
+    const sHalf = 150 * rigScale / 1.8;
+    const sTop = groundY - 470 * rigScale / 1.8;
+    FIGURE_PROBE.box = { x: px - sHalf - 24, y: sTop, w: sHalf * 2 + 48, h: groundY + 14 - sTop }; // ±24px lean headroom, no rod
+  }
+
   // U6-1 — the point-and-mark landing: ring + dot ON the datum, drawn after
   // the figure so the mark rides over the chart exactly where the sight line
   // ends (the beam class this replaces never rendered a mark at this range).
   // UP-V1 — the misaim path lands here too: a rod that cannot land honest
   // never draws; the ring always marks the datum the sentence is about.
-  if (farDatum && armFocal) {
+  if (farDatum && armFocal && !FOCAL_STATE.spot) { // MG-3 - the spotlight owns the datum in this half-period; one focal device per frame
     const aR = clamp01((sentenceT ?? 0) / 200) * (speaking ? 0.95 : 0.5);
     if (aR > 0.02) {
       impactRing(ctx, armFocal.x, armFocal.y, Math.max(0, (sentenceT ?? 0) % 900), 26, 54, aR * 0.85, PALETTE.gold);

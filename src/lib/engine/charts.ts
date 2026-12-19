@@ -6,7 +6,7 @@
 
 import {
   PALETTE, rgba, setFont, wrapText, glassCard, goldFillText, chip, roundRect, fitText, FONT_DISPLAY, FONT_UI,
-, HEADLINE_RECTS } from './theme';
+  HEADLINE_RECTS } from './theme';
 import { clamp01, easeOutCubic, easeOutBack, easeInOutCubic, fmtMoney, fmtComma, hash01 } from './easing';
 import { glowLine, impactRing, impactPuff } from './fx';
 
@@ -335,10 +335,19 @@ export function barRow(ctx: CanvasRenderingContext2D, o: BarRowOpts): number {
     ctx.strokeStyle = 'rgba(14,20,38,0.85)';
     ctx.lineWidth = 2.2;
     ctx.stroke();
-    // gold cap
-    roundRect(ctx, bx + fw - 4, y + h * 0.18, 4, h * 0.64, 2);
-    ctx.fillStyle = rgba('#FFF3D6', 0.9);
-    ctx.fill();
+    // [QC-2 fix] the moving-tip cap: the old cream (255,243,214) slab read as
+    // a rendering seam on every NON-gold fill (the green −0.71 bar's white
+    // sliver at 4:59-5:10). The cap is now tone-aware: gold keeps its pale
+    // signature tip, other tones carry a quiet white hairline at 0.4 alpha.
+    if (tone === 'gold') {
+      roundRect(ctx, bx + fw - 4, y + h * 0.18, 4, h * 0.64, 2);
+      ctx.fillStyle = rgba('#FFF3D6', 0.9);
+      ctx.fill();
+    } else {
+      roundRect(ctx, bx + fw - 2.5, y + h * 0.22, 2.5, h * 0.56, 1.5);
+      ctx.fillStyle = 'rgba(255,255,255,0.4)';
+      ctx.fill();
+    }
   }
   // value numeral (U1.2): when value/maxV > 0.7 the value prints WHITE inside
   // the fill, right-aligned 16px from the bar tip over the dark cap zone (a
