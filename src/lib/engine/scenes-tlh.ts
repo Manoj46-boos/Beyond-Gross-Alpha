@@ -145,11 +145,16 @@ export function trapTileScene(g: SceneCtx): void {
   ctx.translate(x + w / 2, y + h / 2);
   ctx.scale(ent, ent);
   ctx.translate(-w / 2, -h / 2);
-  glassCard(ctx, 0, 0, w, h, { r: 20, alpha: zi === 1 ? RECEDE.cardGlass : 1, border: rgba(PALETTE.down, 0.45) });
+  // [B6 fix — RED SEMANTICS] red is reserved for LOSS and enforcement (the
+  // gapBars 17%, the SEC stamp, decay lines). A "wrong account" warning is
+  // misplacement, not a loss — it moves to the violet data tone so the one
+  // alarm hue keeps its weight (benchmark: one semantic per hue on a premium
+  // data film, review B6).
+  glassCard(ctx, 0, 0, w, h, { r: 20, alpha: zi === 1 ? RECEDE.cardGlass : 1, border: rgba(PALETTE.violet, 0.5) });
   // warning band
   setFont(ctx, 32, 800, FONT_UI);
   try { (ctx as any).letterSpacing = '4px'; } catch { /* noop */ }
-  ctx.fillStyle = '#F08A8D';
+  ctx.fillStyle = '#BFB4FF';
   ctx.textAlign = 'center';
   ctx.fillText('MUNI IN IRA', w / 2, 66);
   try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
@@ -163,11 +168,11 @@ export function trapTileScene(g: SceneCtx): void {
     ctx.globalAlpha = fa;
     if (f === '→') {
       setFont(ctx, 40, 700, FONT_UI);
-      ctx.fillStyle = PALETTE.down;
+      ctx.fillStyle = PALETTE.violet;
       ctx.fillText(f, -30, 10);
     } else {
       setFont(ctx, 28, 600, FONT_UI);
-      ctx.fillStyle = i === 0 ? PALETTE.up : '#F08A8D';
+      ctx.fillStyle = i === 0 ? PALETTE.up : '#BFB4FF';
       ctx.fillText(f, i === 0 ? -240 : 60, 10);
     }
   });
@@ -1283,7 +1288,52 @@ export function secCaseScene(g: SceneCtx): void {
     ctx.fillText(ln.text, 56, 190 + i * 74 + 37);
     ctx.restore();
   });
+  // [C3 fix — STORY GRAMMAR] the enforcement story gets story devices: a
+  // 448-dot grid under the key lines (each dot ≈ 56 accounts — the 25,000
+  // victims become a SEEABLE count that lights up with the narration) and the
+  // $9M penalty counts up beside it before the stamp slams. A document alone
+  // is credible but static on the film's one narrative peak (review C3).
+  {
+    const dotA = clamp01((t - 1400) / 600);
+    if (dotA > 0) {
+      const cols = 64, rows = 7, pitch = 8.6;
+      const litN = Math.floor(cols * rows * clamp01((t - 1500) / 2400));
+      for (let d = 0; d < cols * rows; d++) {
+        const dxc = 48 + (d % cols) * pitch;
+        const dyc = 496 + Math.floor(d / cols) * 9.4;
+        ctx.globalAlpha = dotA * (d < litN ? 0.9 : 0.20);
+        ctx.fillStyle = d < litN ? '#F08A8D' : 'rgba(232,226,210,0.45)';
+        ctx.beginPath();
+        ctx.arc(dxc, dyc, 2.0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = dotA;
+      setFont(ctx, 22, 600, FONT_UI);
+      ctx.fillStyle = PALETTE.inkSoft;
+      ctx.fillText('each dot ≈ 56 accounts', 610, 512);
+      ctx.fillStyle = PALETTE.inkMuted;
+      ctx.fillText('25,000 affected', 610, 540);
+      ctx.globalAlpha = 1;
+    }
+  }
   ctx.restore();
+  // [C3 fix] the penalty COUNTS UP before the stamp lands — the number is an
+  // event, not a printed fact (benchmark: animated charts build in sync with
+  // the narration, Part 3 research).
+  {
+    const cA = clamp01((t - 2500) / 700);
+    if (cA > 0 && t < 3450) {
+      const v = Math.round(9 * cA * 10) / 10;
+      ctx.save();
+      ctx.globalAlpha = clamp01((t - 2500) / 300);
+      setFont(ctx, 40, 800, FONT_DISPLAY);
+      ctx.fillStyle = '#F08A8D';
+      ctx.textAlign = 'center';
+      ctx.fillText(`$${v.toFixed(1)}M`, W * 0.78, H * 0.42 - 130);
+      ctx.textAlign = 'left';
+      ctx.restore();
+    }
+  }
   // the verdict stamp
   const stampT = t - 3200;
   if (stampT > 0) {

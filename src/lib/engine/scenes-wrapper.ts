@@ -435,7 +435,12 @@ export function distribBarsScene(g: SceneCtx): void {
       // U6 (frame-quality audit) — the scoreboard's hero pair is CAUGHT: at
       // the "structural moat" sentence (si 3) the 57% vs 6% plate falls into
       // the cupped palm and holds for the rest of the beat.
-      hold: { size: 200, draw: (c, sz) => heroPlate(c, sz, '57% vs 6%', 'DISTRIBUTIONS, 2025') },
+      // [I3 fix — VALUE REPETITION] the caught plate's label no longer prints
+      // "DISTRIBUTIONS, 2025" (the title + kicker already carry it — the same
+      // figure printed 3-4× per beat read as padding). The plate now carries
+      // the punchline itself (benchmark: repetition aids retention to a point;
+      // past it, triple-printing steals frame area from new information).
+      hold: { size: 200, draw: (c, sz) => heroPlate(c, sz, '57% vs 6%', 'THE GAP') },
       holdWhen: (si) => si >= 3, holdCatchSi: 3,
       // REVIEW FIX (MG-3) — plate 200px at hip height: the old 320px plate
       // rendered ON the presenter's chest (verified t≈920s). The smaller
@@ -571,6 +576,35 @@ export function taxManagedScene(g: SceneCtx): void {
 export function pitchDeckScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
   paintStage(ctx, W, H, t, { keyLight: { x: W * 0.108, y: g.H * 0.55, r: W * 0.5 } }); // U5 (audit) — gold key pool so the figure separates from the room
+  // [H1 fix — ACT ROOM VARIANT] the private-bank pitch plays in a BOARDROOM:
+  // a long table plane and chair backs on the horizon behind the deck tiles —
+  // the act gets its own environment instead of the generic navy stage
+  // (benchmark: long-form premium films change rooms per act, review H1).
+  {
+    const hy = H * 0.72;
+    ctx.save();
+    ctx.globalAlpha = 0.16;
+    ctx.fillStyle = '#2A3C64';
+    // chair backs — three silhouettes behind the table's far edge
+    for (const [cx2, cw2] of [[W * 0.36, 96], [W * 0.52, 96], [W * 0.68, 96]] as const) {
+      roundRect(ctx, cx2 - cw2 / 2, hy - 58, cw2, 58, 10);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 0.20;
+    // the table plane — a perspective trapezoid toward the viewer
+    ctx.beginPath();
+    ctx.moveTo(W * 0.40, hy + 4);
+    ctx.lineTo(W * 0.64, hy + 4);
+    ctx.lineTo(W * 0.86, hy + 92);
+    ctx.lineTo(W * 0.18, hy + 92);
+    ctx.closePath();
+    const tg2 = ctx.createLinearGradient(0, hy, 0, hy + 92);
+    tg2.addColorStop(0, '#33487A');
+    tg2.addColorStop(1, '#1A2544');
+    ctx.fillStyle = tg2;
+    ctx.fill();
+    ctx.restore();
+  }
   panelTitle(ctx, 'Where the private banks live', W * 0.10, 210, W * 0.7, t / 2400, { kickerText: 'Lever 4 · Net worth > $5M' });
   const items = ['Direct indexing', 'Exchange funds', 'Tax-aware long-short'];
   items.forEach((it, i) => {

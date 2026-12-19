@@ -27,6 +27,12 @@ const FPS = parseInt(arg('--fps', '30'), 10);
 const OUT = arg('--out', path.join(REPO, 'episode.mp4'));
 const FROM = parseInt(arg('--from', '0'), 10);
 const TO = parseInt(arg('--to', '0'), 10) || 0;
+// [J3 fix — DELIVERY MASTERS] --scale 2 renders a 3840×2160 master (TV apps,
+// where the high-RPM demographics increasingly watch) and --fps 50 a 50 fps
+// master; the default stays the repo's 1080p30. drawFrame already scales by
+// the backing-store size, so the design space maps 1:1.
+const SCALE = Math.max(1, parseInt(arg('--scale', '1'), 10));
+const RW = 1920 * SCALE, RH = 1080 * SCALE;
 
 // engine shims (headless node)
 globalThis.document = { createElement: () => createCanvas(256, 256) };
@@ -60,7 +66,7 @@ const hasAudio = fs.existsSync(mixPath);
 
 const ff = spawn('ffmpeg', [
   '-y', '-loglevel', 'error',
-  '-f', 'rawvideo', '-pix_fmt', 'bgra', '-s', '1920x1080', '-r', String(FPS), '-i', '-', // F-04: node-canvas raw is BGRA
+  '-f', 'rawvideo', '-pix_fmt', 'bgra', '-s', `${RW}x${RH}`, '-r', String(FPS), '-i', '-', // F-04: node-canvas raw is BGRA
   ...(hasAudio ? ['-i', mixPath, '-map', '0:v', '-map', '1:a'] : []),
   '-c:v', 'libx264', '-preset', 'medium', '-crf', '16', '-pix_fmt', 'yuv420p',
   ...(hasAudio ? ['-c:a', 'aac', '-b:a', '256k', '-shortest'] : ['-an']),
@@ -68,13 +74,13 @@ const ff = spawn('ffmpeg', [
 ], { stdio: ['pipe', 'inherit', 'inherit'] });
 
 const OPTS = { captions: 'karaoke', channelName: 'Beyond Gross Alpha', nextVideoTitle: 'Episode 4: The Next Hidden Number', watermark: true, progressBar: true };
-const canvas = createCanvas(1920, 1080);
+const canvas = createCanvas(RW, RH);
 const ctx = canvas.getContext('2d');
 
 // [U2] flash canary — mean luma over a 1/16 downsample; a full-frame flash
 // (F-03 class) measures >200 and fails the render instead of shipping.
 function meanLuma() {
-  const d = ctx.getImageData(0, 0, 1920, 1080).data; let acc = 0, n = 0;
+  const d = ctx.getImageData(0, 0, RW, RH).data; let acc = 0, n = 0;
   for (let i = 0; i < d.length; i += 64 * 4) { acc += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; }
   return acc / n;
 }

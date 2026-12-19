@@ -22,8 +22,11 @@ export function stage3(sentenceIdx: number | null | undefined, thresholds: numbe
 const FLASH_MS = 420;
 
 /** UP-4 pacing contract — per-sentence restage: a short gold dash runs the
- *  content rect's perimeter at every sentence boundary, and an "n / m"
- *  progress tick marks the sentence count while the boundary is fresh. */
+ *  content rect's perimeter at every sentence boundary. [B4/L2 fix] the
+ *  PERSISTENT progress ticks are retired: the settled state draws NOTHING
+ *  (the "n/m" counter was engine telemetry on a premium frame — review B4/L2),
+ *  and the ticks exist only while the 420ms boundary flash runs, then vanish
+ *  with it. One owner per band, transient only. */
 export function restageHotZone(
   ctx: CanvasRenderingContext2D,
   rect: { x: number; y: number; w: number; h: number },
@@ -31,9 +34,7 @@ export function restageHotZone(
   meta: { sentenceIdx: number; sentenceCount: number },
 ): void {
   if (sentenceT == null || sentenceT > FLASH_MS) {
-    // settled state: quiet progress ticks only
-    drawTicks(ctx, rect, meta, 0.35);
-    return;
+    return; // [B4/L2] settled state: quiet. No permanent chrome.
   }
   const k = 1 - sentenceT / FLASH_MS; // 1 → 0 across the flash
   ctx.save();

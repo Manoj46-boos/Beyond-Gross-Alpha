@@ -6,7 +6,7 @@
 
 import { SceneCtx } from './scene-context';
 import { PALETTE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, FONT_DISPLAY, FONT_UI, kicker, chip, hexLerp, dimRect, takeaway, tagGraphic, goldRule, FIGURE_SPAN_PX } from './theme';
-import { clamp01, easeOutCubic, springTo, hash01, fmtComma, fmtMoney, entClock, chartDrawP } from './easing';
+import { clamp01, easeOutCubic, easeInOutSine, springTo, hash01, fmtComma, fmtMoney, entClock, chartDrawP } from './easing';
 import { goldDust, impactRing, softBloom, glowLine, spinToken, floatY, focusPing, impactPuff, sentenceEdgeSweep, pingAtFocal } from './fx';
 import { panelTitle, lineChart, column, statCard, barRow, labelColWidth, LAST_TITLE_RECT } from './charts';
 import { RECEDE } from './theme';
@@ -205,19 +205,14 @@ export function feeChipsScene(g: SceneCtx): void {
     });
     // F19 (report): the y axis prints indexed values — label the index so the
     // numerals read as a workload scale, not bare numbers
-    // UP-V2r3 (AF-04) — 22px sat below the film's own 26px phone floor on
-    // the one line the narration asks the viewer to read as a scale
-    setFont(ctx, 26, 600, FONT_UI);
-    ctx.fillStyle = PALETTE.inkFaint;
-    // UP-V2r3 (AF-04, gate round 2) — the 26px caption wraps to two lines
-    // inside the squeeze card: the single 26px line measured to x≈1967
-    // (past the frame edge)
-    wrapText(ctx, 'tax-management workload · index (pre-compression = 100)', 780, 26, 600, FONT_UI).forEach((ln, li) => {
-      // [REVIEW FIX F-16/U8] the wider card fits the scale label on ONE line
-      // at y2+412 (712) — clear of the chart baseline above and the takeaway
-      // at 742 below (the old 540px wrap forced two lines inside the card).
-      ctx.fillText(ln, x2 + 76, y2 + 412 + li * 32);
-    });
+    // [I4 fix — ONE OWNER PER BAND] the scale note shrinks to a compact
+    // in-plot axis note in the plot's empty upper-right corner — the card's
+    // foot band now carries ONE owner and the frame's text owners drop
+    // (benchmark: the frame with the beat's thesis must carry the lowest
+    // cognitive load, review I4).
+    setFont(ctx, 24, 600, FONT_UI);
+    ctx.fillStyle = PALETTE.inkMuted;
+    ctx.fillText('workload · indexed (100 = before)', x2 + 560, y2 + 92);
     // G6 (review fix) — the duplicate arrow line is retired: the chart's own
     // annotations ('fee → 0.66%' / 'tax work → 0') carry the story, and the
     // frame's focal count drops (seven owners -> six).
@@ -629,7 +624,19 @@ export function growthCurvesScene(g: SceneCtx): void {
   // S-05 — chart zone shifts right of the figure margin (figure spans x≈90..395)
   // Phase 4.4 law #2 — the 2-line title's second baseline sat 18px above the
   // top y-axis label; the chart top drops 20px so baselines clear ≥24px.
-  const chartX = W * 0.30, chartY = 300, chartW = W * 0.44, chartH = 410;
+  // [A3 fix — THE FULL-BLEED MOMENT] on the beat's final sentence the chart
+  // leaves its card grammar and grows to own the frame (x 0.30W→0.14W,
+  // w 0.44W→0.62W, h 410→470): one full-bleed data moment per act — the
+  // composition variety premium channels rotate (benchmark: the market's
+  // data-visual grammar alternates full-bleed chart states with carded ones,
+  // review A3). The cards ride the same lerp so nothing clips.
+  const siG = g.sentenceIdx ?? -1;
+  const bleed = siG >= 5 ? easeInOutSine(clamp01((g.sentenceT ?? 0) / 700)) : 0;
+  const mixN = (a: number, b: number): number => a + (b - a) * bleed;
+  const chartX = mixN(W * 0.30, W * 0.14);
+  const chartY = mixN(300, 240);
+  const chartW = mixN(W * 0.44, W * 0.62);
+  const chartH = mixN(410, 470);
   lineChart(ctx, {
     x: chartX, y: chartY, w: chartW, h: chartH,
     series: [
@@ -640,6 +647,7 @@ export function growthCurvesScene(g: SceneCtx): void {
     yMin: 100, yMax: 500, yFormat: (v) => `$${Math.round(v)}K`,
     xLabels: ['0', '10', '20', '30 yrs'],
     gridLines: 4, fill: true,
+    valueTags: true, // [I2 fix] the endpoint values live on the lines
   });
   // endpoint labels — UP-V2r3 (AF-07): the cards annotate the curve TIPS, so
   // they wait for chartDrawP (1.4s draw-on) to finish before entering; the

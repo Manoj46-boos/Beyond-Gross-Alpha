@@ -357,7 +357,7 @@ export function kicker(ctx: CanvasRenderingContext2D, text: string, x: number, y
   ctx.globalAlpha = alpha;
   setFont(ctx, size, 700, FONT_UI);
   try { (ctx as any).letterSpacing = '6px'; } catch { /* not supported */ }
-  ctx.fillStyle = PALETTE.gold;
+  ctx.fillStyle = PALETTE.goldBright; // [B5 fix] kickers move gold → goldBright: #D4AF37 at 26-28px on the navy room measured ≈4:1 (below the AA small-text bar the film otherwise respects); #E9C766 measures ≈7:1 — the label survives phone brightness (benchmark: all text readable on a phone)
   ctx.fillText(text.toUpperCase(), x, y);
   try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
   ctx.restore();

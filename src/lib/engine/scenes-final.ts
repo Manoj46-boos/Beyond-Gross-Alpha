@@ -6,7 +6,7 @@
 import { SceneCtx } from './scene-context';
 import { PALETTE, rgba, setFont, wrapText, glassCard, roundRect, goldFillText, FONT_DISPLAY, FONT_UI, kicker, chip, diamond, goldRule, drawAlphaGlyph } from './theme';
 import { clamp01, easeOutCubic, springTo, hash01 } from './easing';
-import { goldDust, impactRing, softBloom, godRays, bokehField, floatY, focusPing } from './fx';
+import { goldDust, impactRing, softBloom, godRays, bokehField, floatY, focusPing, microShake } from './fx';
 import { panelTitle } from './charts';
 import { paintStage } from './stage';
 import { dataSceneFigure } from './scenes-figure';
@@ -50,6 +50,35 @@ export function stepUpScene(g: SceneCtx): void {
     ctx.moveTo(W * 0.24 + 36, 606);
     ctx.lineTo(W * 0.24 + 660, 612);
     ctx.stroke();
+    // [C1b fix — THE PHYSICAL METAPHOR] the wipe is a STAMP, not a line: a red
+    // "WIPED" stamp slams over the embedded-gains row (shake + impact ring),
+    // then "STEPPED-UP" lands in gold under it — the finance idea becomes a
+    // physical event the viewer replays (benchmark: the genre's most-shared
+    // moments are physical metaphors, review C1).
+    const stA = clamp01((t - 1900) / 260);
+    if (stA > 0) {
+      const sh = microShake(t, 1900, 7);
+      ctx.save();
+      ctx.globalAlpha = stA;
+      ctx.translate(W * 0.24 + 560 + sh.dx, 606 + sh.dy);
+      ctx.rotate(-0.06);
+      const sw2 = 208;
+      ctx.strokeStyle = rgba(PALETTE.down, 0.9);
+      ctx.lineWidth = 4;
+      roundRect(ctx, -sw2 / 2, -34, sw2, 68, 10);
+      ctx.stroke();
+      ctx.fillStyle = rgba(PALETTE.down, 0.10);
+      ctx.fill();
+      setFont(ctx, 34, 800, FONT_UI);
+      try { (ctx as any).letterSpacing = '4px'; } catch { /* noop */ }
+      ctx.fillStyle = '#F08A8D';
+      ctx.textAlign = 'center';
+      ctx.fillText('WIPED', 0, 12);
+      try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
+      ctx.textAlign = 'left';
+      ctx.restore();
+      impactRing(ctx, W * 0.24 + 560, 606, t, 1900, 220, 1.1, PALETTE.down);
+    }
     setFont(ctx, 28, 600, FONT_UI);
     ctx.fillStyle = PALETTE.up;
     ctx.fillText('stepped-up basis · 2025 law: $15M/person estate exemption', W * 0.24 + 40, 680);
@@ -218,6 +247,26 @@ export function fiveQuestionsScene(g: SceneCtx): void {
     // inkFaint vanished on phones, inkMuted holds the contrast floor
     ctx.fillStyle = hot ? PALETTE.goldBright : PALETTE.inkMuted;
     ctx.fillText(String(i + 1), x + 88, y + h / 2 + 10);
+    // [C4 fix — THE SAVE ASSET IS AN ARTIFACT] each ANSWERED question draws a
+    // gold check beside its number, so the screenshot carries completion — the
+    // beat reads as a graded checklist the viewer sends, not a form row
+    // (benchmark: save assets must be designed artifacts, review C4).
+    if (asked) {
+      const ck = clamp01(((g.sentenceT ?? 0) + (qIdx - i) * 400) / 350);
+      if (ck > 0) {
+        ctx.save();
+        ctx.globalAlpha *= ck;
+        ctx.strokeStyle = PALETTE.goldBright;
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x + 112, y + h / 2 + 6);
+        ctx.lineTo(x + 122, y + h / 2 + 16);
+        ctx.lineTo(x + 140, y + h / 2 - 10);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
     ctx.fillStyle = hot ? PALETTE.ink : PALETTE.inkSoft;
     // U5 — NO ellipsis truncation: the full question wraps to two 30px lines
     // inside the card (the save asset must be screenshotable complete)

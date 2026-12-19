@@ -773,7 +773,16 @@ export function drawChapterWalkOn(
   drawChapterCard(ctx, W, H, tMs, durMs, index, title, 0, totalChapters, exitFade);
   const groundY = H * 0.88;
   const rigScale = 2.3;
-  const homeX = W * 0.115;
+  // [A4 fix — THREE BLOCKING VARIANTS] all 8 cards ran the identical walk-in /
+  // point / walk-out choreography (the review's "an event eight times is
+  // wallpaper"). The blocking now cycles by card index: v0 enters from the
+  // LEFT and stops at the classic mark; v1 enters from the RIGHT (mirrored
+  // facing, exit right); v2 delays in longer and stops deeper at W*0.20. The
+  // rehearsed point at the measured title is unchanged — only the approach
+  // grammar rotates (benchmark: the act boundary is the highest-attention
+  // instant; repeating identical blocking converts it into wallpaper).
+  const variant = ((index % 3) + 3) % 3;
+  const homeX = variant === 1 ? W * 0.885 : variant === 2 ? W * 0.20 : W * 0.115;
   // L-08 — the exit is the most-rehearsed move in the film: it starts earlier
   // and gets a full-stride window (was compressed into ≤1500ms — the skating
   // read) so the stride cadence matches the walk-on
@@ -801,7 +810,7 @@ export function drawChapterWalkOn(
     // (the render caught his head straddling the left edge at ~0.8s on every
     // card), then crosses in one stride. Zero-slide is preserved because the
     // stride phase rides the same delayed progress (UPG-5).
-    const w = walkIn(tMs, -520, homeX, WALK_MS, rigScale, index, { delayIn: 0.2 }); // UP-V2 — same off-frame guarantee for the chapter-card walk-on (rig 2.3)
+    const w = walkIn(tMs, variant === 1 ? W + 520 : -520, homeX, WALK_MS, rigScale, index, { delayIn: variant === 2 ? 0.32 : 0.2 }); // UP-V2 — same off-frame guarantee for the chapter-card walk-on (rig 2.3); [A4] side + delay follow the variant
     px = w.x;
     pose = w.pose;
   } else if (tMs < EXIT_AT) {
@@ -840,12 +849,12 @@ export function drawChapterWalkOn(
     // exit motion, not a render glitch. (Report Part 2 F-12 / design choice:
     // the film's own walk grammar, zero-slide stride law.)
     const EXIT_MS = Math.max(300, durMs - EXIT_AT);
-    const wOut = walkIn(exitAge, homeX, -560, EXIT_MS, rigScale, index, { delayIn: 0 });
+    const wOut = walkIn(exitAge, homeX, variant === 1 ? W + 560 : -560, EXIT_MS, rigScale, index, { delayIn: 0 });
     pose = wOut.pose;
     const outX = wOut.x;
     tagGraphic('figure', () => drawStickman(ctx, outX, groundY, rigScale, tMs, {
       pose,
-      flipScale: -1, // facing travel — he walks back out the way he came
+      flipScale: variant === 1 ? 1 : -1, // facing travel — he walks back out the way he came ([A4] v1 exits right)
       faceScale: 1.15, // UP-1a (report): head ≤ ~18% of rendered height at host rig
       reflection: true,
       rimBoost: 0.06,
@@ -856,10 +865,8 @@ export function drawChapterWalkOn(
     return;
   }
   // AUDIT C-08 — the paper turn: with R4 the walk-in already faces travel, so
-  // the flip is 1 throughout; the arrival still carries the plant-and-settle
-  // (a 6° weight lean away from travel as the feet plant) and the head-lag
-  // velTurn pass, keeping the arrival beat without the backward mirror.
-  const flipScale = 1;
+  // the flip follows the variant ([A4] v1 walks right-to-left, mirrored).
+  const flipScale = variant === 1 ? -1 : 1;
   let velTurn = { lean: 0, rootY: 0, rAL: 0, rAU: 0 };
   if (tMs >= WALK_MS - 60 && tMs < WALK_MS + 240) {
     const age = tMs - (WALK_MS - 60);
@@ -920,6 +927,11 @@ export function hostSceneFace(g: SceneCtx): void {
     // breathing idle carries the close-up; a scripted gesture still wins
     g.gesture ?? 'rest');
   applyMood(pose, beat.voStyle, t, g.chapterIdx);
+  // [E3 fix] the alternate state lands on the film's final emotional peak:
+  // the closing face-cam ("Only what you kept") plays bare-faced — glasses
+  // off — the character's quietest register. The two earlier peaks keep the
+  // signature eyewear.
+  pose.noGlasses = g.chapterIdx === 8;
   // the camera reads the FACE: raise the visible head channel so the brow/mouth
   // strikes register at 1080p (the viseme machinery already exists)
   pose.brow = clamp(pose.brow + 0.15, -0.6, 0.9);

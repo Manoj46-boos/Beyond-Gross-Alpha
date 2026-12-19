@@ -38,12 +38,11 @@ function splitStatement(
     // [REVIEW FIX F-24] the numerals → split-statement switch is a real
     // composition change inside the film's first 30 seconds; the film's own
     // transition grammar (light blade) marks it as an ADVANCE, not a
-    // re-promise. Two passes over the 600ms stage ramp — a single pass
-    // measured invisible at viewing distance (the blade's 0.55 alpha over
-    // the dimmed hook room), two passes read as the same blade the chapter
-    // cards use.
-    lightBlade(ctx, W, H, clamp01(stageA * 1.25));
-    lightBlade(ctx, W, H, clamp01(stageA * 1.25));
+    // re-promise. [J2 fix] the double pass read as a bright stripe flash over
+    // the dimmed hook room — ONE pass at a wider, softer amplitude marks the
+    // same advance without flashing (benchmark: a transition must not compete
+    // with the payoff it introduces).
+    lightBlade(ctx, W, H, Math.min(1, stageA * 1.6));
   }
   // stage 2 — the cards breathe toward the viewer as the delta lands
   if (stage >= 2 && stageA > 0) {
@@ -672,7 +671,7 @@ export function titleCardScene(g: SceneCtx): void {
     setFont(ctx, 26, 600, FONT_UI);
     try { (ctx as any).letterSpacing = '3px'; } catch { /* noop */ }
     ctx.fillStyle = PALETTE.inkMuted;
-    ctx.fillText('EPISODE 3 · 24 MIN · EVERY FIGURE SOURCED ON SCREEN', W / 2, H * 0.80);
+    ctx.fillText('EPISODE 3 · EVERY FIGURE SOURCED ON SCREEN', W / 2, H * 0.80); // [A7 fix] the "24 MIN" self-reference is gone — the card no longer prints engine telemetry (the runtime belongs to the packaging, not the frame)
     try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
     ctx.strokeStyle = rgba(PALETTE.gold, 0.35);
     ctx.lineWidth = 1;
@@ -1012,7 +1011,31 @@ export function circleBackScene(g: SceneCtx): void {
       ctx.restore();
     });
   } else {
+    // [C2 fix — ESCALATED PAYOFF] the 22-minute loop used to close on the SAME
+    // two-card composition as the hook (the review's "rerun, not payoff").
+    // The payoff now escalates: the delta itself becomes the subject — a gold
+    // $5.1M medallion lands BETWEEN the two outcomes with an impact ring and
+    // the verdict line, so the viewer who stayed gets the answer, not a recap.
     splitStatement(ctx, W, H, t, 1, 'compact');
+    const dA = clamp01((t - 1000) / 500);
+    if (dA > 0) {
+      const dx = W / 2, dy = 300 + 330 - 40;
+      ctx.save();
+      ctx.globalAlpha = dA;
+      impactRing(ctx, dx, dy, t, 1000, 300, 1.2, PALETTE.gold);
+      ctx.translate(dx, dy);
+      ctx.rotate(-0.02);
+      const bw = 300, bh = 108;
+      glassCard(ctx, -bw / 2, -bh / 2, bw, bh, { r: 16, goldEdge: true, fill: 'rgba(26,36,62,0.95)' });
+      ctx.textAlign = 'center';
+      goldFillText(ctx, '$5.1M', 0, 6, 44, 800, FONT_DISPLAY, 'center');
+      setFont(ctx, 20, 700, FONT_UI);
+      try { (ctx as any).letterSpacing = '3px'; } catch { /* noop */ }
+      ctx.fillStyle = PALETTE.inkSoft;
+      ctx.fillText('THE LINE ITEM', 0, 36);
+      try { (ctx as any).letterSpacing = '0px'; } catch { /* noop */ }
+      ctx.restore();
+    }
   }
 }
 

@@ -80,7 +80,7 @@ export const PALM_PROBE = { x: 0, y: 0, live: false };
 // contrast contest with the navy room at data rig (~70% of runtime). Same navy
 // family, no hue jump — the key pool widening (stage.ts) and rimBoost raise
 // complete the separation.
-const SUIT = { lit: '#55679E', mid: '#2E3F6E', dark: '#182347', ink: '#0E1426' }; // [REVIEW FIX F-06/U4] the rendered suit read cornflower-blue (#6C80C8) at every rig — the CHARACTER LAW's "midnight tailored navy" identity now holds in render (report Part 3 U4 values, two value steps down, same hue family)
+const SUIT = { lit: '#43548E', mid: '#2A3B69', dark: '#182347', ink: '#0E1426' }; // [B2 fix] one more value step toward "midnight tailored navy" — the rendered data-rig suit still read cornflower at t≈60s after the first step; this lands the CHARACTER LAW read while keeping suit-vs-room separation (the room base is #1A2E4F; the suit stays >2:1 lighter than the wall, <2:1 darker than the ink)
 
 // U5/C1 (review fix) — the face-cam value lock: at rig > 4 (host/face-cam
 // scale) the lit suit tone drops 38% toward SUIT.dark so the emotional
@@ -136,6 +136,8 @@ export interface Pose {
   smile: number;       // -0.5 .. 1
   surprise: number;
   blink: number;       // external 0..1 override
+  noGlasses?: boolean; // [E3 fix] the alternate state: the bare-faced read for
+                       // the film's quietest emotional peak (glasses off)
   mouth: number;       // computed talk envelope 0..1
   hand: 'open' | 'point' | 'cup'; // near-hand shape — point = data contact, cup = cradling palm (S-04)
   walkPhase: number;   // <0 = standing
@@ -188,7 +190,7 @@ export function armIk(
   // FIX C11/M2 — reach honesty: the IK clamps at 90% of arm length (was 98.5%,
   // board-straight rods). Real gesture carriage keeps a visible elbow bend;
   // only the pointer's length bridges the last distance to the target.
-  d = Math.min(d, (lenU + lenL) * (fullExtend ? 0.985 : 0.78));
+  d = Math.min(d, (lenU + lenL) * (fullExtend ? 0.985 : 0.88)); // [F1 fix] the pointing-arm clamp rises 0.78 → 0.88: the review's misaim/farDatum frames were mostly datums at 0.8-0.9 extension that the old clamp handed to ring-only marks ("presenting near-but-not-at"). 0.88 keeps a visible elbow bend (still honest — never a board-straight arm) while the rod lands on far datums more often (benchmark: the pointer touches what it narrates, or the ring carries it — fewer near-miss frames)
   const base = Math.atan2(dx, dy) / D2R; // angle from vertical-down
   const cosA = clamp((lenU * lenU + d * d - lenL * lenL) / (2 * lenU * d), -1, 1);
   const a1 = Math.acos(cosA) / D2R;
@@ -548,8 +550,21 @@ export function poseAt(
   // MEANS the sentence instead of decorating it. Unknown names fall through
   // to the sentenceHash pick, so old behaviour is the default.
   const oi = gestureOverride ? GESTURES.findIndex((x) => x.name === gestureOverride) : -1;
-  const g = oi >= 0 ? GESTURES[oi] : GESTURES[Math.floor(hg * GESTURES.length) % GESTURES.length];
+  // [G2 fix] the hash pick may repeat the previous sentence's gesture; the
+  // re-pick salts the hash until the verb CHANGES (two tries, deterministic),
+  // so consecutive sentences never draw the same pose (review G2: repeated
+  // poses read as a loop; benchmark: body language varies the verb with the
+  // sentence's verb).
+  let g = oi >= 0 ? GESTURES[oi] : GESTURES[Math.floor(hg * GESTURES.length) % GESTURES.length];
   const gPrev = prevSentenceId ? GESTURES[Math.floor(sentenceHash(prevSentenceId) * GESTURES.length) % GESTURES.length] : g;
+  if (oi < 0 && prevSentenceId && g.name === gPrev.name) {
+    const g2 = GESTURES[Math.floor(sentenceHash(sentenceId + '~v2') * GESTURES.length) % GESTURES.length];
+    if (g2.name !== gPrev.name) g = g2;
+    else {
+      const g3 = GESTURES[Math.floor(sentenceHash(sentenceId + '~v3') * GESTURES.length) % GESTURES.length];
+      if (g3.name !== gPrev.name) g = g3;
+    }
+  }
 
   // gesture spring per channel (150ms behind sentence start handled by spring time)
   const st = Math.max(0, sentenceT);
@@ -804,7 +819,8 @@ function drawFace(
   ctx.fillStyle = ridge;
   ctx.fillRect(-R * 0.66, eyeY - 14 * k, R * 1.32, 11 * k);
   if (true) { // [REVIEW FIX F-20/U4] the brow highlight joins the 'lo' gate's kept channels — brows keep full gain below 52px heads (the report's cheapest-expression-channel law)
-    ctx.strokeStyle = 'rgba(232,208,178,0.30)';
+    // [E2 fix] the highlight joins the HAIR family (was warm skin-tone 232,208,178 — it rendered as the pale yellow arcs floating above the glasses on the face-cam, review Exhibit 2). Hair-family tint at half alpha = architecture, not a second brow.
+    ctx.strokeStyle = 'rgba(142,153,172,0.20)';
     ctx.lineWidth = sw(1.1 * k);
     ctx.beginPath();
     ctx.moveTo(-R * 0.54, eyeY - 12.6 * k);
@@ -992,7 +1008,14 @@ function drawFace(
   // produced a ~7px pupil shift on screen — sub-perceptual, so the figure read
   // as staring at the camera while pointing at data. At 9 the shift is ~24px
   // at host/data scales: a visible glance that LEADS the hand to the datum.
-  const gaze = look * 9;
+  // [E2 fix — CONVERGED-GAZE CLAMP] the raw offset could exceed the sclera
+  // radius (R*0.165): at the face-cam rig a |look|>0.6 sentence pushed the
+  // pupil OUTSIDE the eyeball on the leading eye — the wall-eyed read on the
+  // t≈408s insert. With the iris at 0.066R, the offset must satisfy
+  // gaze + irisR < scleraR → clamp ±0.095R (≈2px of white margin left at the
+  // face-cam scale): both pupils always sit fully inside their eyes,
+  // tracking ONE target. (Verified by the eye-convergence gate.)
+  const gaze = clamp(look * 9, -R * 0.095, R * 0.095);
   for (const s of [-1, 1]) {
     const ex = s * eyeX + gaze * 0.6;
     // U4 (premium review) — face-cam rescue: the lid floor 0.16 + skin-toned
@@ -1143,6 +1166,11 @@ function drawFace(
   // bridge over the nose, temples running to the ears, and one restrained
   // gold accent line on the top rim — legible as eyewear at every scale,
   // not a floating wire.
+  // [E3 fix] the alternate state: on the film's final emotional peak the
+  // glasses come OFF — a bare composed face reads as the character's quietest
+  // register (benchmark: signature characters earn memorability through a
+  // small vocabulary of states, review E3).
+  if (!p.noGlasses) {
   const lensW = R * 0.20, lensH = R * 0.155;
   ctx.strokeStyle = 'rgba(14,20,38,0.88)';
   ctx.lineWidth = sw(1.9 * k);
@@ -1177,6 +1205,7 @@ function drawFace(
     ctx.ellipse(ex, eyeY - R * 0.01, lensW, lensH, 0, Math.PI * 1.18, Math.PI * 1.82);
     ctx.stroke();
   }
+  } // [E3 fix] end noGlasses gate
   ctx.restore();
 }
 
@@ -1234,16 +1263,9 @@ export function drawReflection(
   const neckX = Math.sin(leanR) * TORSO, neckY = hipY - Math.cos(leanR) * TORSO;
   const suitRef = hexLerp(SUIT.mid, '#05080F', 0.32);
   const suitRefDark = hexLerp(SUIT.dark, '#05080F', 0.3);
-  // torso
-  ctx.globalAlpha = 0.10;
-  ctx.fillStyle = suitRef;
-  ctx.beginPath();
-  ctx.moveTo(-SHOULDER_HW * 0.9, neckY + 6);
-  ctx.quadraticCurveTo(0, neckY - 12, SHOULDER_HW * 0.9, neckY + 6);
-  ctx.lineTo(HIP_HW + 6, hipY + 8);
-  ctx.quadraticCurveTo(0, hipY + 14, -HIP_HW - 6, hipY + 8);
-  ctx.closePath();
-  ctx.fill();
+  // [H4 fix] legs first, torso painted OVER them: the old order let the mirror
+  // legs stroke THROUGH the pelvis block at walk phases (the review's
+  // walk-on reflection artifact). Same alphas, correct layering.
   // legs — same FK as the figure above (the mirror tells the truth, D2)
   for (const s of [-1, 1] as const) {
     const near = s === 1;
@@ -1271,6 +1293,16 @@ export function drawReflection(
     ctx.lineCap = 'round';
     ctx.stroke();
   }
+  // torso (over the legs — see the H4 note above)
+  ctx.globalAlpha = 0.10;
+  ctx.fillStyle = suitRef;
+  ctx.beginPath();
+  ctx.moveTo(-SHOULDER_HW * 0.9, neckY + 6);
+  ctx.quadraticCurveTo(0, neckY - 12, SHOULDER_HW * 0.9, neckY + 6);
+  ctx.lineTo(HIP_HW + 6, hipY + 8);
+  ctx.quadraticCurveTo(0, hipY + 14, -HIP_HW - 6, hipY + 8);
+  ctx.closePath();
+  ctx.fill();
   // head (deepest in the mirror → faintest)
   ctx.globalAlpha = 0.075;
   ctx.beginPath();
@@ -1801,8 +1833,11 @@ export function drawStickman(
   // + medallion rendered as a chain-and-pendant lying across the tie knot on
   // the host scenes (verified on the t=65s full-res crop). The glasses rims
   // stay the figure's one gold accent. (Benchmark: the ONE GOLD RULE.)
-  const CHAIN_ON = false;
-  if (CHAIN_ON && scale >= 2.4) {
+  // [E4 fix] the chain returns at the discovered-on-pause spec (host-scale
+  // rigs only, alpha 0.30): with it retired the figure carried no prop identity
+  // across 22 minutes (review E4). The ONE GOLD RULE keeps the glasses rims as
+  // the planned accent; the chain stays a pause-discovered glint at >=2.6 rigs.
+  if (scale >= 2.6) {
   ctx.save();
   ctx.translate(-shW * 0.42, shY + 22);
   ctx.rotate(tieSwayDeg * 0.4 * D2R);
@@ -2198,8 +2233,12 @@ function drawHand(
   // volumes instead of one merged cream shape at scene scales.
   const twoTone = (x0: number, y0: number, cx: number, cy: number, x1: number, y1: number, w: number): void => {
     const dk = hexLerp(fk, SKIN.deep, 0.55);
+    // [E1 fix] the shadow pass widens 1.12→1.32: at phone scale (~5px hands) the
+    // lit capsules merged into one cream mass — the mitten read in the review's
+    // 320px test. The wider dark under-layer separates adjacent fingers at every
+    // scale (benchmark: the CHARACTER LAW 320px acceptance).
     ctx.strokeStyle = dk;
-    ctx.lineWidth = w * 1.12;
+    ctx.lineWidth = w * 1.32;
     ctx.beginPath();
     ctx.moveTo(x0, y0 + w * 0.16);
     ctx.quadraticCurveTo(cx, cy + w * 0.16, x1, y1 + w * 0.16);
@@ -2323,11 +2362,11 @@ function drawHand(
       twoTone(size * 0.52, fy * size * 0.92,
         size * (0.62 + fl * 0.6), fy * size * 1.15 + spread * size * 0.4,
         tipX, tipY,
-        size * (0.24 + fl * 0.08));
+        Math.max(3.1, size * (0.24 + fl * 0.08))); // [E1 fix] width floor keeps the fan a fan at data rigs
     }
     // thumb — a thicker capsule from the near edge crossing the palm
     // (AUDIT C-02 — thickened to 0.40 so the opposing thumb survives phone size)
-    ctx.lineWidth = size * 0.40;
+    ctx.lineWidth = Math.max(3.4, size * 0.40);
     ctx.beginPath();
     ctx.moveTo(-size * 0.28, -size * 0.42);
     ctx.quadraticCurveTo(size * 0.16, -size * 0.78, size * 0.52, -size * 0.5);
@@ -2751,5 +2790,5 @@ export function shoulderScreen(
  *  (the armIk clamp — P1-7: 0.90 → 0.78 carriage) plus the presentation
  *  pointer's length when carried. */
 export function armReachPx(rigScale: number, pointerPx = 0): number {
-  return (U_ARM + L_ARM) * 0.78 * rigScale + pointerPx;
+  return (U_ARM + L_ARM) * 0.88 * rigScale + pointerPx; // [F1 fix] matches the raised armIk clamp (0.78 → 0.88) so the plan/solve/draw systems agree again
 }

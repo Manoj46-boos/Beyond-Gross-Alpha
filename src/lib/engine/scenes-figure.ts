@@ -386,7 +386,12 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
   // 4.0/rig puts the slow channels at ~1.9× at the data rig — the body reads
   // as alive in every hold; host scenes are untouched (they do not run this
   // path).
-  const motionGain = 4.0 / rigScale;
+  // [G1 fix] the idle-life gain rises 4.0 → 6.0: even after the rig-scaled
+  // gain the review's filmstrips measured holds as near-static at phone
+  // distance (breath/weight-shift under the perception floor at rig 2.1).
+  // 6.0/rig puts the slow channels at ~2.9× at the data rig — the body reads
+  // as alive in every hold (benchmark: a felt body event every 2-4 s).
+  const motionGain = 6.0 / rigScale;
   pose.rootY *= motionGain;
   pose.lean *= motionGain;
   pose.headTilt *= motionGain;
@@ -539,7 +544,11 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
       // FLAW A4 (BGA visual review) — scene walks stretch 700 → 1100ms: at the
       // ±20° re-locked stride that is ~1.3 strides/s instead of a 2.6 strides/s
       // scurry between data positions.
-      walking = walkIn(sentenceT, pxPrev, pxNew, 1100, rigScale, 5);
+      // [G3 fix] 1100 → 1600ms: the review's clips still measured the datum
+      // walk as slightly brisk for the gentleman brief (~1.3 strides/s);
+      // 1600ms lands ~0.9-1.0 strides/s — presenter pace that matches the
+      // VO register (benchmark: pace is personality, walk ≈ 1 stride/s).
+      walking = walkIn(sentenceT, pxPrev, pxNew, 1600, rigScale, 5);
       px = walking.x;
     } else if (focal) {
       px = pxNew;
@@ -604,9 +613,22 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
     // the eyes stay on the last datum (he caught it, he looks at it).
     // REVIEW FIX (MG-3) — the palm supports the plate's BOTTOM edge (fingers
     // under the card) instead of aiming at its centre.
-    companionArm(pose, px, groundY, rigScale,
-      { x: holdRest.x, y: holdRest.y + (opts.hold?.size ?? 260) * 0.40 },
-      'present', { instance: `d${g.chapterIdx}`, now: t });
+    // [G5 fix — ARM-SETTLE WINDUP] the palm no longer snaps to the catch pose
+    // at sentence onset: over the first 150ms the solve target GLIDES from the
+    // previous sentence's focal down to the hold zone (easeOut), so the arm
+    // visibly drops to RECEIVE before the plate falls at 250ms — a two-body
+    // event instead of a prop spawned on the hand (review G5; benchmark:
+    // anticipation must precede the action it precedes).
+    {
+      const setT = Math.min(150, sentenceT ?? 0);
+      const from = prevFocal ?? focal;
+      const kSet = easeOutCubic(clamp01(setT / 150));
+      const tx = (from ? from.x : holdRest.x) + (holdRest.x - (from ? from.x : holdRest.x)) * kSet;
+      const ty = (from ? from.y : holdRest.y) + (holdRest.y + (opts.hold?.size ?? 260) * 0.40 - (from ? from.y : holdRest.y)) * kSet;
+      companionArm(pose, px, groundY, rigScale,
+        { x: tx, y: ty },
+        'present', { instance: `d${g.chapterIdx}`, now: t });
+    }
     pose.hand = 'cup';
     pose.lAU = -13 + Math.sin(t / 3400 + 1.9) * 2.4;
     pose.lAL = 11;
@@ -706,6 +728,22 @@ export function dataSceneFigure(g: SceneCtx, rigScale: number, opts: FigureOpts)
 
   // D4 — finite-difference velocities drive head lag / tie / wrists
   const posePrev: Pose = poseAt(sid, sentenceT ?? t, t - 90, speaking ? wordTimes : [], speaking ? wordTexts : [], prevSentenceId, undefined, rigScale); // M3
+  // [D1 fix — SENTENCE-GAP MICRO-EVENT] the ~110-500ms pauses between
+  // sentences (~70s cumulative across the film) held the last pose dead while
+  // only the caption changed (review D1). When the word stream ENDS — the gap
+  // window — the body plays one breath pulse (weight settles 7px, head nods
+  // off) so the hold stays owned through the pause. Deterministic: pure
+  // function of the word clock.
+  {
+    const lastW = wordTimes.length ? wordTimes[wordTimes.length - 1] : -1;
+    const gapAge = lastW >= 0 ? bt0 - (lastW + 320) : -1;
+    if (gapAge >= 0 && gapAge < 450 && !walking && !holding) {
+      const kGap = Math.sin(Math.PI * clamp01(gapAge / 450));
+      pose.rootY += 7 * kGap;
+      pose.headNod = Math.max(pose.headNod, 0.55 * kGap);
+      pose.lean += 1.4 * kGap;
+    }
+  }
   const vel = {
     lean: pose.lean - posePrev.lean,
     rootY: pose.rootY - posePrev.rootY,

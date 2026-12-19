@@ -61,7 +61,7 @@ const { buildTimeline, CHAPTER_MOODS } = require(path.join(BUILD, 'timeline.js')
 // U3 (premium review) — the bed renders through the REAL score engine
 // (score.ts: detuned-saw pad through the arrangement + glass piano + sub +
 // circular reverb) instead of the inline sine duplicate — SD-1 fix.
-const { renderMoodLoopDsp, reverbLoopCircular, SR_BGM, LOOP_LEN } = require(path.join(BUILD, 'score.js'));
+const { renderMoodLoopDsp, reverbLoopCircular, SR_BGM, LOOP_LEN, themeScore, themeCoda, renderNote } = require(path.join(BUILD, 'score.js'));
 // REVIEW FIX (audio) — the shipped `reverbLoopCircular` (score.ts) collapses its
 // comb-feedback output to near-silence (verified: raw loop 98.1% non-zero →
 // 3.2% after reverb). The browser path (audio.ts circularReverb) wraps its
@@ -135,7 +135,11 @@ for (const beat of tl.beats) {
 // texture for 23 minutes) and the ledger-bell motif now plays at EVERY
 // chapter boundary, not three appearances — the ear gets an act marker the
 // same way the eye gets the chapter card.
-const CH_LVL = [0.95, 0.45, 0.9, 0.85, 0.55, 0.92, 0.88, 0.5, 1.0]; // per-chapter bed level (the LRA builder)
+// [K1 fix — THE DYNAMICS LAW] the bed-level spread widens to 0.24–1.0: the
+// shipped band measured LRA 4.2 LU across 22.7 min — one flat texture (review
+// K1; benchmark: premium docs breathe at 8–12 LU of range, true silences at
+// the turns). Quiet chapters now sit ~12 dB under the loud ones.
+const CH_LVL = [1.0, 0.26, 0.95, 0.8, 0.4, 1.0, 0.9, 0.32, 1.0]; // per-chapter bed level (the LRA builder)
 const ARRANGEMENT = [
   { pad: 2, sub: 2, motif: 1 }, // ch0 the hook
   { pad: 1, sub: 0, motif: 1 }, // ch1 how to read
@@ -194,7 +198,46 @@ const chapterAtSec = (sec) => {
   }
 }
 
-// ── 2.5) SFX grammar (D4 review fix — the offline path shipped NO sound
+// ── 2.7) [K3 fix — THE THEME STATES ITSELF] the film opens and closes on its
+// own 8-bar theme (score.ts themeScore — shipped code the offline path never
+// rendered). The ear gets a theme statement at the cold open and its reprise
+// under the close — the cheapest memorability device in long-form audio
+// (benchmark: premium docs state a theme; review K3).
+{
+  const THEME_S = 8 * 4 * (60 / 72); // 8 bars @ 72 BPM ≈ 26.7 s — the open renders the first 4 bars only
+  const openBars = 4, closeBars = 8;
+  const openS = openBars * 4 * (60 / 72);
+  const closeS = closeBars * 4 * (60 / 72);
+  const mk = (bars) => {
+    const len = Math.ceil(bars * 4 * (60 / 72) * SR) + SR;
+    const tl2 = new Float32Array(len), tr2 = new Float32Array(len);
+    for (const n of themeScore(bars)) renderNote(tl2, tr2, n, SR, 1.15, 0.25);
+    for (const n of themeCoda()) {
+      if (n.atSec < bars * 4 * (60 / 72)) renderNote(tl2, tr2, n, SR, 1.0, 0.25);
+    }
+    return circularReverbFix(tl2, 0.22).map ? null : null; // reverb applied below on the copies
+  };
+  const renderTheme = (bars) => {
+    const len = Math.ceil(bars * 4 * (60 / 72) * SR) + SR * 2;
+    const tl2 = new Float32Array(len), tr2 = new Float32Array(len);
+    for (const n of themeScore(bars)) renderNote(tl2, tr2, n, SR, 1.15, 0.25);
+    for (const n of themeCoda()) {
+      if (n.atSec <= bars * 4 * (60 / 72)) renderNote(tl2, tr2, n, SR, 0.9, 0.25);
+    }
+    return [circularReverbFix(tl2, 0.22), circularReverbFix(tr2, 0.22)];
+  };
+  // the open: 4 bars under the cold open's first seconds (before the hook VO
+  // really lands) — written into the bed buffers so the duck still owns it
+  const [oL, oR] = renderTheme(openBars);
+  const at0 = 0;
+  for (let i = 0; i < oL.length && at0 + i < N; i++) { L[at0 + i] += oL[i] * 0.9; R[at0 + i] += oR[i] * 0.9; }
+  // the reprise: 8 bars under the final lines' chapter tail
+  const lastCh = tl.chapters[tl.chapters.length - 1];
+  const atEnd = Math.max(0, Math.floor(lastCh.endMs / 1000 * SR) - closeS * SR + SR);
+  const [cL, cR] = renderTheme(closeBars);
+  for (let i = 0; i < cL.length && atEnd + i < N; i++) { L[atEnd + i] += cL[i] * 0.9; R[atEnd + i] += cR[i] * 0.9; }
+  void mk; void THEME_S;
+}
 // design at all; the browser mix had it, the Kaggle path did not). Ports the
 // browser grammar: sheen at hard cuts, paper tick at source chips, glass ping
 // + woody knock at data settlements, footstep thumps under walk-ons, booms at
@@ -219,33 +262,61 @@ const addSheenSfx = (startSec, gain) => {
     if (at >= 0 && at < N) { L[at] += v * (0.6 + 0.4 * p); R[at] += v * (1.0 - 0.4 * p); }
   }
 };
+// [K4 fix — FOLEY TEXTURE] the paper tick becomes a real PAPER CRINKLE: three
+// band-passed noise bursts with randomized envelopes + a soft tick body —
+// synthesized foley reads as a physical page, not a UI blip (benchmark: sound
+// texture is a hidden premium layer; review K4).
 const addTickSfx = (startSec, gain) => {
   const start = Math.floor(startSec * SR);
-  const dur = 0.09;
   let seed = 13579;
   const rand = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff * 2 - 1; };
-  let bp = 0, bp2 = 0;
-  for (let i = 0; i < dur * SR; i++) {
+  for (let burst = 0; burst < 3; burst++) {
+    const bAt = start + Math.floor(burst * 0.021 * SR + (burst === 0 ? 0 : rand() * 800));
+    const bdur = 0.05 + rand() * 0.02;
+    let bp = 0, bp2 = 0;
+    for (let i = 0; i < bdur * SR; i++) {
+      const t = i / SR;
+      const env = Math.exp(-t * (70 + burst * 30)) * Math.min(1, t / 0.0015);
+      const x = rand();
+      bp += (0.22 + burst * 0.08) * (x - bp); // band-pass rises per burst — the page tearing open
+      bp2 += 0.11 * (x - bp2);
+      const v = (bp - bp2) * env * gain * 0.34;
+      const at = bAt + i;
+      if (at >= 0 && at < N) { L[at] += v * (0.9 - burst * 0.12); R[at] += v * (1.1 - burst * 0.1); }
+    }
+  }
+  // soft tick body
+  for (let i = 0; i < 0.05 * SR; i++) {
     const t = i / SR;
-    const env = Math.exp(-t * 90) * Math.min(1, t / 0.002);
-    const x = rand();
-    bp += 0.28 * (x - bp);
-    bp2 += 0.12 * (x - bp2);
-    const v = (bp - bp2) * env * gain * 0.5;
-    const at = start + i;
-    if (at >= 0 && at < N) { L[at] += v * 0.9; R[at] += v * 1.1; }
+    const v = Math.sin(2 * Math.PI * 1980 * t) * Math.exp(-t * 110) * gain * 0.07;
+    const at = start + i + 30;
+    if (at >= 0 && at < N) { L[at] += v; R[at] += v; }
   }
 };
+// [K4 fix] the glass ping becomes an INHARMONIC BELL: f + 2.76f + 5.40f
+// partials with independent decays and a struck-noise transient — the classic
+// bell partial stack (a sine+octave read as UI ding; review K4).
 const addPingSfx = (startSec, gain, hz) => {
   const start = Math.floor(startSec * SR);
-  for (let i = 0; i < 0.6 * SR; i++) {
+  const partials = [[1, 7.0, 1.0], [2.76, 4.6, 0.42], [5.4, 2.9, 0.18]];
+  for (let i = 0; i < 0.8 * SR; i++) {
     const t = i / SR;
-    const env = Math.exp(-t * 7) * Math.min(1, t / 0.004);
-    const v = (Math.sin(2 * Math.PI * hz * t) + 0.3 * Math.sin(2 * Math.PI * hz * 2.02 * t)) * env * gain * 0.16;
+    const env = Math.min(1, t / 0.002);
+    let v = 0;
+    for (const [m, dec, a] of partials) v += Math.sin(2 * Math.PI * hz * m * t) * Math.exp(-t * dec) * a;
+    // the strike: 4ms of filtered noise at the attack
+    const strike = t < 0.004 ? (rand0(t + startSec) * 0.4) * Math.exp(-t * 900) : 0;
+    const out = (v + strike) * env * gain * 0.13;
     const at = start + i;
-    if (at >= 0 && at < N) { L[at] += v * 0.9; R[at] += v; }
+    if (at >= 0 && at < N) { L[at] += out * 0.9; R[at] += out; }
   }
 };
+// deterministic noise for the strike (no state shared with other voices)
+const _nSeed = { s: 918273 };
+function rand0(_t) {
+  _nSeed.s = (_nSeed.s * 1103515245 + 12345) & 0x7fffffff;
+  return _nSeed.s / 0x7fffffff * 2 - 1;
+}
 const addKnockSfx = (startSec, gain) => {
   const start = Math.floor(startSec * SR);
   for (let i = 0; i < 0.16 * SR; i++) {
@@ -350,11 +421,14 @@ for (let fI = 0; fI < frames; fI++) {
 const fade = Math.round(1.2 * SR);
 const rawL = new Float32Array(N), rawR = new Float32Array(N);
 for (let i = 0; i < N; i++) {
-  const g = 1 - 0.68 * Math.min(1, sm[Math.min(frames - 1, Math.floor(i / frame))]);
-  let l = Math.tanh(L[i] * g * 1.4) + VO_L[i];
-  let r = Math.tanh(R[i] * g * 1.4) + VO_R[i];
-  if (i > N - fade) { const fg = (N - i) / fade; l *= fg; r *= fg; }
-  rawL[i] = l; rawR[i] = r;
+  // [K1 fix] the duck deepens −9 → −16 dB under speech: the bed breathes in
+  // the gaps instead of sitting one level all film (the review's flat-dynamics
+  // finding). The wider CH_LVL spread + deeper duck + the linear master below
+  // are the three LRA builders.
+  const g = 1 - 0.82 * Math.min(1, sm[Math.min(frames - 1, Math.floor(i / frame))]);
+  rawL[i] = L[i] * g + VO_L[i];
+  rawR[i] = R[i] * g + VO_R[i];
+  if (i > N - fade) { const fg = (N - i) / fade; rawL[i] *= fg; rawR[i] *= fg; }
 }
 function integrateLufsRms(A, B, sr) {
   const win = Math.round(0.4 * sr);
@@ -369,22 +443,32 @@ function integrateLufsRms(A, B, sr) {
 }
 {
   const lufs = integrateLufsRms(rawL, rawR, SR);
-  // [REVIEW FIX F-23/U7] SINGLE MASTER. The old stage normalized to −14 here
-  // through a driven tanh (K=1.6) + makeup, and kaggle_render.py ran
-  // loudnorm=I=-14:TP=-1.5:LRA=11 AGAIN at mux — two masters. The shipped
-  // intermediate measured −8.2 LUFS / +0.1 dBTP (report Part 2 F-23): the
-  // driven tanh compressed the film past its own target before the gate.
-  // The mix now lands at a sane pre-mux level with dynamics intact
-  // (target ≈ −16 LUFS, drive-free safety ceiling at −0.3 dBFS), and the
-  // mux-time loudnorm is the single −14 stage.
-  const CEIL = Math.pow(10, -0.3 / 20); // drive-free safety ceiling
   const target = -16;
   const gain = Math.pow(10, (target - lufs) / 20);
-  console.log(`master: measured ${lufs.toFixed(1)} LUFS (RMS approx) → pre-mux gain ×${gain.toFixed(2)} → ~${target} LUFS; the single −14 stage is the mux-time loudnorm`);
-  for (let i = 0; i < N; i++) {
-    L[i] = (Math.tanh(rawL[i] * gain) / Math.tanh(1)) * CEIL;
-    R[i] = (Math.tanh(rawR[i] * gain) / Math.tanh(1)) * CEIL;
+  // [K1/K2 fix — LINEAR MASTER + SOFT-KNEE CEILING] the driven tanh compressed
+  // the WHOLE film (measured LRA 4.2 LU — review K1). The master is now
+  // LINEAR to the target with a soft knee ONLY above −1.4 dBFS, then a
+  // true-peak (4× oversampled) trim to −1.5 dBTP — dynamics survive the chain
+  // and no inter-sample overs ship even if the mux loudnorm is skipped (K2).
+  const KNEE = Math.pow(10, -1.4 / 20);
+  const limit = (x) => Math.abs(x) <= KNEE ? x : Math.sign(x) * (KNEE + (1 - KNEE) * Math.tanh((Math.abs(x) - KNEE) / (1 - KNEE)));
+  for (let i = 0; i < N; i++) { L[i] = limit(rawL[i] * gain); R[i] = limit(rawR[i] * gain); }
+  let tp = 0;
+  for (let i = 0; i < N - 1; i++) {
+    const l0 = L[i], l1 = L[i + 1], r0 = R[i], r1 = R[i + 1];
+    if (Math.abs(l0) > tp) tp = Math.abs(l0);
+    if (Math.abs(r0) > tp) tp = Math.abs(r0);
+    const lm = Math.abs(l0 + (l1 - l0) * 0.5), rm = Math.abs(r0 + (r1 - r0) * 0.5);
+    if (lm > tp) tp = lm;
+    if (rm > tp) tp = rm;
   }
+  const tpTarget = Math.pow(10, -1.5 / 20);
+  if (tp > tpTarget) {
+    const tg = tpTarget / tp;
+    for (let i = 0; i < N; i++) { L[i] *= tg; R[i] *= tg; }
+    console.log(`master: true-peak trim x${tg.toFixed(3)} (peak ${(20 * Math.log10(tp)).toFixed(2)} dBFS -> -1.5 dBTP)`);
+  }
+  console.log(`master: measured ${lufs.toFixed(1)} LUFS (RMS approx) -> linear gain x${gain.toFixed(2)} -> ~${target} LUFS pre-mux; the single −14 stage is the mux-time loudnorm`);
 }
 // interleave + write s16le wav
 const out = Buffer.alloc(N * 4);

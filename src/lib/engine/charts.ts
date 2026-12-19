@@ -115,6 +115,7 @@ export interface LineChartOpts {
   annotations?: { at: number; series?: number; label: string; tone?: string; dy?: number }[];
   fill?: boolean;               // area fill under first series
   showAxis?: boolean;
+  valueTags?: boolean;          // [I2 fix] print each series' end value ON the line
 }
 const TONE_HEX: Record<string, string> = {
   gold: PALETTE.goldBright, platinum: PALETTE.ink, up: PALETTE.up, down: PALETTE.down, steel: PALETTE.steel, violet: PALETTE.violet,
@@ -147,7 +148,7 @@ export function lineChart(ctx: CanvasRenderingContext2D, o: LineChartOpts): void
   ctx.stroke();
   if (o.showAxis !== false && o.yFormat) {
     setFont(ctx, 28, 600, FONT_UI);
-    ctx.fillStyle = PALETTE.inkFaint;
+    ctx.fillStyle = PALETTE.inkMuted; // [I2/B5 fix] grid numerals inkFaint → inkMuted: the faint tone dropped below the phone contrast floor on the navy room
     ctx.textAlign = 'right';
     for (let i = 0; i <= gridLines; i++) {
       const v = yMax - ((yMax - yMin) / gridLines) * i;
@@ -157,7 +158,7 @@ export function lineChart(ctx: CanvasRenderingContext2D, o: LineChartOpts): void
   }
   if (o.xLabels) {
     setFont(ctx, 28, 600, FONT_UI);
-    ctx.fillStyle = PALETTE.inkFaint;
+    ctx.fillStyle = PALETTE.inkMuted; // [I2/B5 fix] same floor for the x axis
     o.xLabels.forEach((lb, i) => {
       const lx = x + (i / (o.xLabels!.length - 1)) * w;
       ctx.textAlign = i === 0 ? 'left' : i === o.xLabels!.length - 1 ? 'right' : 'center';
@@ -222,6 +223,29 @@ export function lineChart(ctx: CanvasRenderingContext2D, o: LineChartOpts): void
       ctx.arc(dx, dy, 3, 0, Math.PI * 2);
       ctx.fillStyle = '#0B1120';
       ctx.fill();
+      // [I2 fix — ON-LINE VALUE TAGS] the endpoint value prints BESIDE the
+      // line's end (Boyle-grade precision: the number lives on the data, the
+      // eye never commutes to a side card for the fact being narrated —
+      // review I2 / Part 3 research benchmark). Fires when the series lands.
+      if (o.valueTags && o.yFormat && p > 0.78) {
+        const tagA = clamp01((p - 0.78) / 0.12);
+        ctx.save();
+        ctx.globalAlpha = tagA;
+        setFont(ctx, 26, 700, FONT_UI);
+        const vt = o.yFormat(pts[di][1]);
+        const vw = ctx.measureText(vt).width;
+        const tx = Math.min(dx + 14, x + w - vw - 12);
+        const ty = clampNum(dy - 26, y + 6, y + h - 10);
+        ctx.fillStyle = 'rgba(8,12,24,0.78)';
+        roundRect(ctx, tx - 8, ty - 20, vw + 16, 30, 7);
+        ctx.fill();
+        ctx.strokeStyle = rgba(col, 0.55);
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = PALETTE.ink;
+        ctx.fillText(vt, tx, ty + 1);
+        ctx.restore();
+      }
     }
   });
 
@@ -370,8 +394,8 @@ export function barRow(ctx: CanvasRenderingContext2D, o: BarRowOpts): number {
     ctx.fillText(vText, Math.min(bx + fw + 16, bx + bw - vw - 8), y + h * 0.5 + 12);
   }
   if (o.sub) {
-    setFont(ctx, 28, 600, FONT_UI);
-    ctx.fillStyle = PALETTE.inkFaint;
+    setFont(ctx, 30, 600, FONT_UI); // [I1 fix] support-text floor 28 → 30px: the review's phone test measured sub-labels at the squint line; 30px clears one-third-scale reading
+    ctx.fillStyle = PALETTE.inkMuted; // [B5 fix] same contrast floor as the axis numerals
     ctx.fillText(o.sub, bx, y + h + 26);
   }
   if (o.tag) {

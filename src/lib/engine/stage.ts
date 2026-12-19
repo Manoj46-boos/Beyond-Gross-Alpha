@@ -175,13 +175,51 @@ function paintStageRoom(
     ctx.strokeStyle = 'rgba(185,196,216,0.42)';
     ctx.lineWidth = 1.8;
     ctx.strokeRect(W * 0.795, consoleY, W * 0.16, 116);
-    // monitor silhouette on the console
+    // [H2 fix — REAL OBJECTS, NOT SLABS] the monitor slab read as placeholder
+    // geometry once the eye found it (review H2). The console now carries a
+    // SERVER RACK with two rows of LED dots (amber/green, deterministic) and
+    // a potted plant stands beside the book shelf — objects that match the
+    // finance world, drawn like props, not gray boxes.
+    // monitor → server rack on the console
     ctx.fillStyle = rgba('#0A1224', mgA);
-    ctx.fillRect(W * 0.828, hy - 206, W * 0.10, 84);
+    const rackX = W * 0.822, rackY = hy - 210, rackW = W * 0.108, rackH = 92;
+    ctx.fillRect(rackX, rackY, rackW, rackH);
     ctx.strokeStyle = 'rgba(185,196,216,0.42)';
-    ctx.strokeRect(W * 0.828, hy - 206, W * 0.10, 84);
-    ctx.fillRect(W * 0.868, hy - 122, 10, 8); // monitor stand
+    ctx.strokeRect(rackX, rackY, rackW, rackH);
+    for (let row = 0; row < 3; row++) {
+      const ly = rackY + 18 + row * 28;
+      ctx.strokeStyle = 'rgba(185,196,216,0.22)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(rackX + 8, ly);
+      ctx.lineTo(rackX + rackW - 8, ly);
+      ctx.stroke();
+      for (let d = 0; d < 6; d++) {
+        const on = hash01(row * 7.3 + d * 2.9) > 0.45;
+        ctx.beginPath();
+        ctx.arc(rackX + 16 + d * 16, ly + 8, 2.2, 0, Math.PI * 2);
+        ctx.fillStyle = on ? (hash01(row + d) > 0.5 ? 'rgba(233,196,106,0.75)' : 'rgba(53,196,141,0.65)') : 'rgba(90,104,134,0.35)';
+        ctx.fill();
+      }
+    }
+    // plant beside the shelf — stem + leaf pairs
+    const plantX = W * 0.672, plantBase = hy - 6;
+    ctx.strokeStyle = 'rgba(10,18,36,0.55)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(plantX, plantBase);
+    ctx.quadraticCurveTo(plantX - 6, plantBase - 34, plantX - 2, plantBase - 62);
+    ctx.stroke();
+    for (const [ang, len] of [[-0.9, 26], [0.7, 24], [-1.8, 20], [2.3, 18]] as const) {
+      const lx = plantX - 2 + Math.sin(ang) * len * 0.8;
+      const ly2 = plantBase - 34 + Math.cos(ang) * len * -0.5;
+      ctx.beginPath();
+      ctx.ellipse(lx, ly2, 12, 5.5, ang * 0.6, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(14,26,20,0.6)';
+      ctx.fill();
+    }
     // shelf with book spines, left of the console
+    ctx.fillStyle = rgba('#0A1224', mgA);
     ctx.fillRect(W * 0.700, hy - 170, W * 0.085, 9);
     ctx.strokeRect(W * 0.700, hy - 170, W * 0.085, 9);
     for (let i = 0; i < 5; i++) {
@@ -280,17 +318,21 @@ export function paintLedgerDesk(
   paintStageRoom(ctx, W, H, t, { tone: 'gold', grid: 0.4, floor: false, sheen: 0.6, lift: opts.lift });
   const y = H * 0.68;
   // the desk plane — a warm-lit surface low in frame
+  // [B1/J1 fix — ONE STEP OF LIGHT] the desk wash bottom 0.92 → 0.80 and the
+  // mid stop lifts: the ledger room's dark floor was crushing the statement
+  // family into the bottom luma decile on phones (review B1). Same hue, one
+  // value step — the mood keeps, the tax stops.
   const g = ctx.createLinearGradient(0, y, 0, H);
   g.addColorStop(0, 'rgba(38,30,14,0)');
-  g.addColorStop(0.25, 'rgba(58,46,20,0.55)');
-  g.addColorStop(1, 'rgba(20,16,8,0.92)');
+  g.addColorStop(0.25, 'rgba(74,58,26,0.5)');
+  g.addColorStop(1, 'rgba(32,25,12,0.80)');
   ctx.fillStyle = g;
   ctx.fillRect(0, y, W, H - y);
   // pool of warm key light over the desk, centre-left (the reading spot)
-  glowBlob(ctx, W * 0.32, y + 20, W * 0.34, '#C8A94E', 0.12);
+  glowBlob(ctx, W * 0.32, y + 20, W * 0.34, '#C8A94E', 0.17); // [B1] 0.12 → 0.17
   // ledger ruling on the desk — the film's identity motif, close up
   ctx.save();
-  ctx.strokeStyle = rgba(PALETTE.gold, 0.14);
+  ctx.strokeStyle = rgba(PALETTE.gold, 0.19); // [B1] 0.14 → 0.19
   ctx.lineWidth = 1;
   for (let i = 0; i < 6; i++) {
     const ly = y + 26 + i * 34;

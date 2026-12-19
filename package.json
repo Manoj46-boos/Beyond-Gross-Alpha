@@ -6,11 +6,11 @@
   "scripts": {
     "preflight": "node tools/preflight.mjs",
     "compile": "node tools/preflight.mjs --rebuild",
-    "tts": "python tools/tts-manifest.py",
+    "tts": "python tools/tts-manifest.py && python tools/word-clocks.py",
     "mix": "node tools/offline-mix.mjs --manifest manifest.json --vo tts --out mix.wav",
     "qa": "node tools/render-frames.mjs --step 5 --check-flash --check-luma --check-thumb",
     "qa:fast": "node tools/render-frames.mjs --step 15 --check-flash --check-luma",
-    "gates": "node tools/flash-gate.mjs && node tools/alpha-hygiene.mjs && python tools/source-lint.py",
+    "gates": "node tools/flash-gate.mjs && node tools/alpha-hygiene.mjs && python tools/source-lint.py && node tools/eye-gate.mjs && node tools/contrast-gate.mjs && node tools/audio-gate.mjs",
     "thumbnails": "node tools/make-thumbnails.mjs",
     "render": "node tools/render-video.mjs --fps 30 --out episode.mp4"
   },

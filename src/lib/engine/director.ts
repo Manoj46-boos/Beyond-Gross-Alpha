@@ -132,13 +132,13 @@ function cameraFor(group: Group, gt: number, d: number, chapterIdx: number): Cam
   // alternation cross the perception threshold while the bbox clamp keeps
   // every declared element on-frame. (Benchmark: a felt visual change every
   // 3-8s — the working editing norm.)
-  if (!layered) zTarget = Math.min(zTarget, 0.06);
+  if (!layered) zTarget = Math.min(zTarget, 0.075); // [A1 fix] 0.06 → 0.075: the flat-scene zoom must cross the perception threshold on the FIRST frames too (benchmark: the hook's first 3 s decide the scroll — motion the eye files as static spends the most expensive window)
   const scale = zBase + zTarget * easeInOutSine(p);
   const driftBase = type.startsWith('statement') || type === 'finalLines' ? 0.12 : type === 'coldOpen' ? 0.35 : 0.6;
   // FIX M3 — camera drift raised ×1.5 (34→51, 15→22, layered 46→69, 26→39):
   // the drift is a life signal and now registers at viewing distance.
-  const dx = drift(gt, 1) * (layered ? 69 * driftBase : 60); // F4 — data drift 51 -> 60px: ~11.5px/s of camera life, over the 8px/s perception bar, inside the 40px margin gate
-  const dy = drift(gt, 7) * (layered ? 39 : 26); // F4 — 22 -> 26px
+  const dx = drift(gt, 1) * (layered ? 69 * driftBase : 96); // [A1 fix] flat drift 60 → 96px: ~18px/s of camera life over the hook and data holds — the review's 0.5s strips showed near-identical frames in the first 15 s; the amplitude must read at phone distance (benchmark: felt change every 3-8 s)
+  const dy = drift(gt, 7) * (layered ? 39 : 38); // [A1 fix] 26 → 38px
   // entry whip only where there is a subject to track (host/chapter cards)
   const whip = gt < 340 && layered ? (1 - easeOutCubic(gt / 340)) * 26 : 0;
   const dir = (group.beatIdx % 2 === 0 ? 1 : -1);
@@ -271,7 +271,7 @@ export function drawFrame(
       // 3-8s, platform guidance "engaging moments every 20-40s" at minimum).
       // The close phase still fits/caps through the same declared-rect
       // machinery below; only the clock changes.
-      const half = Math.min(5000, Math.max(2400, Math.floor(gdur / 2)));
+      const half = Math.min(4000, Math.max(2400, Math.floor(gdur / 3))); // [A2 fix] the felt-change ceiling drops 5000 → 4000ms: the review measured 5-6 s per visual state on the five longest holds; the market cadence is 3-5 s (benchmark: recomposition every 3-5 s on long holds)
       const k = Math.floor(gt / half);
       if (k % 2 === 1) {
         // AUDIT K-01 — the blind close-up (scale 1.30, dx +250) mapped the
@@ -359,16 +359,37 @@ export function drawFrame(
         const hiY = (H - cm) - H / 2 - (uy1 - H / 2) * s;
         cdx = loX <= hiX ? Math.min(hiX, Math.max(loX, cdx)) : (loX + hiX) / 2;
         cdy = loY <= hiY ? Math.min(hiY, Math.max(loY, cdy)) : (loY + hiY) / 2;
-        camEff = { dx: cdx, dy: cdy, scale: s };
+        // [A5 fix — CAMERA TRAVEL, not a jump] the alternation used to switch
+        // wide↔close in one frame (a cut the review measured as re-orientation
+        // rather than discovery). The camera now TRAVELS between the two
+        // framings over 650ms (easeInOutSine): a dolly onto the payoff. The
+        // editorial punch still fires — after the travel lands (below).
+        const trav = easeInOutSine(clamp01((gt - k * half) / 650));
+        camEff = {
+          dx: cam.dx + (cdx - cam.dx) * trav,
+          dy: cam.dy + (cdy - cam.dy) * trav,
+          scale: cam.scale + (s - cam.scale) * trav,
+        };
       }
       // FIX M3 — the cut punch raised to 3.8% (was 3%) with scalePunch's
       // visible 2-frame peak hold — the cut now lands at viewing distance.
-      if (k > 0) cutPunch = scalePunch(gt - k * Math.min(5000, Math.max(2400, Math.floor(gdur / 2))), 200, 0.05); // UP-6/F36 (report): 0.038/240ms → 0.05/200ms — the alternation reads as an editorial CUT (benchmark: hard-cut grammar); U2 — punch follows the 5s ceiling clock
+      // [A5 fix] the punch follows the travel: it fires as the camera ARRIVES
+      // (650ms), so the alternation reads as dolly + settle, never a jump-cut.
+      if (k > 0) cutPunch = scalePunch(gt - k * Math.min(4000, Math.max(2400, Math.floor(gdur / 3))) - 650, 200, 0.05); // [A2 fix] clock follows the 4s ceiling
     }
   }
   const punchAge = group ? t - group.startMs : 9999;
   // FIX M3 — the beat-entrance punch raised to 3.6% (was 2.2%), same hold
-  const punch = scalePunch(punchAge, 240, 0.036) * cutPunch * revealPunch;
+  // [A6 fix — PUNCTUATION BY FAMILY] every beat used to punch identically (a
+  // metronome across 71 beats). The entrance punch now follows the beat's
+  // register: statement/rest beats breathe in (0.012), verdict/stamp beats
+  // hit harder (0.05), data beats keep the standard 0.036 (benchmark: the
+  // score's drops must feel structurally different from a bar landing).
+  const famType = beat ? beat.beat.scene.type : 'host';
+  const entranceAmp = ['statement', 'finalLines', 'turnCard', 'policyRisk', 'quietBeat'].includes(famType)
+    ? 0.012
+    : (famType === 'secCase' || famType === 'elmVerdict') ? 0.05 : 0.036;
+  const punch = scalePunch(punchAge, 240, entranceAmp) * cutPunch * revealPunch;
   // U2/S1 (frame-quality audit) — the caption guard is CAMERA-AWARE.
   // CAPTION_SAFE_TOP (786) is design-space, but scenes render inside this
   // camera transform: scale up to 1.10 (+punches) plus ±22px of drift maps
@@ -616,8 +637,8 @@ export function drawFrame(
   if (group && beat && gdur > 8000 && beat.beat.scene.closeup) { // U2 — focus-card follows the same gate
     const sceneType2 = beat.beat.scene.type;
     const live2 = ['host', 'coldOpen', 'titleCard', 'chapterCard', 'endScreen', 'quietBeat'].includes(sceneType2);
-    // U2 — same 5s ceiling clock as the alternation (one clock, one law)
-    const half2 = Math.min(5000, Math.max(2400, Math.floor(gdur / 2)));
+    // U2 — same felt-change ceiling clock as the alternation (one clock, one law)
+    const half2 = Math.min(4000, Math.max(2400, Math.floor(gdur / 3)));
     const k2 = Math.floor(gt / half2);
     if (!live2 && k2 % 2 === 1) {
       const cu2 = beat.beat.scene.closeup as { x: number; y: number; w: number; h: number };
@@ -677,11 +698,17 @@ export function drawFrame(
     }
   }
 
-  // captions (suppressed when the scene IS the on-screen text — no dupe)
+  // captions (suppressed ONLY when the scene is full-screen text the viewer
+  // cannot miss)
   // B7 fix (frame-review §A7/P1.3) — coldOpen's beat 2 paints "IT LEFT
   // THROUGH THE TAX LINE" as a gold band; the karaoke caption displayed the
   // same words verbatim — the sentence was read twice simultaneously.
-  const textScenes = ['statement', 'finalLines', 'turnCard', 'policyRisk', 'quietBeat', 'titleCard', 'coldOpen', 'rehook'];
+  // [D2 fix] the STATEMENT family (statement/turnCard/policyRisk/finalLines)
+  // rejoins the karaoke captions: these are the film's dark rest beats — for
+  // a sound-off feed viewer they were near-black frames with NO text (the
+  // review's accessibility finding). Only true full-card scenes keep captions
+  // off (benchmark: sound-off viewing is a large share of feed traffic).
+  const textScenes = ['titleCard', 'coldOpen', 'rehook', 'quietBeat'];
   const capStyle: CaptionStyle = { mode: beat && textScenes.includes(type) ? 'off' : opts.captions, maxRows: 1, maxWords: 5 }; // MG-1/U6 (premium review) — single-row, 5-word captions: the bottom band keeps one owner and the pill stops crowding the takeaway/chip devices
   drawCaptions(ctx, W, H, t, tl.captionLines, capStyle);
 
@@ -754,7 +781,18 @@ export function drawFrame(
     // mean luma (the gate's floor is 40, law 45); +0.05 of the navy veil
     // moves those to ~45-52 while keeping the midnight hue (the veil IS the
     // film's own floor mechanism — U-11's "one veil, measured alphas" law).
-    ctx.fillStyle = 'rgba(178,196,222,0.19)';
+    ctx.fillStyle = 'rgba(178,196,222,0.19)'; // [B1] data dark-holds hold the 0.19 navy lift
+    ctx.fillRect(0, 0, W, H);
+  }
+  // [B1 fix — MEASURED STATEMENT FLOOR] the statement family's base room (the
+  // ledger desk + the scene's own quiet veils) measures mean ~8-15 under the
+  // 0.19 veil — the final-lines beat still landed at 43/255 (the 45 floor).
+  // The statement family lifts at 0.30: arithmetic puts the dimmest payoff
+  // frame at ~63 mean luma, navy hue intact, ink contrast >8:1 (the review's
+  // "the frames that carry the script's best lines stop reading as a stalled
+  // stream on phones").
+  if (isStatement) {
+    ctx.fillStyle = 'rgba(178,196,222,0.30)';
     ctx.fillRect(0, 0, W, H);
   }
 
@@ -777,12 +815,12 @@ export function drawFrame(
   // third to near-black on OLED auto-brightness.
   // U7-1 — DARK_HOLD beats vignette at 0.42: the veil lift and the corner
   // crush were fighting each other on the same frames.
-  vignette(ctx, W, H, type === 'quietBeat' ? 0.22 : darkHold ? 0.24 : isStatement ? 0.28 : 0.6); // [REVIEW FIX F-28/U3] report's one-law change: dark-hold vignette 0.32 → 0.24, quiet 0.26 → 0.22, statement 0.34 → 0.28, data 0.75 → 0.6 — corners stop crushing on the beats that already measured darkest; the measured luma floor moves to the gate, not the vignette
+  vignette(ctx, W, H, type === 'quietBeat' ? 0.10 : darkHold ? 0.24 : isStatement ? 0.10 : 0.55); // [B1/J1 fix] the statement/rest family's finishing stack is retired: vignette 0.28 → 0.10 (dark room + veil + vignette stacked these payoff frames into the bottom luma decile — review B1/J1); data scenes 0.6 → 0.55. Dark stays a mood tool, not a tax on the film's own payoffs.
   // CO-2 (premium review) — grain gates on scene brightness: on the lifted
   // DARK_HOLD frames grain merged with 720p encoder noise (texture vs
   // compression banding are indistinguishable there); dark holds grain at
   // 0.07, statement beats keep their 0.15 texture pass, data scenes 0.11.
-  drawGrain(ctx, W, H, t, isStatement ? 0.15 : darkHold ? 0.07 : 0.11);
+  drawGrain(ctx, W, H, t, isStatement ? 0.06 : darkHold ? 0.07 : 0.11); // [B1/J1 fix] statement grain 0.15 → 0.06 — grain merged with encoder noise on the lifted statement frames
 
   // REVIEW FIX (MG-4) — the LAST-DRAW contact mark, now AFTER vignette/grain:
   // a narrated datum is never unmarked, at full strength. Owned 'ring' class.

@@ -59,7 +59,7 @@ const BEAT_LEAD_IN = 70;
 // and the exit faded the title mid-gesture. 3600ms restores walk 1.5s +
 // rehearsed point 1.2s + blade exit 0.9s (+2.5s total across 8 cards).
 const CHAPTER_CARD_DUR = 3600;
-const END_SCREEN_HOLD = 7500;
+const END_SCREEN_HOLD = 5200; // [D4 fix] 7500 → 5200ms: end screens past ~6s drag average view duration (the review's D4); the subscribe ask stays, the dead tail goes
 
 export function buildTimeline(manifest: AudioManifest, fps: number): Timeline {
   const beats: TimelineBeat[] = [];

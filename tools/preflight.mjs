@@ -24,6 +24,10 @@ const REQUIRED_TOOLS = [
   'tools/alpha-hygiene.mjs',
   'tools/source-lint.py',
   'tools/make-thumbnails.mjs',
+  // [L1 fix] the three new measured gates ship with the pipeline
+  'tools/eye-gate.mjs',
+  'tools/contrast-gate.mjs',
+  'tools/audio-gate.mjs',
 ];
 const REQUIRED_ENGINE = [
   'src/lib/engine/theme.ts', 'src/lib/engine/easing.ts', 'src/lib/engine/fx.ts',
